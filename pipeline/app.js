@@ -408,6 +408,19 @@
   const ymd = (v) => String(v).replace(/(\d{4})(\d{2})/, '$1-$2');
   const candSrc = (c) => (/CID|캐나다/i.test(c.sheet) ? 'ca' : /DIAN|콜롬비아/i.test(c.sheet) ? 'co' : /DUA|우루과이/i.test(c.sheet) ? 'uy' : 'uk');
   const usd = (n) => 'US$' + (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : fmt(n));
+  // 콜롬비아 회사 등기(상공회의소 RUES 공개 자료): 법정대표자·등기 상태. 이 공개 자료에는 이메일·전화가 없습니다.
+  const CIIU_KO = {'4631': '식품 도매', '4632': '음료·담배 도매', '4690': '종합 도매', '4711': '식품 위주 종합 소매', '4645': '의약품·화장품 도매', '1089': '기타 식품 제조', '2100': '의약품 제조'};
+  const coRegState = (g) => (!g ? null : g.none ? ['', '등기 자료 없음'] : g.active && g.renewYear >= new Date().getFullYear() - 1 ? ['ok', `영업 중 · ${g.renewYear} 갱신`]
+    : g.active ? ['warn', `등기 갱신 안 함 · 마지막 ${g.renewYear || '—'}`] : ['warn', g.state || '등기 말소']);
+  const coRegLive = (g) => !!(g && !g.none && g.active && g.renewYear >= new Date().getFullYear() - 1);
+  const coRegLine = (cur, t) => {
+    const g = (cur.reg || {})[t.nit];
+    if (!g) return cur.regReq && cur.regReq.has(t.nit) ? '<div class="sub muted">등기 확인 중…</div>' : '';
+    const st = coRegState(g);
+    return `<div class="sub">${g.rep ? `대표 <b>${esc(g.rep)}</b> · ` : ''}<span class="pill ${st[0]}">${esc(st[1])}</span></div>`;
+  };
+  const coRegNote = (cur, t) => { const g = (cur.reg || {})[t.nit]; return g && !g.none ? ` · 법정대표 ${g.rep || '—'} (등기 ${g.active ? '영업 중' : g.state}${g.renewYear ? ', ' + g.renewYear + ' 갱신' : ''})` : ''; };
+  const webSearch = (person, company) => 'https://www.google.com/search?q=' + encodeURIComponent(person + ' ' + (coName(company) || company));
 
   function renderDiscover() {
     setPage('discover');
@@ -429,6 +442,7 @@
           <label class="hm-f"><span class="hm-l">수입한 달 수</span><select id="hm-min"${dis}>${[1, 3, 6].map((m) => `<option value="${m}"${m === h.min ? ' selected' : ''}>${m}개월 이상</option>`).join('')}</select></label>`
           : `<label class="hm-f"><span class="hm-l">원산지 (어느 나라에서 수입했나)</span><select id="hm-origin"${dis}>${CA_ORIGINS.map(([v, l]) => `<option value="${esc(v)}"${v === h.origin ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`}
           <label class="chk"><input type="checkbox" id="hm-hide"${h.hideDup ? ' checked' : ''}><span>시트에 이미 있는 회사 숨기기</span></label>
+          ${h.src === 'co' && d.api && d.api.coReg ? `<label class="chk"><input type="checkbox" id="hm-live"${h.coLive ? ' checked' : ''}><span>등기상 영업 중인 회사만</span></label>` : ''}
         </div>
         <div class="hm-f"><span class="hm-l">회사명에 들어간 단어 <span class="muted">· 쉼표로 구분 · 비우면 전체</span></span>
           <div class="hm-kw"><input id="hm-kw" class="hm-in" type="text" value="${esc(cur.kw)}"${dis}><button class="btn btn-sm" type="button" data-act="hm-kw" data-v="asia"${dis}>아시아 식품 단어</button><button class="btn btn-sm" type="button" data-act="hm-kw" data-v=""${dis}>비우기</button></div></div>
@@ -439,7 +453,7 @@
     if (cfg.manual) res = '';
     else if (cur.err) res = `<section class="blk"><div class="empty"><b>검색하지 못했습니다</b><span>${esc(cur.err)}</span></div></section>`;
     else if (cur.res) {
-      const r = cur.res, list = r.traders.filter((t) => !(h.hideDup && t.status !== 'new'));
+      const r = cur.res, list = r.traders.filter((t) => !(h.hideDup && t.status !== 'new') && !(h.src === 'co' && h.coLive && (cur.reg || {})[t.nit] && !coRegLive(cur.reg[t.nit])));
       const n = {new: 0, candidate: 0, buyer: 0}; r.traders.forEach((t) => { n[t.status]++; });
       const head = r.source === 'uy'
         ? `${esc(r.period)} (${fmt(r.months)}개월) · ${r.origin ? `원산지 ${esc(r.origin)} · ` : ''}품목 ${r.codes.map(esc).join(', ')} · 수입 회사 ${fmt(r.total)}곳 중 ${fmt(r.traders.length)}곳 (검색 품목 수입액 큰 순)`
@@ -449,14 +463,14 @@
         ? `${esc(r.year || '')}년 · ${r.origin ? `원산지 ${esc(r.origin)} · ` : '모든 나라 · '}품목 ${r.codes.map(esc).join(', ')} · 주요 수입사 ${fmt(r.total)}곳 중 조건에 맞는 ${fmt(r.traders.length)}곳`
         : `${esc(ymd(r.period.from))} ~ ${esc(ymd(r.period.to))} · 품목 ${r.codes.map(esc).join(', ')} · 수입사 전체 ${fmt(r.total)}곳 중 조건에 맞는 ${fmt(r.traders.length)}곳`;
       const rows = list.map((t, i) => `<tr><td><input type="checkbox" data-hm="pick" value="${i}" aria-label="${esc(t.name)} 선택"${t.status === 'buyer' ? ' disabled' : ''}${cur.sel.has(t.name) ? ' checked' : ''}></td>
-        <td><button type="button" class="hm-name" data-act="hm-detail" data-i="${i}" aria-expanded="${cur.open === t.name}">${esc(t.name)} <span class="hm-more">${cur.open === t.name ? '접기 ▲' : '수입 자료 ▼'}</span></button><div class="sub">${esc(t.address)} ${esc(t.postcode)}${t.outside ? ' <span class="pill warn">캐나다 밖 주소</span>' : ''}</div></td>
+        <td><button type="button" class="hm-name" data-act="hm-detail" data-i="${i}" aria-expanded="${cur.open === t.name}">${esc(t.name)} <span class="hm-more">${cur.open === t.name ? '접기 ▲' : '수입 자료 ▼'}</span></button><div class="sub">${esc(t.address)} ${esc(t.postcode)}${t.outside ? ' <span class="pill warn">캐나다 밖 주소</span>' : ''}</div>${h.src === 'co' ? coRegLine(cur, t) : ''}</td>
         ${uk ? `<td class="n">${t.months}<span class="muted">/${r.months}</span></td>` : ''}${co ? `<td class="n" data-tip="${uy ? '검색한 품목의 신고 금액 합계' : '회사 전체 수입액(그해 누계, 모든 품목)'}">${usd(t.cif)}${uy && t.kg ? `<div class="sub">${tons(t.kg)}</div>` : ''}</td><td class="n">${fmt(t.decl)}${uy && t.origins ? `<div class="sub">${esc(t.origins.slice(0, 2).join(', '))}</div>` : ''}</td>` : ''}
         <td class="sub">${t.codes.map((c) => esc(c.replace(/^(\d{4})(\d{2})(\d{2})(\d{2})$/, '$1.$2.$3.$4').replace(/^(\d{4})(\d{2})(\d{2})$/, '$1.$2.$3').replace(/^(\d{4})(\d{2})$/, '$1.$2'))).join('<br>')}</td>
         <td><span class="pill ${HM_STATUS[t.status][0]}"${t.match ? ` data-tip="${esc(t.match)}"` : ''}>${HM_STATUS[t.status][1]}</span></td>
         <td><a class="link" href="${liSearch(t.name)}" target="_blank" rel="noopener noreferrer" data-tip="LinkedIn에서 회사명으로 회사를 찾습니다. 회사 페이지의 ‘직원’ 탭에서 구매·수입 담당자를 고르세요.">LinkedIn 회사 찾기 ↗</a></td></tr>
         ${cur.open === t.name ? `<tr class="hm-det"><td></td><td colspan="${uk ? 5 : co ? 6 : 4}">${hmDetailHtml(h.src, t, r)}</td></tr>` : ''}`).join('');
       cur.view = list;
-      res = `<section class="blk" aria-labelledby="h-hmr"><div class="blk-h"><h2 id="h-hmr">검색 결과 · ${cfg.flag} ${cfg.ko}</h2><p>${head} (새 회사 ${fmt(n.new)} · 후보 탭 ${fmt(n.candidate)} · 바이어 시트 ${fmt(n.buyer)})${r.notes && r.notes.length ? ' · ' + r.notes.map(esc).join(' · ') : ''}</p></div>
+      res = `<section class="blk" aria-labelledby="h-hmr"><div class="blk-h"><h2 id="h-hmr">검색 결과 · ${cfg.flag} ${cfg.ko}</h2><p>${head} (새 회사 ${fmt(n.new)} · 후보 탭 ${fmt(n.candidate)} · 바이어 시트 ${fmt(n.buyer)})${r.notes && r.notes.length ? ' · ' + r.notes.map(esc).join(' · ') : ''}${h.src === 'co' && cur.regErr ? ` · <span class="pill warn" data-tip="${esc(cur.regErr)}">등기 정보를 불러오지 못함</span>` : h.src === 'co' && cur.regAsOf ? ` · 대표·등기 상태: 상공회의소 등기 공개 자료(${esc(cur.regAsOf)} 기준)` : ''}</p></div>
         <div class="sendbar hm-bar"><div class="sb-t"><p>선택 <b id="hm-n">${cur.sel.size}</b>곳 · 이미 시트에 있는 회사는 서버가 다시 확인해 건너뜁니다</p></div>
           <div class="sb-a"><button class="btn btn-sm" type="button" data-act="hm-all">새 회사 모두 선택</button><button class="btn" type="button" data-act="hm-add" data-target="candidates"${h.busy ? ' disabled' : ''}>후보 탭에 추가</button>
           <select id="hm-sheet" aria-label="추가할 바이어 탭">${sheetOpts}</select><button class="btn btn-primary" type="button" data-act="hm-add" data-target="buyers"${h.busy ? ' disabled' : ''}>바이어 탭에 추가</button></div></div>
@@ -484,6 +498,7 @@
     bind('hm-origin', 'change', (e) => { h.origin = e.target.value; });
     bind('hm-uyorigin', 'change', (e) => { h.uyOrigin = e.target.value; });
     bind('hm-hide', 'change', (e) => { h.hideDup = e.target.checked; renderDiscover(); });
+    bind('hm-live', 'change', (e) => { h.coLive = e.target.checked; renderDiscover(); });
     bind('hm-sheet', 'change', (e) => { h.sheet = e.target.value; });
     document.querySelectorAll('[data-hm="code"]').forEach((el) => el.addEventListener('change', () => { el.checked ? cur.codes.add(el.value) : cur.codes.delete(el.value); }));
     document.querySelectorAll('[data-hm="pick"]').forEach((el) => el.addEventListener('change', () => {
@@ -499,6 +514,31 @@
   const tons = (kg) => (kg >= 1e6 ? fmt(Math.round(kg / 1e3)) + 't' : kg >= 1e3 ? (kg / 1e3).toFixed(1) + 't' : fmt(Math.round(kg)) + 'kg');
   const codeFmt = (c) => String(c).replace(/^(\d{4})(\d{2})(\d{2})(\d{2})$/, '$1.$2.$3.$4').replace(/^(\d{4})(\d{2})(\d{2})$/, '$1.$2.$3').replace(/^(\d{4})(\d{2})$/, '$1.$2');
   const bars = (rows, total, money) => `<ul class="hm-bars">${rows.map((x) => `<li${x.hl ? ' class="hl"' : ''}><span class="nm">${esc(x.label)}</span><span class="bar"><i style="width:${total ? Math.max(2, Math.round(x.value / total * 100)) : 0}%"></i></span><span class="v">${money(x.value)}${x.extra ? ` <span class="muted">${x.extra}</span>` : ''}</span></li>`).join('')}</ul>`;
+  function coRegHtml(cur, t) {
+    if (!(S.data.api && S.data.api.coReg)) return '';
+    const g = (cur.reg || {})[t.nit], title = `<div class="hm-l">등기 정보 <span class="muted">· 상공회의소 등기(RUES) 공개 자료${cur.regAsOf ? ' · ' + esc(cur.regAsOf) + ' 기준' : ''}</span></div>`;
+    if (!g) return title + `<p class="sub">${cur.regReq && cur.regReq.has(t.nit) ? '<span class="spin"></span> 불러오는 중…' : esc(cur.regErr || '불러오지 않았습니다.')}</p>`;
+    if (g.none) return title + '<p class="sub">공개 등기 자료에서 이 NIT를 찾지 못했습니다.</p>';
+    const st = coRegState(g);
+    return title + `<div class="hm-kpis hm-reg"><div><span>법정대표자</span><b>${esc(g.rep || '—')}</b></div><div><span>등기 상태</span><b><span class="pill ${st[0]}">${esc(st[1])}</span></b></div>
+      <div><span>상공회의소</span><b>${esc(g.chamber || '—')}</b></div><div><span>법인 형태</span><b>${esc(g.org || '—')}</b></div>
+      <div><span>주 업종 (CIIU)</span><b>${esc(g.ciiu || '—')}${CIIU_KO[g.ciiu] ? ` <span class="muted">${CIIU_KO[g.ciiu]}</span>` : ''}</b></div><div><span>등기일</span><b>${esc(g.since || '—')}</b></div></div>
+      <p class="sub">${g.rep ? `<a class="link" href="${webSearch(g.rep, t.name)}" target="_blank" rel="noopener noreferrer">대표 이름으로 웹 검색 ↗</a> · ` : ''}법정대표자는 보통 회사 대표(Gerente General)입니다. 이 공개 자료에는 이메일·전화가 없습니다. 회사 웹사이트의 메일 형식과 맞춰 보거나 LinkedIn·Apollo에서 구매 담당자를 확인하세요.</p>`;
+  }
+  async function hmCoReg(cur, nits) {
+    if (!(S.data.api && S.data.api.coReg)) return;
+    cur.reg = cur.reg || {}; cur.regReq = cur.regReq || new Set();
+    nits = [...new Set(nits)].filter((n) => n && !cur.reg[n] && !cur.regReq.has(n)).slice(0, 100);
+    if (!nits.length) return;
+    nits.forEach((n) => cur.regReq.add(n));
+    if (S.page === 'discover') renderDiscover();
+    try {
+      const r = await apiGet({action: 'coReg', nits: nits.join(',')});
+      Object.assign(cur.reg, r.items || {}); cur.regAsOf = r.asOf || cur.regAsOf; cur.regErr = '';
+    } catch (e) { cur.regErr = e.message || String(e); }
+    nits.forEach((n) => cur.regReq.delete(n));
+    if (S.page === 'discover' && hmState().src === 'co') renderDiscover();
+  }
   function hmDetailHtml(src, t, r) {
     const cur = hmState()[src], det = (cur.det || {})[t.name];
     if (src === 'uy') {
@@ -513,7 +553,7 @@
       const per = t.decl ? t.cif / t.decl : 0, unit = t.kg ? t.cif / t.kg : 0;
       return `<div class="hm-detail"><div class="hm-kpis"><div><span>전체 수입액 (CIF)</span><b>${usd(t.cif)}</b></div><div><span>순중량</span><b>${t.kg ? tons(t.kg) : '—'}</b></div><div><span>수입 신고</span><b>${fmt(t.decl)}건</b></div><div><span>신고 1건 평균</span><b>${per ? usd(Math.round(per)) : '—'}</b></div><div><span>kg당 평균</span><b>${unit ? 'US$' + unit.toFixed(2) : '—'}</b></div></div>
         <p class="sub">${esc(r.period || '')} 누계, <b>이 회사가 수입한 모든 품목의 합계</b>입니다. 콜롬비아 공개 자료는 회사별 품목·원산지 금액을 나누어 주지 않습니다.</p>
-        <div class="hm-l">상위 5개 수입 품목 (금액 순)</div><ol class="hm-subs">${(t.subs || []).map((c) => `<li${t.codes.includes(c) ? ' class="hl"' : ''}><span class="mono">${codeFmt(c)}</span>${t.codes.includes(c) ? ' <span class="pill new">검색 품목</span>' : ''}</li>`).join('')}</ol></div>`;
+        <div class="hm-l">상위 5개 수입 품목 (금액 순)</div><ol class="hm-subs">${(t.subs || []).map((c) => `<li${t.codes.includes(c) ? ' class="hl"' : ''}><span class="mono">${codeFmt(c)}</span>${t.codes.includes(c) ? ' <span class="pill new">검색 품목</span>' : ''}</li>`).join('')}</ol>${coRegHtml(cur, t)}</div>`;
     }
     if (!det || det.loading) return `<div class="hm-detail"><span class="spin"></span> ${src === 'ca' ? '원산지 나라별 보고서를 하나씩 확인하는 중… (처음엔 최대 1분)' : '영국 세관 자료를 불러오는 중…'}</div>`;
     if (det.err) return `<div class="hm-detail"><b>불러오지 못했습니다</b> <span class="sub">${esc(det.err)}</span></div>`;
@@ -538,6 +578,7 @@
     if (!t) return;
     cur.open = cur.open === t.name ? null : t.name;
     cur.det = cur.det || {};
+    if (cur.open && src === 'co' && t.nit && !(cur.reg || {})[t.nit]) hmCoReg(cur, [t.nit]);
     if (cur.open && src !== 'co' && src !== 'uy' && !(cur.det[t.name] && !cur.det[t.name].err)) {
       cur.det[t.name] = {loading: true};
       renderDiscover();
@@ -566,6 +607,10 @@
     } catch (e) { cur.err = e.message || String(e); cur.res = null; }
     h.loading = false;
     if (S.page === 'discover') renderDiscover();
+    if (h.src === 'co' && cur.res) { // 위쪽 25곳을 먼저, 나머지는 이어서 (25곳에 약 5초)
+      const ns = cur.res.traders.slice(0, 100).map((t) => t.nit);
+      hmCoReg(cur, ns.slice(0, 25)).then(() => hmCoReg(cur, ns.slice(25)));
+    }
   }
 
   async function hmAdd(target, items, src) {
@@ -590,7 +635,7 @@
     if (!r) return [];
     const per = r.source === 'uy' || r.source === 'dian' ? String(r.period || r.year) : r.source === 'cid' ? String(r.year || '') : `${ymd(r.period.from)} ~ ${ymd(r.period.to)}`;
     return r.traders.filter((t) => cur.sel.has(t.name)).map((t) => ({name: t.name, address: t.address, postcode: t.postcode, months: t.months, codes: t.codes, period: per, origin: r.origin || '',
-      note: r.source === 'dian' ? `전체 수입액 CIF ${usd(t.cif)} · 신고 ${fmt(t.decl)}건` : r.source === 'uy' ? `검색 품목 신고 금액 ${usd(t.cif)} · ${tons(t.kg)} · 신고 ${fmt(t.decl)}건 · 원산지 ${(t.origins || []).slice(0, 3).join('/')}` : ''}));
+      note: r.source === 'dian' ? `전체 수입액 CIF ${usd(t.cif)} · 신고 ${fmt(t.decl)}건${coRegNote(cur, t)}` : r.source === 'uy' ? `검색 품목 신고 금액 ${usd(t.cif)} · ${tons(t.kg)} · 신고 ${fmt(t.decl)}건 · 원산지 ${(t.origins || []).slice(0, 3).join('/')}` : ''}));
   }
   async function hmUyRefresh() {
     const h = hmState();
