@@ -230,7 +230,9 @@
   function sheetKind(s) {
     if (/메모|memo/i.test(s.name)) return 'memo';
     const idx = mapHeader((s.values[0] || []).map(str));
-    return idx.company != null && idx.name != null ? 'buyers' : 'other';
+    if (idx.company != null && idx.name != null) return 'buyers';
+    if (idx.company != null && /후보|HMRC/i.test(s.name)) return 'cand'; // HMRC 등으로 찾은 회사 후보 (담당자 찾기 전)
+    return 'other';
   }
 
   function splitCountry(s) {
@@ -317,6 +319,19 @@
       });
     });
     return {rows: out, idx, head, missing: REQUIRED.filter((k) => idx[k] == null).map((k) => COL_LABEL[k] || k)};
+  }
+
+  // 회사 후보 탭 (예: 'UK 수입사 후보(HMRC)'): 회사 단위, 담당자 없음
+  function readCandSheet(s) {
+    const head = (s.values[0] || []).map(str), h = head.map(hkey);
+    const at = (...names) => { for (const n of names) { const i = h.indexOf(hkey(n)); if (i >= 0) return i; } return -1; };
+    const c = {no: at('No', '번호'), name: at('회사명'), country: at('국가/지역', '국가'), address: at('주소'), postcode: at('우편번호'), codes: at('HS 품목', '품목'),
+      months: at('수입한 달 수'), period: at('조회 기간'), source: at('출처'), dup: at('바이어 시트 중복'), status: at('진행 상태'), added: at('추가일')};
+    const g = (r, k) => (c[k] < 0 ? '' : str(r[c[k]]));
+    return s.values.slice(1).map((r, i) => ({
+      sheet: s.name, gid: s.gid, row: i + 2, no: g(r, 'no'), name: g(r, 'name'), country: g(r, 'country'), address: g(r, 'address'), postcode: g(r, 'postcode'),
+      codes: g(r, 'codes'), months: Number(g(r, 'months')) || 0, period: g(r, 'period'), source: g(r, 'source'), dup: g(r, 'dup'), status: g(r, 'status'), added: g(r, 'added')
+    })).filter((x) => x.name);
   }
 
   /* ---------- 메모 시트 ---------- */
@@ -538,13 +553,15 @@
     const o = opts || {};
     const today = o.today || todayKST(o.now);
     const norm = normalizeResponse(response);
-    const buyerSheets = [], otherSheets = [];
+    const buyerSheets = [], otherSheets = [], candSheets = [];
+    let candidates = [];
     let memo = {entries: [], credit: null}, memoName = '';
     const missing = [];
     let rows = [];
     for (const s of norm.sheets) {
       const kind = sheetKind(s);
       if (kind === 'memo') { memo = readMemo(s.values); memoName = s.name; continue; }
+      if (kind === 'cand') { candidates = candidates.concat(readCandSheet(s)); candSheets.push(s.name); continue; }
       if (kind !== 'buyers') { otherSheets.push(s.name); continue; }
       const res = readBuyerSheet(s);
       buyerSheets.push({name: s.name, label: shortLabel(s.name), gid: s.gid, head: res.head, idx: res.idx, count: res.rows.length});
@@ -579,7 +596,7 @@
       r.coSent = mates.filter((x) => x.c.sent).length;
     }
     const data = {
-      today, fetchedAt: norm.fetchedAt, spreadsheet: norm.spreadsheet, sheets: buyerSheets, otherSheets, memoName,
+      today, fetchedAt: norm.fetchedAt, spreadsheet: norm.spreadsheet, sheets: buyerSheets, otherSheets, candidates, candSheets, memoName,
       gmail: norm.gmail, gmailOk: !!gm, api: norm.api, demo: norm.demo,
       rows, byId: Object.fromEntries(rows.map((r) => [r.id, r])), memo, missing
     };
