@@ -1,0 +1,906 @@
+// 화면. 판정은 pipeline.js(LKPipeline)가 하고, 여기서는 페이지를 그립니다.
+// #/ 파이프라인 · #/b/<id> 바이어 상세 · #/followup 팔로우업 · #/check[/log|/report] 점검·보고
+(() => {
+  'use strict';
+  const P = window.LKPipeline;
+  const CFG = window.LK_CONFIG || {};
+  const $ = (s, el) => (el || document).querySelector(s);
+  const $$ = (s, el) => [...(el || document).querySelectorAll(s)];
+  const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (ch) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));
+  const fmt = (n) => Number(n || 0).toLocaleString('ko-KR');
+  const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
+  const store = {
+    get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
+    set(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { /* 저장 불가 */ } }
+  };
+
+  const CIRC = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧'];
+  const STATE = {
+    done: {ko: '완료', g: '✓', tone: 'ok'}, now: {ko: '지금 할 일', g: '', tone: 'new'}, wait: {ko: '대기', g: '', tone: 'warn'},
+    alt: {ko: '경로 전환', g: '↷', tone: 'warn'}, fail: {ko: '중단', g: '✕', tone: 'bad'}, skip: {ko: '해당 없음', g: '–', tone: ''}, todo: {ko: '아직', g: '', tone: ''}
+  };
+  const LIST_LIMIT = 12;
+  const EMPTY_F = {q: '', prio: '', product: '', stage: '', sheet: ''};
+  const S = {data: null, creds: null, loadedAt: 0, loading: false, page: '', f: Object.assign({}, EMPTY_F), more: {}, memoOpen: {}, homeY: null, lastIds: [], cm: null};
+
+  // 같은 우선순위 안에서는 급한 일(회신 → 팔로우업 → 발송 승인 → 열람 …) → 김치전믹스 추천 → 점수 순
+  const AI = Object.fromEntries(P.ACTIONS.map((a, i) => [a.k, i]));
+  const rank = (a, b) => AI[a.c.action] - AI[b.c.action] || (b.prod.includes('kimchi') - a.prod.includes('kimchi')) ||
+    ((b.score == null ? -1 : b.score) - (a.score == null ? -1 : a.score)) || a.company.localeCompare(b.company) || a.name.localeCompare(b.name);
+
+  /* ---------- 작은 조각 ---------- */
+  const gradeBadge = (g) => `<span class="grade grade-${g || 'none'}" title="${g ? g + '등급' : '미평가'}">${g || '–'}</span>`;
+  const tierChip = (k) => `<span class="tier t-${k}">${esc(P.PRIORITY_BY[k].ko)}</span>`;
+  const prodTags = (r) => (r.prod.length ? r.prod.map((p) => (p === 'hold' ? '<span class="reqc">제품 보류</span>' : `<span class="tagc${p === 'kimchi' ? ' k' : ''}">${esc(P.PRODUCT_BY[p].ko)}</span>`)).join('') : '<span class="reqc">품목 미지정</span>');
+  const buyerHref = (id) => '#/b/' + encodeURIComponent(id);
+  const nameLink = (r) => `<a class="link" href="${buyerHref(r.id)}" data-act="go">${esc(r.name)}</a>`;
+  const rowLink = (r) => (S.data.spreadsheet.url && r.gid != null ? `${S.data.spreadsheet.url}#gid=${r.gid}&range=A${r.row}` : '');
+  const liLink = (r, label) => (r.liKey ? `<a class="btn btn-sm" href="${esc(r.linkedin)}" target="_blank" rel="noopener noreferrer">${label || 'LinkedIn'} ↗</a>` : '');
+  const copyline = (v) => `<span class="copyline"><span class="val">${esc(v)}</span><button class="copy" data-act="copy" data-text="${esc(v)}">복사</button></span>`;
+  const glyph = (s, i) => STATE[s.state].g || String(i + 1);
+  const stageTip = (s, i) => `${i + 1}. ${P.STAGES[i].ko} — ${STATE[s.state].ko}${s.text ? ': ' + s.text : ''}`;
+  const curStage = (r) => r.stages[r.cur];
+
+  function track(r, big) {
+    const items = r.stages.map((s, i) => `<li class="s-${s.state}${i === r.cur ? ' cur' : ''}" data-tip="${esc(stageTip(s, i))}"><i class="nd" aria-hidden="true">${glyph(s, i)}</i>${big ? `<span>${esc(P.STAGES[i].ko)}</span><span class="st">${esc(STATE[s.state].ko)}</span>` : ''}</li>`).join('');
+    return big ? `<ol class="trk big" aria-label="발굴 사이클 진행">${items}</ol>` : `<ol class="trk" aria-hidden="true">${items}</ol>`;
+  }
+  const curText = (r) => { const s = curStage(r); return `<span class="prog-t s-${s.state}"><b>${CIRC[r.cur]} ${esc(P.STAGES[r.cur].ko)}</b><span>${esc(s.text || STATE[s.state].ko)}</span></span>`; };
+  const dueBadge = (fu) => {
+    if (!fu || !fu.win) return '<span class="due">2차 이후</span>';
+    const w = P.md2(fu.win.from) + '~' + P.md2(fu.win.to);
+    if (fu.state === 'overdue') return `<span class="due due-bad">기간 지남 · ${w}</span>`;
+    if (fu.state === 'open') return `<span class="due due-warn">지금 · ${w}</span>`;
+    return `<span class="due">D-${fu.dleft} · ${w}</span>`;
+  };
+  const legendHtml = () => `<div class="lg" aria-label="단계 표시">${['done', 'now', 'wait', 'alt', 'fail', 'skip'].map((k) => `<span><i class="nd s-${k}" aria-hidden="true">${STATE[k].g}</i>${STATE[k].ko}</span>`).join('')}</div>`;
+
+  /* ---------- 페이지 전환 ---------- */
+  function renderAll() {
+    const d = S.data, btn = $('#open-sheet'), ban = bannerHtml();
+    btn.hidden = !d.spreadsheet.url;
+    if (d.spreadsheet.url) btn.href = d.spreadsheet.url;
+    $('#banner').innerHTML = ban; $('#banner').hidden = !ban;
+    route();
+  }
+  function route() {
+    if (!S.data) return;
+    const parts = location.hash.replace(/^#\/?/, '').split('/');
+    const page = parts[0], arg = parts.slice(1).join('/');
+    $('#tip').hidden = true;
+    if (page === 'b' && arg) return renderBuyer(decodeURIComponent(arg));
+    if (page === 'followup') return renderFollowup();
+    if (page === 'check') return renderCheck(arg || 'audit');
+    return renderHome();
+  }
+  function setPage(p) {
+    const prev = S.page;
+    S.page = p;
+    const d = S.data, k = d.summary.kpi, issues = d.audit.reduce((s, a) => s + a.items.length, 0);
+    const nav = [['home', '#/', '파이프라인', ''],
+      ['followup', '#/followup', '팔로우업', k.fuDue ? `<span class="count bad">${fmt(k.fuDue)}</span>` : k.fuWait ? `<span class="count">${fmt(k.fuWait)}</span>` : ''],
+      ['check', '#/check', '점검·보고', issues ? `<span class="count warn">${fmt(issues)}</span>` : '']];
+    $('#pnav').innerHTML = nav.map(([key, href, label, badge]) => `<a href="${href}"${p === key || (p === 'buyer' && key === 'home') ? ' aria-current="page"' : ''}>${label}${badge}</a>`).join('');
+    renderFoot();
+    return prev;
+  }
+
+  /* ---------- 파이프라인 (첫 화면) ---------- */
+  function renderHome() {
+    const from = setPage('home');
+    const d = S.data, s = d.summary, k = s.kpi;
+    const busiest = s.stages.slice(1).filter((x) => x.now).sort((a, b) => b.now - a.now)[0];
+    const vOther = k.valid - s.matrix[0].n - s.matrix[1].n; // 유효하지만 C등급·미평가·거래 의사 없음 등
+    $('#main').innerHTML = `<section class="page-head"><div><h1>바이어 발굴 현황</h1>
+        <p class="lede">등록 <b>${fmt(k.people)}</b>명(<b>${fmt(k.companies)}</b>개사) 중 Apollo·LinkedIn 상호 검증과 업무용 이메일까지 확보한 유효 바이어는 <b>${fmt(k.valid)}</b>명입니다(1순위 <b>${fmt(s.matrix[0].n)}</b> · 2순위 <b>${fmt(s.matrix[1].n)}</b>${vOther > 0 ? ` · 미평가·보류 <b>${fmt(vOther)}</b>` : ''}). 콜드메일 <b>${fmt(k.sent)}</b>건 발송, 회신 <b>${fmt(k.replied)}</b>건.${busiest ? ` 할 일이 가장 많이 쌓인 단계는 <b>${CIRC[busiest.n - 1]} ${esc(busiest.ko)} ${fmt(busiest.now)}명</b>입니다.` : ''}</p></div>
+        <div class="head-meta"><span>시트 기준 <span class="mono">${esc(d.fetchedAt || '—')}</span></span>${d.gmailOk ? `<span>Gmail 대조 <span class="mono">${esc(d.gmail.checkedAt || '—')}</span></span>` : ''}<span>오늘 <span class="mono">${esc(d.today)}</span> (KST)</span></div></section>
+      <section class="blk" aria-labelledby="h-cyc"><div class="blk-h"><h2 id="h-cyc">발굴 사이클</h2><p>큰 숫자 = 지금 그 단계에 있는 바이어 · 누르면 아래 목록이 그 단계로 걸러집니다</p></div><div id="cyc"></div></section>
+      <section class="blk" aria-labelledby="h-mx"><div class="blk-h"><h2 id="h-mx">우선순위 × 추천 품목</h2><p>유효 바이어(상호 검증 + 이메일) → 등급 순 · 칸을 누르면 목록이 걸러집니다</p></div><div id="mx"></div></section>
+      ${sendBlkHtml()}
+      <section class="blk" id="list-blk" aria-labelledby="h-list"><div class="blk-h"><h2 id="h-list">바이어별 진행</h2><p>행을 누르면 바이어 상세 페이지로 갑니다</p></div>
+        ${toolbarHtml()}<div class="resbar"><div class="chips" id="fchips"></div>${legendHtml()}</div><div id="plist"></div></section>`;
+    bindToolbar();
+    refreshHome();
+    if (from === 'buyer' && S.homeY != null) { const y = S.homeY; requestAnimationFrame(() => window.scrollTo(0, y)); }
+    else if (from !== 'home') window.scrollTo(0, 0);
+  }
+  function refreshHome() {
+    if (S.page !== 'home') return;
+    $('#cyc').innerHTML = cycleHtml();
+    $('#mx').innerHTML = matrixHtml();
+    syncToolbar();
+    renderList();
+  }
+
+  function cycleHtml() {
+    const d = S.data, s = d.summary, k = s.kpi, f = S.f, total = k.people || 1;
+    const cells = s.stages.map((st, i) => {
+      const tip = `${st.n}. ${st.ko} (${st.ref}) — ${st.desc}. 지금 ${st.at}명 · 완료 ${st.done}명${st.stop ? ` · 이 단계에서 보류 ${st.stop}명` : ''}`;
+      if (i === 0) {
+        return `<div class="cy" data-tip="${esc(tip)}"><span class="cy-n"><i>1</i>${esc(st.ref)}</span><span class="cy-l">${esc(st.ko)}</span><span class="cy-v">${fmt(k.people)}</span>
+          <span class="cy-s">${fmt(k.companies)}개사 · 시트 ${d.sheets.length}개</span><span class="cy-bar" aria-hidden="true"><i style="width:100%"></i></span><span class="cy-d">전원 시트 등록</span></div>`;
+      }
+      const parts = [st.now ? `할 일 ${fmt(st.now)}` : '', st.wait ? `대기 ${fmt(st.wait)}` : ''].filter(Boolean).join(' · ') || (st.at ? '' : '지금 없음');
+      const on = f.stage === st.k;
+      return `<button class="cy${on ? ' on' : ''}" data-act="stage" data-k="${st.k}" aria-pressed="${on}" data-tip="${esc(tip)}"><span class="cy-n"><i>${i + 1}</i>${esc(st.ref)}</span><span class="cy-l">${esc(st.ko)}</span>
+        <span class="cy-v${st.at ? '' : ' z'}">${fmt(st.at)}</span><span class="cy-s">${esc(parts)}</span><span class="cy-bar" aria-hidden="true"><i style="width:${pct(st.done, total)}%"></i></span><span class="cy-d">완료 ${fmt(st.done)}명</span></button>`;
+    }).join('');
+    const on = f.prio === 'hold';
+    const hold = `<button class="cy cy-hold${on ? ' on' : ''}" data-act="prio" data-k="hold" aria-pressed="${on}" data-tip="${esc(P.PRIORITY_BY.hold.desc)}"><span class="cy-n"><i aria-hidden="true">✕</i>보류·중단</span><span class="cy-l">멈춘 바이어</span>
+      <span class="cy-v${k.hold ? '' : ' z'}">${fmt(k.hold)}</span><span class="cy-s">C등급·불일치·반송 등</span></button>`;
+    return `<div class="cyc">${cells}${hold}</div>`;
+  }
+
+  function matrixHtml() {
+    const s = S.data.summary, f = S.f, cols = s.pcols;
+    const lab = (c) => (c === 'none' ? '미지정' : P.PRODUCT_BY[c].ko);
+    const max = Math.max(1, ...s.matrix.flatMap((p) => cols.map((c) => p.cells[c])));
+    const head = `<tr><th scope="col">우선순위</th>${cols.map((c) => `<th scope="col">${esc(lab(c))}${c === 'kimchi' ? '<small>현재 C/L 제품</small>' : ''}</th>`).join('')}<th scope="col">합계</th></tr>`;
+    const body = s.matrix.map((p) => {
+      const cells = cols.map((c) => {
+        const n = p.cells[c];
+        if (!n) return '<td><span class="zero">–</span></td>';
+        const on = f.prio === p.k && f.product === c;
+        return `<td><button class="mxc${p.k === 'hold' ? ' hold' : ''}${on ? ' on' : ''}" style="--a:${Math.round(8 + (52 * n) / max)}%" data-act="mx" data-p="${p.k}" data-c="${c}" aria-pressed="${on}" aria-label="${esc(`${p.ko} ${lab(c)} ${n}명`)}">${fmt(n)}</button></td>`;
+      }).join('');
+      return `<tr class="${f.prio === p.k && !f.product ? 'on' : ''}"><th scope="row"><button class="tier-btn" data-act="prio" data-k="${p.k}">${tierChip(p.k)}<span><b>${esc(p.title)}</b><small>${esc(p.desc)}</small></span></button></th>${cells}<td class="tot">${fmt(p.n)}</td></tr>`;
+    }).join('');
+    return `<div class="mxw"><table class="mx"><thead>${head}</thead><tbody>${body}</tbody></table></div>
+      <p class="mx-foot">유효 바이어 = LinkedIn 재직 Verified + Apollo 이메일 Verified + 업무용 주소. 추천 품목이 여러 개인 바이어는 품목마다 셉니다(합계는 사람 수).</p>`;
+  }
+
+  function toolbarHtml() {
+    const d = S.data, f = S.f;
+    const opt = (v, label, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(label)}</option>`;
+    return `<div class="toolbar">
+      <div class="search"><input type="search" id="f-q" placeholder="회사·바이어·직책·국가·이메일 검색" value="${esc(f.q)}" aria-label="검색"></div>
+      <div class="segsm" role="group" aria-label="추천 품목" id="f-prod">${[['', '전체 품목']].concat(P.PRODUCTS.map((p) => [p.k, p.ko])).map(([v, l]) => `<button data-act="product" data-v="${v}">${esc(l)}</button>`).join('')}</div>
+      <select id="f-stage" aria-label="현재 단계">${opt('', '모든 단계', f.stage)}${d.summary.stages.slice(1).map((st, i) => opt(st.k, `${CIRC[i + 1]} ${st.ko} (${st.at})`, f.stage)).join('')}</select>
+      <select id="f-sheet" aria-label="시트">${opt('', '모든 시트', f.sheet)}${d.sheets.map((s) => opt(s.name, `${s.label} (${s.count})`, f.sheet)).join('')}</select>
+      <button class="btn btn-sm" data-act="csv">CSV 내보내기</button></div>`;
+  }
+  function bindToolbar() {
+    $('#f-q').addEventListener('input', (e) => { S.f.q = e.target.value.trim(); renderList(); });
+    $('#f-stage').addEventListener('change', (e) => { S.f.stage = e.target.value; refreshHome(); });
+    $('#f-sheet').addEventListener('change', (e) => { S.f.sheet = e.target.value; refreshHome(); });
+  }
+  function syncToolbar() {
+    const f = S.f;
+    $$('#f-prod button').forEach((b) => { const on = b.dataset.v === f.product; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    $('#f-stage').value = f.stage;
+    $('#f-sheet').value = f.sheet;
+    if (document.activeElement !== $('#f-q')) $('#f-q').value = f.q;
+  }
+
+  function filtered() {
+    const f = S.f, q = f.q.toLowerCase();
+    return S.data.rows.filter((r) => (!f.prio || r.prio === f.prio) && (!f.sheet || r.sheet === f.sheet) &&
+      (!f.product || (f.product === 'none' ? !r.prod.some((p) => p !== 'hold') : r.prod.includes(f.product))) &&
+      (!f.stage || P.STAGES[r.cur].k === f.stage) &&
+      (!q || [r.name, r.company, r.title, r.countryRaw, r.email, r.intro, r.handles, r.recommend].join(' ').toLowerCase().includes(q)));
+  }
+  const FLABEL = {
+    q: (v) => '“' + v + '”', prio: (v) => P.PRIORITY_BY[v].ko + ' · ' + P.PRIORITY_BY[v].title,
+    product: (v) => (v === 'none' ? '품목 미지정' : P.PRODUCT_BY[v].ko),
+    stage: (v) => { const i = P.STAGES.findIndex((s) => s.k === v); return '현재 단계 ' + CIRC[i] + ' ' + P.STAGES[i].ko; },
+    sheet: (v) => P.shortLabel(v)
+  };
+  function renderList() {
+    if (S.page !== 'home') return;
+    const f = S.f, list = filtered().sort(rank);
+    S.lastIds = list.map((r) => r.id);
+    const active = Object.keys(EMPTY_F).filter((k) => f[k]);
+    $('#fchips').innerHTML = `<b>${fmt(list.length)}명</b>` + (active.length
+      ? active.map((k) => `<button class="fchip" data-act="clear" data-k="${k}" aria-label="필터 해제: ${esc(FLABEL[k](f[k]))}">${esc(FLABEL[k](f[k]))}<b>×</b></button>`).join('') + (active.length > 1 ? '<button class="fchip" data-act="clear" data-k="*">모두 지우기<b>×</b></button>' : '')
+      : '<span class="muted">필터 없음</span>');
+    const groups = P.PRIORITY.map((p) => {
+      const rows = list.filter((r) => r.prio === p.k);
+      if (!rows.length) return '';
+      const open = !!S.more[p.k], shown = open ? rows : rows.slice(0, LIST_LIMIT);
+      const head = `${tierChip(p.k)}<h3>${esc(p.title)}</h3><span class="n">${fmt(rows.length)}<small>명</small></span><p>${esc(p.desc)}</p>`;
+      const body = shown.map(rowHtml).join('') + (rows.length > LIST_LIMIT ? `<button class="more" data-act="more" data-k="${p.k}">${open ? '접기' : `${fmt(rows.length - LIST_LIMIT)}명 더 보기`}</button>` : '');
+      if (p.k === 'hold' && f.prio !== 'hold') return `<details class="grp t-hold" data-grp="hold"${S.more.holdOpen ? ' open' : ''}><summary class="grp-h">${head}</summary>${body}</details>`;
+      return `<section class="grp t-${p.k}"><header class="grp-h">${head}</header>${body}</section>`;
+    }).join('');
+    $('#plist').innerHTML = groups ? `<div class="groups">${groups}</div>` : '<div class="empty"><b>조건에 맞는 바이어가 없습니다</b><button class="btn btn-sm" data-act="clear" data-k="*">필터 지우기</button></div>';
+    const hd = $('#plist details[data-grp="hold"]');
+    if (hd) hd.addEventListener('toggle', () => { S.more.holdOpen = hd.open; });
+  }
+  const rowHtml = (r) => `<a class="brow" href="${buyerHref(r.id)}" data-act="go">
+      <div class="who"><strong>${esc(r.name)}</strong><span class="sub">${esc(r.title || '직책 미기재')}</span><span class="co-l">${esc(r.company)} · ${esc(r.country)}</span></div>
+      <div class="fit"><span class="fit-g">${gradeBadge(r.grade)}${r.score != null ? `<span class="mono muted">${r.score}점</span>` : ''}</span><span class="tagrow">${prodTags(r)}</span></div>
+      <div class="prog">${track(r)}${curText(r)}</div><span class="chev" aria-hidden="true">›</span></a>`;
+
+  /* ---------- 바이어 상세 ---------- */
+  function renderBuyer(id) {
+    setPage('buyer');
+    const d = S.data, r = d.byId[id];
+    if (!r) {
+      $('#main').innerHTML = '<div class="empty"><b>바이어를 찾을 수 없습니다</b><span>시트에서 행이 옮겨졌거나 지워졌을 수 있습니다.</span><a class="btn btn-sm" href="#/">바이어 목록으로</a></div>';
+      return;
+    }
+    const ids = S.lastIds.includes(id) ? S.lastIds : d.rows.slice().sort(rank).map((x) => x.id);
+    const i = ids.indexOf(id), prev = ids[i - 1], next = ids[i + 1];
+    const p = P.PRIORITY_BY[r.prio], link = rowLink(r);
+    $('#main').innerHTML = `
+      <nav class="crumb" aria-label="바이어 이동"><a class="btn btn-sm" href="#/">← 바이어 목록</a><span class="spacer"></span>
+        ${prev ? `<a class="btn btn-sm" href="${buyerHref(prev)}">‹ 이전</a>` : ''}<span class="mono muted">${i + 1} / ${ids.length}</span>${next ? `<a class="btn btn-sm" href="${buyerHref(next)}">다음 ›</a>` : ''}</nav>
+      <section class="hero" aria-labelledby="b-name">
+        <div class="hero-top">${tierChip(r.prio)}<b>${esc(p.title)}</b><span class="sub">${r.valid ? 'Apollo·LinkedIn 상호 검증 + 업무용 이메일 확보' : esc(p.desc)}</span></div>
+        <h1 id="b-name">${esc(r.name)}</h1>
+        <p class="hero-sub">${esc([r.title, r.company, r.countryRaw].filter(Boolean).join(' · '))}</p>
+        <div class="tagrow">${gradeBadge(r.grade)}<span class="mono" style="font-size:13px">${r.grade ? r.grade + '등급' : '미평가'}${r.score != null ? ' · ' + r.score + '점' : ''}</span>${prodTags(r)}<span class="reqc">${esc(r.label)} · No.${esc(r.no)}</span></div>
+        <div class="hero-act">${r.emailOk ? `<button class="btn btn-sm" data-act="copy" data-text="${esc(r.email)}">이메일 복사</button>` : ''}${liLink(r, 'LinkedIn 프로필')}${link ? `<a class="btn btn-sm" href="${esc(link)}" target="_blank" rel="noopener noreferrer">시트 행 열기 ↗</a>` : ''}</div>
+        <div class="hero-trk">${track(r, true)}</div>
+      </section>
+      <div class="bd">
+        <section class="card" aria-labelledby="h-tl"><h2 id="h-tl">발굴 사이클 진행 <span class="sub">지금 ${CIRC[r.cur]} ${esc(P.STAGES[r.cur].ko)}</span></h2><ol class="tl">${r.stages.map((s, j) => tlItem(r, s, j)).join('')}</ol></section>
+        <aside class="stack">${sideHtml(r)}</aside>
+      </div>`;
+    window.scrollTo(0, 0);
+    const ta = $('#li-note');
+    if (ta) {
+      const upd = () => { const n = ta.value.length; $('#li-count').innerHTML = `<span class="${n > 300 ? 'due due-bad' : n > 200 ? 'due due-warn' : 'due'}">${n}/300자</span>${n > 200 ? ' 무료 계정은 200자로 제한될 수 있어요' : ''}`; };
+      ta.addEventListener('input', upd); upd();
+    }
+  }
+
+  function tlItem(r, s, i) {
+    const st = P.STAGES[i], cur = i === r.cur, sv = STATE[s.state], ev = evidence(r, st.k);
+    return `<li class="s-${s.state}${cur ? ' cur' : ''}"><i class="nd" aria-hidden="true">${glyph(s, i)}</i><div>
+      <div class="tl-h"><h3><span class="tl-no">${i + 1}</span>${esc(st.ko)}</h3><span class="pill ${sv.tone}">${cur ? '현재 · ' : ''}${sv.ko}</span><span class="tl-ref">${esc(st.ref)}</span></div>
+      <p class="tl-t">${esc(s.text || (s.state === 'todo' ? '앞 단계가 끝나면 진행합니다' : s.state === 'skip' ? '지금 경로에서는 거치지 않는 단계입니다' : st.desc))}</p>${ev ? `<p class="tl-ev">${ev}</p>` : ''}${stageTool(r, st.k, s, cur)}</div></li>`;
+  }
+
+  function evidence(r, k) {
+    const v = (label, val) => `<b>${esc(label)}</b> ${esc(val || '빈 칸')}`;
+    switch (k) {
+      case 'find': return [v('시트', r.sheet), v('행', String(r.row)), r.process ? v('프로세스', r.process) : ''].filter(Boolean).join(' · ');
+      case 'verify': return v('담당자 상태', r.person) + ' · ' + v('LinkedIn', r.liKey ? 'URL 있음' : '');
+      case 'grade': return [v('등급', r.gradeRaw), v('점수', r.score == null ? '' : String(r.score)), v('추천 제품', r.recommend)].join(' · ');
+      case 'email': return v('이메일 상태', r.mail) + ' · ' + v('주소', r.email);
+      case 'linkedin': { const sh = S.data.sheets.find((x) => x.name === r.sheet); return sh && sh.idx.li != null ? v('1촌 열', r.liCell) : '<b>1촌 열</b> 이 시트에는 없음 (발송 이력 문구로만 확인)'; }
+      case 'mail': {
+        const g = r.gm, gtxt = !S.data.gmailOk ? '미연동' : g && g.sent ? '보낸편지함 ' + g.sent.length + '건' : r.draft ? '임시보관함 초안만 있음(발송 아님)' : '보낸 기록 없음';
+        return v('발송 이력(시트)', r.history) + ' · ' + v('Gmail', gtxt);
+      }
+      default: return '';
+    }
+  }
+
+  function stageTool(r, k, s, cur) {
+    const box = (inner) => `<div class="tl-box">${inner}</div>`;
+    const c = r.c;
+    if (s.state === 'fail') return box(`<b>${esc(failGuide(r, k))}</b>`);
+    switch (k) {
+      case 'verify':
+        return cur ? box(`<b>할 일 — LinkedIn 재직 교차 검증</b><ul><li>LinkedIn 현재 회사·직책이 Apollo 정보와 같은지 확인</li><li>시트 '담당자 상태'에 Verified · Mismatch · Left Company 기록 (정보가 엇갈리면 Pending(추가확인))</li><li>프로필이 비공개라 확인할 수 없으면 검증 완료로 처리하지 않음</li></ul>
+          <div class="hero-act">${liLink(r, 'LinkedIn 프로필 열기') || '<span class="sub">프로필 URL이 없습니다. LinkedIn에서 이름·회사로 찾아 시트에 기록하세요.</span>'}</div>`) : '';
+      case 'grade':
+        return cur ? box(`<b>할 일 — 적합성 평가 (100점)</b><ul><li>A 80~100 · B 60~79 · C 59 이하</li><li>근거: 회사 소개, 취급 품목, 판매 채널</li><li>시트 '등급 · 점수 · 추천 제품' 기록</li></ul>
+          <dl class="kv"><dt>회사 소개</dt><dd>${esc(r.intro || '—')}</dd><dt>취급 품목</dt><dd>${esc(r.handles || '—')}</dd></dl>`) : '';
+      case 'email': {
+        if (!cur || s.state !== 'now') return '';
+        const cr = S.data.memo.credit;
+        return box(`<b>할 일 — Apollo 이메일 열람 승인</b><ul><li>열람은 1명당 1크레딧, 사용자 승인 후 진행</li><li>결과를 시트 '이메일 상태'(Verified · Unverified · No email)와 주소 칸에 기록</li><li>메모 시트에 사용 크레딧과 잔여량 기록</li></ul>
+          <p class="sub">메모 기준 잔여 ${cr ? `<b>${fmt(cr.left)}</b> (${esc(cr.date || '날짜 없음')})${cr.staleAfter ? ` — 그 뒤 열람 ${cr.staleAfter}회분이 기록되지 않아 실제 잔여는 더 적습니다` : ''}` : '기록 없음'}</p>`);
+      }
+      case 'linkedin': {
+        if (!r.liKey || s.state === 'done') return '';
+        if (cur) return box(`<b>할 일 — 1촌 신청</b>${liNoteHtml(r)}`);
+        if (s.state === 'skip' || s.state === 'todo') return `<details class="more-d"><summary>1촌 신청 메시지 보기</summary>${liNoteHtml(r)}</details>`;
+        return '';
+      }
+      case 'mail': {
+        if (s.state === 'done' || (s.state === 'fail' && c.sent)) return gmailMailHtml(r);
+        if (s.state !== 'now') return '';
+        const why = sendBlocked(r);
+        const act = why ? `<p class="sub">${esc(why)}</p>` : `<div class="hero-act"><button class="btn btn-primary btn-sm" type="button" data-act="compose-one" data-id="${esc(r.id)}">콜드메일 쓰기·보내기</button><span class="sub">Gmail 템플릿을 불러와 내용을 확인·수정한 뒤 보냅니다</span></div>`;
+        return box(`<b>할 일 — 발송 전 확인 (지침 9-4)</b>${checklistHtml(r)}${act}${S.data.gmailOk ? '' : `<details class="more-d"><summary>콜드메일 원문 (지침 C/L)</summary>${coldMailHtml(r)}</details>`}`);
+      }
+      case 'followup': {
+        const fu = c.fu;
+        if (!fu) return '';
+        return box(`<dl class="kv"><dt>발송</dt><dd class="mono">${esc(c.sent.date)} ${esc(c.sent.time)} KST · 영업일 ${fu.bizSince}일 경과</dd>
+          <dt>${fu.win ? fu.step + '차 기간' : '상태'}</dt><dd>${fu.win ? `${esc(fu.win.from)} ~ ${esc(fu.win.to)} ${dueBadge(fu)} <span class="muted">${fu.win.src === 'sheet' ? '시트 기재' : '영업일 계산'}</span>` : '2차 팔로우업 이후 — 영업 보류, 추후 재검토'}</dd></dl>
+          ${cur ? '<ul><li>발송 후 5~7영업일 미회신 → 1차 팔로우업</li><li>1차 후 7~10영업일 미회신 → 2차 팔로우업</li><li>보낸 뒤 발송 이력에 “1차 팔로우업 발송 YYYY-MM-DD” 기록 (대시보드에서 보내면 자동)</li><li>LinkedIn과 Gmail로 짧은 기간에 반복 연락하지 않음</li></ul>' : ''}
+          ${cur ? fuActHtml(r) : ''}`);
+      }
+      case 'reply':
+        return cur && s.state === 'now' ? box('<b>할 일 — 회신 대응</b><ul><li>회신 내용을 분석하고 후속 답변 초안 작성</li><li>가격·MOQ·독점·계약 조건은 회사 승인 없이 쓰지 않음 (지침 11-11)</li><li>시트 발송 이력에 상태(관심 · 샘플 요청 · 조건 협의 등) 기록</li></ul>') : '';
+      default: return '';
+    }
+  }
+  function failGuide(r, k) {
+    const c = r.c;
+    if (k === 'verify') return c.pk === 'left' ? '퇴사·이직 확인 — 기존 이력은 두고 같은 회사의 후임 구매 담당자를 찾습니다 (지침 10-3).' : '현재 업무 불일치 — 같은 회사의 실제 구매 담당자를 다시 찾습니다 (지침 10-3).';
+    if (k === 'grade') return 'C등급 — 보류합니다. 적합성이 높은 바이어에 먼저 집중합니다.';
+    if (k === 'mail') return '반송 — 추가 발송을 멈추고 담당자·이메일을 다시 검증합니다 (지침 10-2).';
+    if (k === 'linkedin') return '1촌 신청 거절 — 같은 사람에게 반복 신청하지 않습니다.';
+    if (c.sales === 'dnc') return '수신 거부 — 즉시 영업을 멈추고 Do Not Contact로 관리합니다.';
+    if (c.sales === 'not_interested') return '거래 의사 없음 — 영업을 끝내고 이력만 남깁니다.';
+    return '2차 팔로우업 뒤에도 회신이 없어 영업 보류 — 추후 재검토합니다 (지침 10-2).';
+  }
+  function liNoteHtml(r) {
+    return `<div class="msgbox"><textarea id="li-note" aria-label="1촌 신청 메시지">${esc(P.linkedinNote(r))}</textarea>
+      <div class="msgbar"><span class="spacer" id="li-count"></span>${liLink(r, '프로필')}<button class="btn btn-sm" data-act="copy-note" data-id="${esc(r.id)}">메시지 복사</button></div>
+      <p class="sub">지침 8-2 예시 문구에 이름·사업 분야만 넣었습니다. 신청 전에 기존 1촌·신청 대기·메시지 이력을 확인하고, 신청은 LinkedIn에서 직접 합니다. 만난 적 없는 바이어에게 전시회에서 만났다고 쓰지 않습니다.</p></div>`;
+  }
+  function checklistHtml(r) {
+    const ck = (v) => (v === true ? '<span class="ck y" aria-label="충족">✓</span>' : v === false ? '<span class="ck n" aria-label="미충족">✕</span>' : '<span class="ck q" aria-label="확인 필요">?</span>');
+    return `<ul class="checks">${P.checklist(r).map((x) => `<li>${ck(x.ok)}<span>${esc(x.label)}<span class="d">${esc(x.detail)}</span></span></li>`).join('')}
+      ${P.MANUAL_CHECKS.map((m) => `<li><span class="ck m" aria-label="눈으로 확인">G</span><span>${esc(m)}<span class="d">${S.data.gmailOk ? '보내기 창 미리보기에서 확인' : 'Gmail 초안에서 확인'}</span></span></li>`).join('')}</ul>
+      <p class="sub">이메일 검증 완료는 수신 동의가 아닙니다. 발송은 사용자가 승인한 대상·범위에서만 합니다.</p>`;
+  }
+  function coldMailHtml(r) {
+    return `<div class="msgbar" style="margin-bottom:6px"><span class="spacer">제목·본문은 원문 그대로 씁니다</span><button class="btn btn-sm" data-act="copy" data-text="${esc(P.COLD_MAIL.subject)}">제목 복사</button><button class="btn btn-sm" data-act="copy" data-text="${esc(P.COLD_MAIL.body)}">본문 복사</button></div>
+      <pre class="mail"><b>${esc(P.COLD_MAIL.subject)}</b>\n\n${esc(P.COLD_MAIL.body)}</pre>
+      <p class="sub" style="margin-top:6px">받는 사람: ${r.emailOk ? esc(r.email) : '검증된 업무용 이메일'} · 참조: 지침 9-1 주소 · 첨부: 제품설명서·회사소개서 PDF 2종 · 명함·배너 이미지.</p>`;
+  }
+
+  function sideHtml(r) {
+    const d = S.data, c = r.c, a = P.ACTION_BY[c.action];
+    const next = `<div class="nextbox t-${a.tone || 'none'}"><span class="sub">다음 행동</span><b>${esc(a.ko)}</b><span>${esc(c.note)}</span>${r.canSend ? `<button class="btn btn-primary btn-sm" type="button" data-act="compose-one" data-id="${esc(r.id)}" style="justify-self:start;margin-top:6px">콜드메일 보내기</button>` : ''}${r.canFollow ? `<button class="btn btn-primary btn-sm" type="button" data-act="fu-one" data-id="${esc(r.id)}" style="justify-self:start;margin-top:6px">${r.fuStep}차 팔로우업 보내기</button>` : ''}</div>`;
+    const contact = `<section class="card"><h3>연락처</h3><dl class="kv">
+      <dt>이메일</dt><dd>${r.emailOk ? copyline(r.email) : `<span class="muted">${esc(r.email || '없음')}</span>`}</dd>
+      <dt>LinkedIn</dt><dd>${r.liKey ? `<span class="copyline"><a class="val" href="${esc(r.linkedin)}" target="_blank" rel="noopener noreferrer">${esc(r.liKey)}</a><button class="copy" data-act="copy" data-text="${esc(r.linkedin)}">복사</button></span>` : '<span class="muted">프로필 URL 없음</span>'}</dd>
+      <dt>직책</dt><dd>${esc(r.title || '—')}</dd><dt>국가</dt><dd>${esc(r.countryRaw || '—')}</dd></dl></section>`;
+    const company = `<section class="card"><h3>회사</h3><dl class="kv"><dt>회사</dt><dd>${esc(r.company)}</dd><dt>회사 소개</dt><dd>${esc(r.intro || '—')}</dd><dt>취급 품목</dt><dd>${esc(r.handles || '—')}</dd>
+      <dt>추천 제품</dt><dd><span class="tagrow">${prodTags(r)}</span></dd></dl>
+      ${r.prod.filter((p) => p !== 'hold').map((k) => { const pr = P.PRODUCT_BY[k]; return `<p class="sub"><b>${esc(pr.ko)} (${esc(pr.en)})</b> — ${esc(pr.spec)}. ${esc(pr.claim)}.</p>`; }).join('')}</section>`;
+    const mates = r.mates.map((id) => d.byId[id]).sort(rank);
+    const matesHtml = mates.length ? `<section class="card"><h3>같은 회사 담당자 ${mates.length}명</h3><div class="mates">${mates.map((m) => `<a class="mate" href="${buyerHref(m.id)}">${tierChip(m.prio)}<strong>${esc(m.name)}</strong>
+      <span class="sub">${esc(m.title || '직책 미기재')} · ${CIRC[m.cur]} ${esc(P.STAGES[m.cur].ko)} — ${esc(curStage(m).text || STATE[curStage(m).state].ko)}</span></a>`).join('')}</div>
+      <p class="sub">같은 회사에 짧은 기간 여러 번 연락하지 않도록 발송 간격을 확인합니다.</p></section>` : '';
+    const memo = memoHits(r);
+    const memoHtml = memo.length ? `<section class="card"><h3>메모 시트 기록 ${memo.length}건</h3><ul class="memo-l">${memo.slice(0, 6).map((e) => `<li><span><span class="due">${esc(e.date || '날짜 없음')}</span></span><span>${esc(e.text.length > 240 ? e.text.slice(0, 240) + '…' : e.text)}</span></li>`).join('')}</ul></section>` : '';
+    const raw = `<details class="quiet"><summary>시트 원본 값 (${esc(r.label)} · ${r.row}행)</summary><dl class="raw">${r.raw.map(([h, v]) => `<dt>${esc(h)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></details>`;
+    return next + contact + company + matesHtml + memoHtml + raw;
+  }
+  function memoHits(r) {
+    const nm = r.name.replace(/\(.*?\)/g, '').trim(), co = r.company.replace(/\(.*?\)/g, '').trim().toLowerCase();
+    return S.data.memo.entries.filter((e) => (nm.length >= 4 && e.text.includes(nm)) || (co.length >= 4 && e.text.toLowerCase().includes(co))).reverse();
+  }
+
+  /* ---------- 팔로우업 ---------- */
+  function renderFollowup() {
+    setPage('followup');
+    const d = S.data, k = d.summary.kpi, sentRows = d.rows.filter((r) => r.c.sent);
+    const groups = [
+      ['overdue', '기간 지남', 'bad', '팔로우업 기간이 지났습니다. 바로 검토하세요.'],
+      ['open', '지금 팔로우업 기간', 'warn', '검토 기간 안에 있습니다.'],
+      ['upcoming', '예정', 'new', '아직 기간 전입니다.'],
+      ['done', '2차 팔로우업 이후', '', '영업 보류 후 추후 재검토 (지침 10-2).']
+    ];
+    const who = (r) => `<div class="fu-main"><div class="fu-top">${tierChip(r.prio)}${nameLink(r)}</div><span class="sub">${esc(r.company)} · ${esc(r.country)}</span></div>`;
+    const fuRow = (r) => `<div class="fu-row">${who(r)}
+      <div class="mono">발송 ${esc(r.c.sent.date.slice(5).replace('-', '/'))} ${esc(r.c.sent.time)} · 영업일 ${r.c.fu ? r.c.fu.bizSince : '—'}일 경과<br><span class="muted">${r.c.fu ? r.c.fu.step + '차 · ' + (r.c.fu.win && r.c.fu.win.src === 'sheet' ? '시트에 적힌 날짜' : '발송일 + 영업일 계산') : ''}</span></div>
+      <div class="fu-act">${dueBadge(r.c.fu)}${r.canFollow ? `<button class="btn btn-sm btn-primary" type="button" data-act="fu-one" data-id="${esc(r.id)}">${r.fuStep}차 보내기</button>` : ''}</div></div>`;
+    const secs = groups.map(([key, title, tone, desc]) => {
+      const list = sentRows.filter((r) => r.c.fu && r.c.fu.state === key && !P.REPLY_SALES.includes(r.c.sales)).sort((a, b) => (a.c.fu.win && b.c.fu.win ? (a.c.fu.win.from < b.c.fu.win.from ? -1 : 1) : 0));
+      return list.length ? `<section class="sec t-${tone}"><header><h3>${title}</h3><span class="count">${list.length}</span><p>${desc}</p></header>${list.map(fuRow).join('')}</section>` : '';
+    }).join('');
+    const answered = d.rows.filter((r) => P.REPLY_SALES.includes(r.c.sales) || ['bounced', 'dnc', 'not_interested'].includes(r.c.sales));
+    const after = answered.length ? `<section class="sec t-bad"><header><h3>회신·반송·수신 거부</h3><span class="count">${answered.length}</span></header>${answered.map((r) => `<div class="fu-row">${who(r)}<div class="sub">${esc(r.c.note)}</div><div><span class="pill">${esc(P.SALES_BY[r.c.sales].ko)}</span></div></div>`).join('')}</section>` : '';
+    const liWait = d.rows.filter((r) => r.c.li === 'pending' || r.c.li === 'connected');
+    const li = liWait.length ? `<section class="sec t-new"><header><h3>LinkedIn 1촌</h3><span class="count">${liWait.length}</span><p>신청 대기·연결</p></header>${liWait.map((r) => `<div class="fu-row">${who(r)}<div></div><div><span class="pill ${P.LI[r.c.li].tone}">${esc(P.LI[r.c.li].ko)}</span></div></div>`).join('')}</section>` : '';
+    $('#main').innerHTML = `<section class="page-head"><div><h1>팔로우업</h1><p class="lede">콜드메일 <b>${fmt(k.sent)}</b>건 중 지금 팔로우업할 바이어 <b>${fmt(k.fuDue)}</b>명, 기간 전 <b>${fmt(k.fuWait)}</b>명, 회신 <b>${fmt(k.replied)}</b>명.</p></div></section>
+      ${fuBarHtml()}<div class="two"><div class="stack">${after}${secs || '<div class="empty"><b>발송 기록이 있는 바이어가 아직 없습니다</b><span>Gmail 보낸편지함에서 콜드메일 발송이 확인되면 여기에 나타납니다.</span></div>'}${li}</div>
+      <aside class="stack"><section class="sec"><header><h3>팔로우업 기준 (지침 10-2)</h3></header><ul class="sec-list">
+        <li>발송 후 5~7영업일 미회신 → 1차 팔로우업 검토</li><li>1차 후 7~10영업일 미회신 → 2차 팔로우업 검토</li><li>2차 후에도 미회신 → 영업 보류, 추후 재검토</li>
+        <li>회신 → 내용 분석, 후속 답변 초안</li><li>반송 → 추가 발송 중단, 담당자·이메일 재검증</li><li>수신 거부 → 즉시 중단, Do Not Contact 등록</li>
+        <li class="muted">LinkedIn과 Gmail로 같은 바이어에게 짧은 기간에 반복 연락하지 않습니다.</li></ul>
+        <p class="sec-desc" style="padding-bottom:12px">시트에 “1차 팔로우업 12/08~12/10”처럼 날짜가 적혀 있으면 그 날짜를 쓰고, 없으면 발송일에서 영업일을 셉니다(주말만 제외, 공휴일 미반영). 1차 팔로우업을 보낸 뒤 “1차 팔로우업 발송 YYYY-MM-DD”를 적으면 2차 기간을 계산합니다.</p></section></aside></div>`;
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------- 점검·보고 ---------- */
+  function renderCheck(sub) {
+    setPage('check');
+    const subs = [['audit', '데이터 점검'], ['log', '작업 로그'], ['report', '사이클 보고']];
+    if (!subs.some(([key]) => key === sub)) sub = 'audit';
+    $('#main').innerHTML = `<section class="page-head"><div><h1>점검·보고</h1><p class="lede">시트 데이터 점검(지침 6-2 · 7-1 · 7-2), 메모 시트 작업 로그, 작업 사이클 보고(지침 12).</p></div></section>
+      <nav class="segsm" aria-label="점검·보고" style="justify-self:start">${subs.map(([key, l]) => `<a href="#/check${key === 'audit' ? '' : '/' + key}"${key === sub ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
+      <div id="checkbody">${({audit: auditHtml, log: logHtml, report: reportHtml})[sub]()}</div>`;
+    window.scrollTo(0, 0);
+  }
+
+  function auditHtml() {
+    const d = S.data;
+    const secs = d.audit.map((a) => `<section class="sec t-${a.tone || 'none'}"><header><h3>${esc(a.title)}</h3><span class="count ${a.tone === 'bad' ? 'bad' : a.tone === 'warn' ? 'warn' : ''}">${a.items.length}</span></header>
+      <p class="sec-desc">${esc(a.desc)}</p><ul class="sec-list">${a.items.map((it) => `<li>${it.ids
+        ? it.ids.map((id) => d.byId[id]).map((r) => `${nameLink(r)}<span class="muted">${esc(r.label)} No.${esc(r.no)}</span>`).join('<span class="muted">·</span>') + `<span class="sub" style="flex-basis:100%">${esc(it.text)}</span>`
+        : it.id ? `<a class="link" href="${buyerHref(it.id)}" data-act="go">${esc(it.text)}</a>` : esc(it.text)}</li>`).join('')}</ul></section>`).join('');
+    const mark = (s, key, part) => {
+      const has = key && s.idx[key] != null;
+      if (has && !part) return '<span class="mk y" title="열 있음">●</span>';
+      if (has || part) return '<span class="mk p" title="다른 열 문구에서 읽음">◐</span>';
+      return '<span class="mk n" title="열 없음">○</span>';
+    };
+    const managed = `<section class="sec"><header><h3>관리 항목 대비 시트 열 (지침 7-1)</h3></header>
+      <p class="sec-desc">● 열 있음 · ◐ 다른 열 문구에서 대시보드가 읽음 · ○ 없음. 없는 항목은 열 추가를 제안하고 승인 후 반영합니다.</p>
+      <div class="tw"><table class="plain matrix"><thead><tr><th>관리 항목</th>${d.sheets.map((s) => `<th class="m">${esc(s.label)}</th>`).join('')}<th>비고</th></tr></thead><tbody>
+      ${P.MANAGED.map(([item, key, note]) => `<tr><td>${esc(item)}</td>${d.sheets.map((s) => `<td class="m">${mark(s, key, !!note && (!key || s.idx[key] != null))}</td>`).join('')}<td class="sub">${esc(note || '')}</td></tr>`).join('')}
+      </tbody></table></div></section>`;
+    const rules = `<details class="quiet"><summary>우선순위·단계 판정 기준</summary><ul class="sec-list">
+      <li>유효 바이어 = LinkedIn 재직 Verified + Apollo 이메일 Verified + 업무용 주소(개인 메일 제외). 1순위 유효·A, 2순위 유효·B, 3순위 재직 확인·이메일 미확보(A·B), 4순위 검증·평가 진행 중, 보류 = C등급·Mismatch·Left·반송·수신 거부·거래 의사 없음·2차 뒤 미회신.</li>
+      <li>바이어별 단계는 ① 발굴 → ② 재직 검증 → ③ 적합성 평가 → ④ 이메일 확보 → ⑤ LinkedIn 1촌 → ⑥ 콜드메일 → ⑦ 팔로우업 → ⑧ 회신 순으로, 아직 끝나지 않은 첫 단계를 ‘현재 단계’로 봅니다. 보류는 멈춘 단계를 표시합니다.</li>
+      <li>이메일이 없으면(No email·이전 회사·미조회·Unverified) ④는 ‘경로 전환’, ⑤ LinkedIn 1촌이 지금 할 일이 됩니다. 유효 이메일이 있으면 ⑤는 선택입니다.</li>
+      <li>콜드메일 발송 완료는 Gmail 보낸편지함 기준입니다. 임시보관함 초안은 발송이 아닙니다. 시트에 “Email Sent”가 있어도 보낸편지함에 없으면 ‘시트·Gmail 불일치’로 따로 표시하고 발송 대상에서 뺍니다. 주소는 받는 쪽 이름의 점(.)·대소문자를 무시하고 맞춥니다.</li>
+      <li>Gmail 회신·반송은 시트에 아직 적혀 있지 않아도 판정에 반영합니다. 시트 발송 이력의 “회신 수신·관심·샘플 요청·협의·거래 성사·반송 발생·수신 거부” 문구도 함께 봅니다.</li>
+      <li>대시보드에서 보내면 그 행의 발송 이력 칸에만 기록을 붙입니다. 다른 상태를 바꾸려면 구글 시트의 해당 칸을 고친 뒤 새로 불러오세요.</li></ul></details>`;
+    return `<div class="two"><div class="stack">${secs || '<div class="empty"><b>발견된 문제가 없습니다</b></div>'}</div><div class="stack">${managed}${rules}</div></div>`;
+  }
+
+  function logHtml() {
+    const d = S.data, m = d.memo, cr = m.credit;
+    const credit = `<section class="sec ${cr && cr.staleAfter ? 't-warn' : ''}"><header><h3>Apollo 크레딧</h3></header><div class="sec-desc" style="padding-bottom:12px">${cr
+      ? `메모에 남은 마지막 기록: <b>잔여 ${fmt(cr.left)}</b>${cr.used != null ? ` (그때 ${fmt(cr.used)} 사용)` : ''}, ${esc(cr.date || '날짜 없음')}.${cr.staleAfter ? ` 그 뒤 이메일 열람 기록이 ${cr.staleAfter}개 더 있지만 크레딧은 적혀 있지 않습니다. Apollo에서 현재 잔여량을 확인해 메모에 남겨 주세요(시트 지침 4).` : ''}`
+      : '메모 시트에 “잔여 N” 형식의 크레딧 기록이 없습니다.'}</div></section>`;
+    const list = m.entries.slice().reverse().map((e) => {
+      const long = e.body.length > 260, open = S.memoOpen[e.i];
+      return `<li><div class="log-h"><span class="due">${e.date ? esc(e.date) + (e.time ? ' ' + esc(e.time) : '') : '날짜 없음'}</span>${e.title ? `<b>${esc(e.title)}</b>` : ''}</div>
+        <p class="log-t${long && !open ? ' clamp' : ''}">${esc(e.body)}</p>${long ? `<button class="morelink" data-act="memo-more" data-i="${e.i}">${open ? '접기' : '펼치기'}</button>` : ''}</li>`;
+    }).join('');
+    return `<div class="two"><section class="sec"><header><h3>${esc(d.memoName || '메모')} 시트</h3><span class="count">${m.entries.length}</span><p>최신 기록부터</p></header><ul class="log">${list || '<li class="muted">기록이 없습니다.</li>'}</ul></section>
+      <aside class="stack">${credit}<section class="sec"><header><h3>메모에 남길 항목 (시트 지침 7)</h3></header><ul class="sec-list">
+      <li>작업 일자, 탐색 국가·산업군</li><li>Apollo 검색 필터·키워드</li><li>신규 발굴·교차 검증·중복·부적합 제외 인원</li><li>Apollo 크레딧 사용량·잔여량</li><li>LinkedIn 신청·Gmail 발송 현황</li><li>오류·미완료, 다음 재개 지점</li></ul></section></aside></div>`;
+  }
+
+  function reportText() {
+    const d = S.data, s = d.summary;
+    const issues = d.audit.filter((a) => a.items.length).map((a) => `${a.title} ${a.items.length}건`);
+    return [`[락토코리아 바이어 파이프라인 작업 사이클 보고] ${d.today} (KST) · 시트 기준 ${d.fetchedAt || '—'}`]
+      .concat(s.report.map((r) => `- ${r.item}: ${r.value}`))
+      .concat([`- 우선순위: ${s.matrix.map((p) => `${p.ko} ${p.n}`).join(' · ')} (유효 바이어 ${s.kpi.valid}명)`])
+      .concat([`- 현재 단계: ${s.stages.slice(1).filter((x) => x.at).map((x) => `${x.ko} ${x.at}`).join(' · ')}`])
+      .concat(d.memo.credit ? [`- Apollo 크레딧 잔여(메모 마지막 기록): ${d.memo.credit.left}${d.memo.credit.staleAfter ? ' — 이후 열람분 미기록' : ''}`] : [])
+      .concat(issues.length ? ['- 데이터 점검: ' + issues.join(', ')] : [])
+      .join('\n');
+  }
+  function reportHtml() {
+    const rep = S.data.summary.report;
+    return `<div class="two"><section class="sec"><header><h3>작업 사이클 보고 (지침 12)</h3><p><button class="btn btn-sm" data-act="copy-report">보고 문구 복사</button></p></header>
+      <div class="tw"><table class="plain"><thead><tr><th>항목</th><th style="text-align:right">값</th><th>기준</th></tr></thead><tbody>
+      ${rep.map((r) => `<tr><td>${esc(r.item)}</td><td class="n">${fmt(r.value)}</td><td class="sub">${esc(r.basis)}</td></tr>`).join('')}</tbody></table></div></section>
+      <aside class="stack"><section class="sec"><header><h3>보고 문구 미리보기</h3></header><pre class="mail" style="margin:12px 16px">${esc(reportText())}</pre></section>
+      <section class="sec"><header><h3>시트로 셀 수 없는 항목</h3></header><ul class="sec-list">
+      <li>신규 발굴·시트 업데이트 수(이번 사이클): 최초 발굴일·최종 검증일 열이 없어 메모 시트 기록으로 확인</li>
+      <li>Apollo 크레딧 사용량: 메모 시트 기록</li><li>LinkedIn 실제 신청 수: 1촌 신청 열이 없는 시트는 발송 이력 문구로만 확인</li></ul></section></aside></div>`;
+  }
+
+  /* ---------- 상태 알림 (가상 데이터 · Gmail 연동) ---------- */
+  function bannerHtml() {
+    const d = S.data;
+    if (d.demo) return `<div class="banner b-demo" role="status"><b>가상 데이터</b><span>개발용 가짜 바이어입니다. 실제 시트·Gmail과 관계없고, 발송 버튼도 실제 메일을 보내지 않습니다.</span></div>`;
+    if (!d.gmailOk) {
+      const why = d.gmail && d.gmail.error ? `Gmail을 읽지 못했습니다 (${esc(d.gmail.error)}).` : '이 데이터 주소(Apps Script)는 Gmail 대조를 하지 않는 예전 버전입니다.';
+      return `<div class="banner b-warn" role="status"><b>Gmail 미연동</b><span>${why} 지금 보이는 발송 표시는 시트 기록 기준(Gmail 확인 전)이고, 대시보드 발송은 꺼져 있습니다.</span></div>`;
+    }
+    return '';
+  }
+  function sendBlocked(r) {
+    const d = S.data;
+    if (!d.gmailOk) return 'Gmail 미연동 상태라 대시보드에서 보낼 수 없습니다.';
+    if (!d.api || !d.api.send) return '이 데이터 주소는 발송을 지원하지 않습니다.';
+    if (r.sheetOnly) return '시트엔 발송 기록이 있는데 Gmail 보낸편지함엔 없습니다. 실제 발송 여부를 확인하고 시트를 고친 뒤 보낼 수 있습니다.';
+    if (r.prio !== 'p1' && r.prio !== 'p2') return '대시보드 발송은 1·2순위(유효 바이어 A·B)만 합니다.';
+    return '';
+  }
+  function fuBlocked(r) {
+    const d = S.data, fu = r.c.fu;
+    if (!d.gmailOk) return 'Gmail 미연동 상태라 대시보드에서 보낼 수 없습니다.';
+    if (!d.api || !d.api.followup) return '이 데이터 주소(Apps Script)는 팔로우업 발송을 지원하지 않는 예전 버전입니다. Code.gs를 새로 붙여 넣고 다시 배포해 주세요.';
+    if (r.sentSrc !== 'gmail') return 'Gmail 보낸편지함에서 원래 콜드메일을 확인하지 못해 대시보드에서 팔로우업할 수 없습니다.';
+    if (r.addrDiff) return '시트 주소와 실제 보낸 주소가 다릅니다. 시트 주소를 바로잡은 뒤 보낼 수 있습니다.';
+    if (!fu || !fu.win) return '2차 팔로우업까지 끝났습니다.';
+    if (fu.state === 'upcoming') return `${fu.step}차 팔로우업은 ${fu.win.from}부터 보낼 수 있습니다 (D-${fu.dleft}).`;
+    return '';
+  }
+  function fuActHtml(r) {
+    if (!r.c.fu) return '';
+    const why = r.canFollow ? '' : fuBlocked(r);
+    return why ? `<p class="sub">${esc(why)}</p>` : `<div class="hero-act"><button class="btn btn-primary btn-sm" type="button" data-act="fu-one" data-id="${esc(r.id)}">${r.fuStep}차 팔로우업 쓰기·보내기</button><span class="sub">원래 콜드메일 스레드에 답장(Re:)으로 보냅니다</span></div>`;
+  }
+  function fuBarHtml() {
+    const d = S.data;
+    if (!d.gmailOk) return '';
+    const ready = d.rows.filter((r) => r.canFollow), n1 = ready.filter((r) => r.fuStep === 1).length, n2 = ready.length - n1, q = d.gmail.quota;
+    const old = d.api && !d.api.followup ? '<p class="sub">이 데이터 주소(Apps Script)는 예전 버전이라 팔로우업 발송이 꺼져 있습니다. Code.gs를 새로 붙여 넣고 다시 배포하면 켜집니다.</p>' : '';
+    return `<section class="blk" aria-labelledby="h-fusend"><div class="sendbar">
+      <div class="sb-t"><h2 id="h-fusend">팔로우업 발송</h2>
+        <p>지금 보낼 수 있는 바이어 <b>${fmt(ready.length)}</b>명 (1차 ${fmt(n1)} · 2차 ${fmt(n2)}) · 원래 콜드메일 스레드에 답장으로 보내고 시트 발송 이력에 자동 기록합니다.</p>${old}</div>
+      <div class="sb-a">${q != null ? `<span class="due" data-tip="Gmail 하루 발송 한도. 받는 사람과 참조(CC)를 모두 셉니다.">오늘 남은 한도 ${fmt(q)}</span>` : ''}
+        <button class="btn${n1 ? ' btn-primary' : ''}" data-act="fu-bulk" data-step="1"${n1 ? '' : ' disabled'}>1차 보내기 ${fmt(n1)}</button>
+        <button class="btn${n2 ? ' btn-primary' : ''}" data-act="fu-bulk" data-step="2"${n2 ? '' : ' disabled'}>2차 보내기 ${fmt(n2)}</button></div></div></section>`;
+  }
+  function sendBlkHtml() {
+    const d = S.data, k = d.summary.kpi;
+    if (!d.gmailOk) return '';
+    const ready = d.rows.filter((r) => r.canSend), p1 = ready.filter((r) => r.prio === 'p1').length;
+    const dr = ready.filter((r) => r.draft).length, q = d.gmail.quota;
+    return `<section class="blk" aria-labelledby="h-send"><div class="sendbar">
+      <div class="sb-t"><h2 id="h-send">콜드메일 발송</h2>
+        <p>발송 대기 <b>${fmt(ready.length)}</b>명(1순위 ${fmt(p1)} · 2순위 ${fmt(ready.length - p1)})${dr ? ` · 그중 임시보관함 초안 ${fmt(dr)}건은 <b>아직 안 보낸</b> 상태` : ''} · 발송 완료 <b>${fmt(k.sent)}</b>명 (Gmail 보낸편지함 기준)${k.sheetOnly ? ` · <a class="link" href="#/check">시트·Gmail 불일치 ${fmt(k.sheetOnly)}명</a>` : ''}${k.canFollow ? ` · <a class="link" href="#/followup">팔로우업 보낼 바이어 ${fmt(k.canFollow)}명</a>` : ''}</p></div>
+      <div class="sb-a">${q != null ? `<span class="due" data-tip="Gmail 하루 발송 한도. 받는 사람과 참조(CC)를 모두 셉니다.">오늘 남은 한도 ${fmt(q)}</span>` : ''}
+        <button class="btn btn-primary" data-act="compose-bulk"${ready.length ? '' : ' disabled'}>받는 사람 골라 보내기</button></div></div></section>`;
+  }
+  function gmailMailHtml(r) {
+    const c = r.c, g = r.gm, first = g && g.sent && g.sent[0];
+    if (!c.sent) return '';
+    const rows = first
+      ? `<dt>보낸 때</dt><dd class="mono">${esc(first.at)} KST</dd><dt>받는 주소</dt><dd>${esc(first.to)}${r.addrDiff ? ` <span class="pill warn">시트 주소 ${esc(r.email)}와 다름</span>` : ''}</dd>
+        <dt>제목</dt><dd>${esc(first.subject || '')}</dd>${g.sent.length > 1 ? `<dt>이후</dt><dd>${g.sent.slice(1).map((x) => esc(x.at)).join(' · ')}</dd>` : ''}
+        ${g.reply ? `<dt>회신</dt><dd class="mono">${esc(g.reply.at)} · ${esc(g.reply.from)}</dd>` : ''}${g.bounce ? `<dt>반송</dt><dd class="mono">${esc(g.bounce.at)}</dd>` : ''}`
+      : `<dt>기록</dt><dd>시트 ${esc(c.sent.date)} ${esc(c.sent.time)} — Gmail 미연동이라 보낸편지함과 대조하지 못했습니다</dd>`;
+    const link = first && first.thread && !S.data.demo ? `<a class="btn btn-sm" href="https://mail.google.com/mail/#all/${encodeURIComponent(first.thread)}" target="_blank" rel="noopener noreferrer">Gmail에서 열기 ↗</a><span class="sub">발송 계정으로 로그인된 브라우저에서 열립니다</span>` : '';
+    return `<div class="tl-box"><b>${first ? 'Gmail 보낸편지함 기록' : '시트 발송 기록 (확인 전)'}</b><dl class="kv">${rows}</dl>${link ? `<div class="hero-act">${link}</div>` : ''}</div>`;
+  }
+
+  /* ---------- 콜드메일 보내기 (단일·일괄) ---------- */
+  // 템플릿은 Apps Script가 Gmail 임시보관함의 템플릿 제목 초안에서 읽습니다. 본문만 고칠 수 있고, 참조·첨부·배너·명함은 원본 그대로 붙습니다.
+  const normText = (t) => String(t || '').replace(/\r\n/g, '\n').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  async function apiGet(params) {
+    const {ep, code} = S.creds;
+    const q = Object.entries(Object.assign({code}, params)).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
+    let res;
+    try { res = await fetch(ep + (ep.includes('?') ? '&' : '?') + q, {redirect: 'follow', cache: 'no-store'}); }
+    catch (e) { throw new Error('데이터 주소에 연결하지 못했습니다.'); }
+    const j = await res.json().catch(() => null);
+    if (!j) throw new Error('JSON이 아닌 응답입니다 (HTTP ' + res.status + ').');
+    if (!j.ok) throw new Error(j.message || j.error || '요청이 실패했습니다.');
+    return j;
+  }
+  async function apiPost(body) {
+    let res;
+    try {
+      res = await fetch(S.creds.ep, {method: 'POST', redirect: 'follow', cache: 'no-store', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(Object.assign({code: S.creds.code}, body))});
+    } catch (e) { throw new Error('데이터 주소에 연결하지 못했습니다. 발송됐는지 Gmail 보낸편지함에서 확인해 주세요.'); }
+    const j = await res.json().catch(() => null);
+    if (!j) throw new Error('JSON이 아닌 응답입니다 (HTTP ' + res.status + '). 발송됐는지 Gmail 보낸편지함에서 확인해 주세요.');
+    if (!j.ok) throw new Error(j.message || j.error || '발송 요청이 실패했습니다.');
+    return j;
+  }
+
+  // kind: 'cold' 콜드메일 · 'fu' 팔로우업(step 1·2, 원래 스레드에 답장)
+  async function openCompose(mode, id, kind, step) {
+    const d = S.data, dlg = $('#compose'), fu = kind === 'fu';
+    const one = mode === 'one' ? d.byId[id] : null;
+    if (fu && one) step = one.fuStep;
+    const blocked = one && (fu ? (one.canFollow ? '' : fuBlocked(one) || '지금은 팔로우업할 수 없습니다.') : sendBlocked(one));
+    if (blocked) return toast(blocked, true);
+    const byWin = (a, b) => (a.c.fu.win.from < b.c.fu.win.from ? -1 : a.c.fu.win.from > b.c.fu.win.from ? 1 : rank(a, b));
+    const pool = one ? [one] : fu ? d.rows.filter((r) => r.canFollow && r.fuStep === step).sort(byWin) : d.rows.filter((r) => r.canSend).sort(rank);
+    if (!pool.length) return toast('보낼 수 있는 바이어가 없습니다', true);
+    S.cm = {mode, kind: fu ? 'fu' : 'cold', step: fu ? step : 0, pool: pool.map((r) => r.id), sel: new Set(one ? [one.id] : []), tpl: null, err: '', subject: '', text: '', ok: false, sendCode: '', sending: false, results: null};
+    const mine = S.cm;
+    renderCompose();
+    if (!dlg.open) dlg.showModal();
+    try {
+      const tpl = fu ? await apiGet({action: 'fu_template', step}) : await apiGet(Object.assign({action: 'template'}, one ? {to: one.email} : {}));
+      if (S.cm !== mine) return;
+      S.cm.tpl = tpl; S.cm.subject = tpl.subject || ''; S.cm.text = tpl.text;
+    } catch (e) { if (S.cm !== mine) return; S.cm.err = e.message || String(e); }
+    renderCompose();
+  }
+  function fuWarn(r) {
+    const out = [dueBadge(r.c.fu)];
+    if (r.c.li === 'pending') out.push('<span class="pill warn" data-tip="LinkedIn 1촌 신청도 대기 중입니다. 짧은 기간 여러 채널로 반복 연락하지 않도록 간격을 확인하세요.">1촌 신청 대기</span>');
+    if (r.gm && r.gm.sent && r.gm.sent[0]) out.push(`<span class="pill" data-tip="원래 메일 제목: ${esc(r.gm.sent[0].subject || '')}">원래 메일 ${esc(r.gm.sent[0].at.slice(5, 10).replace('-', '/'))}</span>`);
+    return out.join('');
+  }
+
+  function cmWarn(r, selected) {
+    const out = [];
+    if (r.draft) out.push(['', '임시보관함 초안 있음', '이 사람 앞으로 쓴 초안이 있습니다. 보내면 초안이 이 창 내용으로 발송되고 임시보관함에서 사라집니다.']);
+    if (r.coSent) out.push(['warn', `같은 회사 발송 ${r.coSent}명`, '같은 회사 다른 담당자에게 이미 보냈습니다. 짧은 기간 반복 접촉에 주의하세요.']);
+    const mates = selected ? r.mates.filter((m) => selected.has(m)).length : 0;
+    if (mates) out.push(['warn', `같은 회사 ${mates + 1}명 함께 선택`, '같은 회사 여러 명에게 한꺼번에 보내게 됩니다.']);
+    if (r.c.priorNote) out.push(['warn', '회사 단위 이력', r.c.priorNote]);
+    if (r.emailOk && !P.domainMatches(r)) out.push(['warn', '도메인 확인', '회사명 단어가 이메일 도메인에 없습니다. 계열사·브랜드 도메인인지 확인하세요.']);
+    return out.map(([tone, label, tip]) => `<span class="pill ${tone}" data-tip="${esc(tip)}">${esc(label)}</span>`).join('');
+  }
+
+  function renderCompose() {
+    const cm = S.cm, d = S.data, dlg = $('#compose');
+    if (!cm) return;
+    const one = cm.mode === 'one', rows = cm.pool.map((id) => d.byId[id]), fu = cm.kind === 'fu';
+    const head = `<header class="dlg-h"><div><h2 id="cm-title">${fu ? cm.step + '차 팔로우업 보내기' : '콜드메일 보내기'}</h2><p class="sub">${one ? '바이어 1명' : '받는 사람을 골라 한 번에 보냅니다'} · ${fu ? '원래 콜드메일 스레드에 답장으로 ' : ''}실제 Gmail로 발송됩니다${d.demo ? ' <b>(가상 데이터: 실제로는 보내지 않음)</b>' : ''}</p></div>
+      <button class="btn btn-sm" type="button" data-act="cm-close"${cm.sending ? ' disabled' : ''} aria-label="닫기">닫기</button></header>`;
+
+    if (cm.results) {
+      const okN = cm.results.filter((x) => x.ok).length, total = cm.pool.filter((id) => cm.sel.has(id)).length;
+      const list = cm.results.map((x) => { const r = d.byId[x.id]; return `<li class="${x.ok ? 'ok' : 'bad'}"><span class="ck ${x.ok ? 'y' : 'n'}" aria-hidden="true">${x.ok ? '✓' : '✕'}</span><span><b>${esc(r ? r.name : x.name || '')}</b> <span class="muted">${esc(r ? r.company : x.company || '')} · ${esc(x.email || (r && r.email) || '')}</span>
+        <span class="d">${x.ok ? `보냄 ${esc(x.at || '')} KST · ${x.via === 'thread-reply' ? '원래 스레드에 답장' : x.via === 'draft' ? '임시보관함 초안 그대로' : x.via === 'draft-updated' ? '초안을 이 내용으로 고쳐 보냄' : '템플릿으로 새로 보냄'}${x.edited ? ' · 본문 수정' : ''} · 시트 발송 이력 기록` : esc(x.message || '실패')}</span></span></li>`; }).join('');
+      const pending = cm.sending ? `<p class="sub"><span class="spin"></span> 보내는 중… ${cm.results.length}/${total}명 — 창을 닫지 마세요</p>` : '';
+      dlg.innerHTML = `<div class="dlg-in">${head}<div class="dlg-b"><div class="cm-res-h"><b>${cm.sending ? '발송 중' : '발송 결과'}</b><span class="pill ok">보냄 ${okN}</span>${cm.results.length - okN ? `<span class="pill bad">실패 ${cm.results.length - okN}</span>` : ''}${cm.quota != null ? `<span class="due">오늘 남은 한도 ${fmt(cm.quota)}</span>` : ''}</div>${pending}<ul class="checks cm-res">${list}</ul>
+        ${!cm.sending ? `<p class="sub">보낸 사람은 시트 발송 이력 칸에 ${fu ? `“${cm.step}차 팔로우업 발송 날짜 시간 KST(대시보드 발송)${cm.step === 1 ? ' / 2차 팔로우업 기간' : ''}”` : '“Email Sent 날짜 시간 KST(대시보드 발송) / 1차 팔로우업 기간”'}이 앞에 붙고, 메모 탭에 발송 로그 한 줄이 남습니다.</p>` : ''}</div>
+        <footer class="dlg-f"><span class="spacer"></span><button class="btn btn-primary" type="button" data-act="cm-done"${cm.sending ? ' disabled' : ''}>닫고 새로 불러오기</button></footer></div>`;
+      return;
+    }
+
+    const warn = (r, sel) => (fu ? fuWarn(r) : cmWarn(r, sel));
+    const picks = fu ? [['all', '모두 선택'], ['overdue', '기간 지난 사람'], ['none', '모두 해제']] : [['p1', '1순위 모두'], ['p2', '2순위 모두'], ['draft', '초안 있는 사람'], ['none', '모두 해제']];
+    const toHtml = one
+      ? `<div class="cm-one">${tierChip(rows[0].prio)}<div><b>${esc(rows[0].name)}</b><span class="sub">${esc(rows[0].title || '')} · ${esc(rows[0].company)} · ${esc(rows[0].country)}</span><span class="mono">${esc(rows[0].email)}</span><span class="tagrow">${warn(rows[0], null)}</span></div></div>`
+      : `<div class="cm-quick">${picks.map(([k, l]) => `<button class="btn btn-sm" type="button" data-act="cm-pick" data-k="${k}">${l}</button>`).join('')}</div>
+        <ul class="cm-list">${rows.map((r) => `<li><label><input type="checkbox" data-cm="pick" value="${esc(r.id)}"${cm.sel.has(r.id) ? ' checked' : ''}>${tierChip(r.prio)}<span class="cm-who"><b>${esc(r.name)}</b><span class="sub">${esc(r.company)} · ${esc(r.country)}</span><span class="mono sub">${esc(r.email)}</span></span><span class="tagrow" data-warn="${esc(r.id)}">${warn(r, cm.sel)}</span></label></li>`).join('')}</ul>`;
+
+    let mail;
+    if (cm.err) mail = `<div class="empty"><b>템플릿을 불러오지 못했습니다</b><span>${esc(cm.err)}</span><button class="btn btn-sm" type="button" data-act="cm-retry">다시 시도</button></div>`;
+    else if (!cm.tpl) mail = '<div class="empty"><span class="spin"></span><span>Gmail에서 템플릿을 불러오는 중…</span></div>';
+    else if (fu) {
+      const t = cm.tpl;
+      const src = t.source === 'draft' ? `임시보관함 “${esc(t.draftSubject)}” 초안 · ${esc(t.sourceAt || '')}` : `기본 문구 <span class="muted">— 임시보관함에 제목이 “${esc(t.draftSubject)}”인 초안을 만들어 두면 그 본문을 씁니다</span>`;
+      mail = `${t.gmailApi === false ? '<div class="banner b-warn" role="alert"><b>Gmail API 필요</b><span>Apps Script 편집기 왼쪽 <b>서비스 +</b> 에서 Gmail API를 추가하고 다시 배포해야 답장으로 보낼 수 있습니다.</span></div>' : ''}
+        <dl class="kv cm-meta"><dt>보내는 계정</dt><dd>${esc(t.from || '')}</dd><dt>보내는 방식</dt><dd>원래 콜드메일 스레드에 답장 · 제목은 “Re: 원래 제목”</dd><dt>참조(CC)</dt><dd>원래 메일과 같게${(t.cc || []).length ? ` <span class="muted">(${esc(t.cc.join(', '))})</span>` : ''}</dd><dt>원본</dt><dd>${src}</dd></dl>
+        <div class="fld"><label for="cm-text">본문 <span class="muted">· 빈 줄로 문단을 나눕니다 · {{first_name}} {{name}} {{company}} 는 사람마다 바꿔 넣습니다 · 가격·MOQ·독점 조건은 쓰지 않습니다</span></label><textarea id="cm-text" rows="14">${esc(cm.text)}</textarea></div>
+        <div class="msgbar"><span class="spacer" id="cm-edited"></span><button class="btn btn-sm" type="button" data-act="cm-reset">원문으로 되돌리기</button></div>
+        <p class="sub">첨부·배너·명함은 다시 붙이지 않습니다. 받는 사람은 같은 스레드에서 원래 메일(첨부 포함)을 함께 봅니다. 보내기 직전에 서버가 회신·반송·기간·이미 보낸 팔로우업을 Gmail에서 다시 확인합니다.</p>`;
+    } else {
+      const t = cm.tpl;
+      const src = t.source === 'recipient-draft' ? '이 바이어 앞으로 쓴 임시보관함 초안' : t.source === 'draft' ? '임시보관함 템플릿 초안' : '보낸편지함의 같은 제목 메일';
+      const imgs = (t.images || []).map((im) => im.src ? `<img src="${esc(im.src)}" alt="${esc(im.name)}" style="width:${im.width ? Math.min(im.width, 420) + 'px' : 'auto'}">` : `<span class="reqc">${esc(im.name)}</span>`).join('');
+      const att = (t.attachments || []).map((a) => `<span class="reqc">📎 ${esc(a.name)} <span class="muted">${fmt(Math.round(a.size / 1024))}KB</span></span>`).join('');
+      mail = `<dl class="kv cm-meta"><dt>보내는 계정</dt><dd>${esc(t.from || '')}</dd><dt>참조(CC)</dt><dd>${esc((t.cc || []).join(', ') || '없음')}</dd><dt>원본</dt><dd>${esc(src)} · ${esc(t.sourceAt || '')}</dd></dl>
+        <div class="fld"><label for="cm-subj">제목</label><input id="cm-subj" type="text" value="${esc(cm.subject)}" maxlength="250"></div>
+        <div class="fld"><label for="cm-text">본문 <span class="muted">· 빈 줄로 문단을 나눕니다 · {{first_name}} {{name}} {{company}} 는 사람마다 바꿔 넣습니다</span></label><textarea id="cm-text" rows="14">${esc(cm.text)}</textarea></div>
+        <div class="msgbar"><span class="spacer" id="cm-edited"></span><button class="btn btn-sm" type="button" data-act="cm-reset">원문으로 되돌리기</button></div>
+        <div class="cm-fixed"><p class="sub"><b>고정 영역</b> — 본문 아래에 원본 그대로 붙습니다 (서식 Arial · 줄 간격도 원본과 같게)</p><div class="cm-imgs">${imgs || '<span class="muted">이미지 없음</span>'}</div><div class="tagrow">${att || '<span class="muted">첨부 없음</span>'}</div></div>`;
+    }
+    const needCode = d.api && d.api.sendCode;
+    dlg.innerHTML = `<div class="dlg-in">${head}<div class="dlg-b"><div class="cm-grid${one ? ' one' : ''}"><section class="cm-to" aria-label="받는 사람"><h3>받는 사람 <span class="sub" id="cm-count"></span></h3>${toHtml}</section><section class="cm-mail" aria-label="메일 내용">${mail}</section></div></div>
+      <footer class="dlg-f"><label class="chk cm-ok"><input type="checkbox" id="cm-ok"${cm.ok ? ' checked' : ''}><span id="cm-ok-t"></span></label>${needCode ? `<input id="cm-code" type="password" placeholder="발송 코드" aria-label="발송 코드" value="${esc(cm.sendCode)}">` : ''}
+        <span class="spacer"></span><span class="sub" id="cm-why"></span><button class="btn" type="button" data-act="cm-close">취소</button><button class="btn btn-primary" type="button" data-act="cm-send" id="cm-send" disabled>보내기</button></footer></div>`;
+    syncCompose();
+  }
+
+  function syncCompose() {
+    const cm = S.cm, d = S.data;
+    if (!cm || cm.results) return;
+    const n = cm.sel.size, t = cm.tpl, fu = cm.kind === 'fu';
+    const per = 1 + (t && t.cc ? t.cc.length : 0), quota = t && t.quota != null ? t.quota : null;
+    const maxMails = quota == null ? Infinity : Math.floor(quota / per);
+    const edited = t ? (!fu && cm.subject !== t.subject) || normText(cm.text) !== normText(t.text) : false;
+    const c = $('#cm-count'); if (c) c.textContent = cm.mode === 'one' ? '' : `${n}명 선택 / ${cm.pool.length}명`;
+    const ed = $('#cm-edited'); if (ed) ed.innerHTML = edited ? '<span class="pill warn">원문에서 수정됨</span> 시트에 “본문 수정”으로 기록됩니다' : '<span class="pill">원문 그대로</span>';
+    $('#cm-ok-t').textContent = fu ? `받는 사람 ${n}명과 본문을 확인했고, ${cm.step}차 팔로우업 발송을 승인합니다` : `받는 사람 ${n}명과 제목·본문·첨부를 확인했고, 발송을 승인합니다`;
+    let why = '';
+    if (!t) why = '';
+    else if (fu && t.gmailApi === false) why = 'Gmail API를 추가한 뒤 보낼 수 있습니다';
+    else if (!n) why = '받는 사람을 고르세요';
+    else if (fu ? !cm.text.trim() : !cm.subject.trim() || !cm.text.trim()) why = fu ? '본문을 비울 수 없습니다' : '제목과 본문을 비울 수 없습니다';
+    else if (n > maxMails) why = `오늘 남은 한도로는 ${maxMails}명까지 보낼 수 있습니다`;
+    else if (d.api && d.api.sendCode && !cm.sendCode) why = '발송 코드를 넣으세요';
+    else if (!cm.ok) why = '확인란에 체크하세요';
+    $('#cm-why').textContent = why;
+    const btn = $('#cm-send');
+    btn.disabled = !t || !!why;
+    btn.textContent = n ? `${n}명에게 보내기` : '보내기';
+    if (cm.mode !== 'one' && !fu) cm.pool.forEach((id) => { const el = $(`[data-warn="${CSS.escape(id)}"]`); if (el) el.innerHTML = cmWarn(d.byId[id], cm.sel); });
+  }
+
+  async function sendCompose() {
+    const cm = S.cm, d = S.data;
+    if (!cm || cm.sending || !cm.tpl || !cm.ok) return;
+    const items = cm.pool.filter((id) => cm.sel.has(id)).map((id) => d.byId[id]);
+    if (!items.length) return;
+    cm.sending = true; cm.results = [];
+    renderCompose();
+    const size = (d.api && d.api.maxPerRequest) || 10;
+    for (let i = 0; i < items.length; i += size) {
+      const chunk = items.slice(i, i + size);
+      try {
+        const items = chunk.map((r) => ({sheet: r.sheet, row: r.row, email: r.email}));
+        const res = await apiPost(cm.kind === 'fu'
+          ? {action: 'followup', step: cm.step, confirm: true, items, text: cm.text, sendCode: cm.sendCode}
+          : {action: 'send', confirm: true, items, subject: cm.subject, text: cm.text, sendCode: cm.sendCode});
+        res.results.forEach((x, j) => cm.results.push(Object.assign({id: chunk[j].id}, x)));
+        if (res.quota != null) cm.quota = res.quota;
+      } catch (e) {
+        const msg = e.message || String(e);
+        items.slice(i).forEach((r) => cm.results.push({id: r.id, ok: false, email: r.email, message: msg}));
+        break;
+      }
+      renderCompose();
+    }
+    cm.sending = false;
+    renderCompose();
+    const okN = cm.results.filter((x) => x.ok).length;
+    toast(`${cm.kind === 'fu' ? cm.step + '차 팔로우업을 ' : ''}${okN}명에게 보냈습니다${cm.results.length - okN ? ` · 실패 ${cm.results.length - okN}명` : ''}`, okN === 0);
+  }
+
+  function closeCompose(refresh) {
+    const dlg = $('#compose');
+    if (S.cm && S.cm.sending) return;
+    const sent = S.cm && S.cm.results && S.cm.results.some((x) => x.ok);
+    S.cm = null;
+    if (dlg.open) dlg.close();
+    dlg.innerHTML = '';
+    if (refresh || sent) reload(false, true);
+  }
+
+  const dlgEl = $('#compose');
+  dlgEl.addEventListener('cancel', (e) => { e.preventDefault(); closeCompose(false); });
+  dlgEl.addEventListener('input', (e) => {
+    const cm = S.cm;
+    if (!cm) return;
+    if (e.target.id === 'cm-subj') cm.subject = e.target.value;
+    else if (e.target.id === 'cm-text') cm.text = e.target.value;
+    else if (e.target.id === 'cm-code') cm.sendCode = e.target.value;
+    else return;
+    syncCompose();
+  });
+  dlgEl.addEventListener('change', (e) => {
+    const cm = S.cm;
+    if (!cm) return;
+    if (e.target.id === 'cm-ok') cm.ok = e.target.checked;
+    else if (e.target.dataset.cm === 'pick') { if (e.target.checked) cm.sel.add(e.target.value); else cm.sel.delete(e.target.value); }
+    else return;
+    syncCompose();
+  });
+  function pickCompose(k) {
+    const cm = S.cm, d = S.data;
+    if (k === 'none') cm.sel.clear();
+    else cm.pool.forEach((id) => { const r = d.byId[id]; if (k === 'all' || (k === 'overdue' && r.c.fu && r.c.fu.state === 'overdue') || (k === 'draft' && r.draft) || r.prio === k) cm.sel.add(id); });
+    document.querySelectorAll('#compose [data-cm="pick"]').forEach((el) => { el.checked = cm.sel.has(el.value); });
+    syncCompose();
+  }
+
+  /* ---------- 복사·내보내기 ---------- */
+  async function copy(text, msg) {
+    try { await navigator.clipboard.writeText(text); }
+    catch (e) { const t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (x) { /* 무시 */ } t.remove(); }
+    toast(msg || '복사했습니다');
+  }
+  function toast(msg, bad) {
+    const el = document.createElement('div'); el.className = 'toast' + (bad ? ' bad' : ''); el.textContent = msg;
+    $('#toast').appendChild(el); setTimeout(() => el.remove(), bad ? 5200 : 2200);
+  }
+  function csvCell(v) {
+    let s = String(v == null ? '' : v);
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; // 수식 주입 방지
+    return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function exportCsv() {
+    const list = filtered().sort(rank);
+    const head = ['우선순위', '유효 바이어', '현재 단계', '단계 상태', '시트', 'No', '회사명', '바이어 명', '직책', '국가/지역', '등급', '점수', '추천 제품', '담당자 상태', '이메일 상태', '이메일', 'LinkedIn', '영업 진행 상태', '다음 행동', '메모', '발송 일시', '발송 확인', '팔로우업 기간'];
+    const lines = [head].concat(list.map((r) => {
+      const s = curStage(r);
+      return [P.PRIORITY_BY[r.prio].ko, r.valid ? 'Y' : '', CIRC[r.cur] + ' ' + P.STAGES[r.cur].ko, STATE[s.state].ko + (s.text ? ' — ' + s.text : ''), r.label, r.no, r.company, r.name, r.title, r.countryRaw,
+        r.grade, r.score == null ? '' : r.score, r.recommend, r.person, r.mail, r.emailOk ? r.email : '', r.linkedin,
+        P.SALES_BY[r.c.sales].en, P.ACTION_BY[r.c.action].ko, r.c.note, r.c.sent ? r.c.sent.date + ' ' + r.c.sent.time : '',
+        r.c.sent ? (r.c.sent.src === 'gmail' ? 'Gmail 보낸편지함' : '시트 기록(Gmail 미확인)') : r.sheetOnly ? '시트에만 기록(Gmail 없음)' : r.draft ? '임시보관함 초안만(미발송)' : '',
+        r.c.fu && r.c.fu.win ? r.c.fu.win.from + '~' + r.c.fu.win.to : ''];
+    }));
+    const blob = new Blob(['﻿' + lines.map((l) => l.map(csvCell).join(',')).join('\r\n')], {type: 'text/csv;charset=utf-8'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `lactokorea-buyers-${S.data.today}.csv`;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    toast(`${list.length}명을 CSV로 내보냈습니다`);
+  }
+
+  /* ---------- 바닥글·테마 ---------- */
+  const THEMES = [['', '자동'], ['light', '밝게'], ['dark', '어둡게']];
+  function applyTheme() { const t = store.get('lkp-theme'); if (t) document.documentElement.setAttribute('data-theme', t); else document.documentElement.removeAttribute('data-theme'); }
+  function renderFoot() {
+    const d = S.data, t = store.get('lkp-theme');
+    $('#foot').innerHTML = `<span>데이터: ${esc(d.spreadsheet.name)} · 바이어 시트 ${d.sheets.length}개 · ${d.gmailOk ? 'Gmail ' + esc(d.gmail.account || '') + ' 대조' : 'Gmail 미연동'}</span>
+      <span class="foot-act"><button data-act="theme">화면: ${(THEMES.find(([k]) => k === t) || THEMES[0])[1]}</button><button data-act="logout">접속 코드 지우고 나가기</button></span>`;
+  }
+
+  /* ---------- 이벤트 ---------- */
+  function setFilter(o) {
+    Object.assign(S.f, o);
+    refreshHome();
+    const blk = $('#list-blk');
+    if (blk) blk.scrollIntoView({behavior: 'smooth', block: 'start'});
+  }
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-act]');
+    if (!el) return;
+    const act = el.dataset.act;
+    if (act === 'go') { if (S.page === 'home') S.homeY = window.scrollY; return; } // 링크 기본 동작으로 이동
+    if (el.tagName === 'A') return;
+    switch (act) {
+      case 'top': if (location.hash && location.hash !== '#/') location.hash = '#/'; else window.scrollTo({top: 0, behavior: 'smooth'}); break;
+      case 'reload': reload(false, true); break;
+      case 'stage': setFilter({stage: S.f.stage === el.dataset.k ? '' : el.dataset.k}); break;
+      case 'prio': setFilter(S.f.prio === el.dataset.k && !S.f.product ? {prio: ''} : {prio: el.dataset.k, product: ''}); break;
+      case 'mx': { const on = S.f.prio === el.dataset.p && S.f.product === el.dataset.c; setFilter(on ? {prio: '', product: ''} : {prio: el.dataset.p, product: el.dataset.c}); break; }
+      case 'product': S.f.product = el.dataset.v; refreshHome(); break;
+      case 'clear': if (el.dataset.k === '*') S.f = Object.assign({}, EMPTY_F); else S.f[el.dataset.k] = ''; refreshHome(); break;
+      case 'more': S.more[el.dataset.k] = !S.more[el.dataset.k]; renderList(); break;
+      case 'copy': copy(el.dataset.text); break;
+      case 'copy-note': { const ta = $('#li-note'); copy(ta ? ta.value : P.linkedinNote(S.data.byId[el.dataset.id]), '1촌 신청 메시지를 복사했습니다'); break; }
+      case 'copy-report': copy(reportText(), '보고 문구를 복사했습니다'); break;
+      case 'csv': exportCsv(); break;
+      case 'memo-more': S.memoOpen[el.dataset.i] = !S.memoOpen[el.dataset.i]; $('#checkbody').innerHTML = logHtml(); break;
+      case 'theme': { const t = store.get('lkp-theme'), i = THEMES.findIndex(([k]) => k === t); store.set('lkp-theme', THEMES[(i + 1) % THEMES.length][0]); applyTheme(); renderFoot(); break; }
+      case 'logout': store.set('lkp-code', ''); S.data = null; S.creds = null; showLogin(''); break;
+      case 'compose-bulk': openCompose('bulk'); break;
+      case 'compose-one': openCompose('one', el.dataset.id); break;
+      case 'fu-bulk': openCompose('bulk', null, 'fu', Number(el.dataset.step)); break;
+      case 'fu-one': openCompose('one', el.dataset.id, 'fu'); break;
+      case 'cm-close': closeCompose(false); break;
+      case 'cm-done': closeCompose(true); break;
+      case 'cm-send': sendCompose(); break;
+      case 'cm-pick': pickCompose(el.dataset.k); break;
+      case 'cm-retry': openCompose(S.cm.mode, S.cm.pool[0], S.cm.kind, S.cm.step); break;
+      case 'cm-reset': if (S.cm && S.cm.tpl) { S.cm.subject = S.cm.tpl.subject || ''; S.cm.text = S.cm.tpl.text; if ($('#cm-subj')) $('#cm-subj').value = S.cm.subject; $('#cm-text').value = S.cm.text; syncCompose(); } break;
+      default: break;
+    }
+  });
+  // 진행 표시 툴팁
+  const tip = $('#tip');
+  document.addEventListener('pointermove', (e) => {
+    const el = e.target.closest && e.target.closest('[data-tip]');
+    if (!el) { tip.hidden = true; return; }
+    const host = el.closest('dialog[open]') || document.body;   // 모달 창 위에도 툴팁이 보이도록
+    if (tip.parentNode !== host) host.appendChild(tip);
+    tip.textContent = el.dataset.tip; tip.hidden = false;
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = Math.max(8, Math.min(e.clientX + 12, innerWidth - w - 8)) + 'px';
+    tip.style.top = Math.max(8, e.clientY - h - 12) + 'px';
+  });
+  document.addEventListener('scroll', () => { tip.hidden = true; }, true);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && S.creds && Date.now() - S.loadedAt > 10 * 60e3) reload(true);
+  });
+  window.addEventListener('hashchange', route);
+
+  /* ---------- 불러오기·로그인 ---------- */
+  async function fetchData(ep, code, fresh) {
+    const url = ep + (ep.includes('?') ? '&' : '?') + 'code=' + encodeURIComponent(code) + (fresh ? '&fresh=1' : '');
+    let res;
+    try { res = await fetch(url, {redirect: 'follow', cache: 'no-store'}); }
+    catch (e) { throw new Error('데이터 주소에 연결하지 못했습니다. 주소와 인터넷 연결을 확인해 주세요.'); }
+    if (!res.ok) throw new Error('데이터 주소가 응답하지 않습니다 (HTTP ' + res.status + ').');
+    let j;
+    try { j = await res.json(); } catch (e) { throw new Error('JSON이 아닌 응답입니다. 웹 앱 주소(/exec)와 배포 권한(모든 사용자)을 확인해 주세요.'); }
+    if (!j.ok) throw new Error(j.message || j.error || '데이터를 받지 못했습니다.');
+    if (!j.sheets) throw new Error('시트 데이터가 없습니다. 접속 코드를 확인해 주세요.');
+    return P.build(j);
+  }
+  async function reload(quiet, fresh) {
+    if (!S.creds || S.loading) return;
+    S.loading = true;
+    const btn = $('#reload-btn'); btn.disabled = true;
+    try {
+      S.data = await fetchData(S.creds.ep, S.creds.code, fresh); S.loadedAt = Date.now();
+      renderAll();
+      if (!quiet) toast('시트와 Gmail을 새로 불러왔습니다');
+    } catch (e) { toast(e.message || String(e), true); }
+    finally { S.loading = false; btn.disabled = false; }
+  }
+  function showUi(on) { $('#login').hidden = on; $('#main').hidden = !on; $('#foot').hidden = !on; $('#hdr-actions').hidden = !on; $('#pnav').hidden = !on; if (!on) $('#banner').hidden = true; }
+  function showLogin(msg) {
+    showUi(false);
+    $('#lg-err').textContent = msg || '';
+    const ep = store.get('lkp-endpoint') || CFG.endpoint || '';
+    $('#lg-ep').value = ep;
+    $('#lg-ep-wrap').hidden = !!CFG.endpoint && !store.get('lkp-endpoint');
+    setTimeout(() => (($('#lg-ep-wrap').hidden || ep) ? $('#lg-code') : $('#lg-ep')).focus(), 0);
+  }
+  async function enter(ep, code, remember) {
+    const go = $('#lg-go'); go.disabled = true; go.innerHTML = '<span class="spin"></span> 불러오는 중';
+    $('#lg-err').textContent = '';
+    try {
+      S.data = await fetchData(ep, code); S.loadedAt = Date.now(); S.creds = {ep, code};
+      if (remember) { store.set('lkp-code', code); if (ep !== CFG.endpoint) store.set('lkp-endpoint', ep); }
+      showUi(true);
+      renderAll();
+    } catch (e) { showLogin(e.message || String(e)); }
+    finally { go.disabled = false; go.textContent = '입장'; }
+  }
+  $('#login-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const ep = ($('#lg-ep').value.trim() || CFG.endpoint || '').trim(), code = $('#lg-code').value;
+    if (!ep) { $('#lg-err').textContent = '데이터 주소를 넣어 주세요.'; return; }
+    if (!code) { $('#lg-err').textContent = '접속 코드를 넣어 주세요.'; return; }
+    enter(ep, code, $('#lg-remember').checked);
+  });
+
+  applyTheme();
+  const savedCode = store.get('lkp-code'), savedEp = store.get('lkp-endpoint') || CFG.endpoint || '';
+  if (savedCode && savedEp) { showLogin(''); enter(savedEp, savedCode, false); } else showLogin('');
+})();

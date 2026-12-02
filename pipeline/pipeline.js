@@ -1,0 +1,842 @@
+// 시트 값 → 담당자 행 → 상태 판정·집계.
+// 화면(app.js)과 분리된 순수 함수입니다. Node에서는 tests/test-pipeline.js 로 확인합니다.
+// 판정 기준은 '해외영업 및 바이어 발굴 프로젝트 지침'의 장 번호를 주석으로 달아 두었습니다.
+(function (root) {
+  'use strict';
+
+  /* ---------- 지침 기준 상수 ---------- */
+
+  // 지침 10-1 영업 진행 상태. phase 는 차트에서 묶어 보여 줄 단계입니다.
+  const SALES = [
+    {k: 'new', en: 'New Lead', ko: '신규 발굴', phase: 'find'},
+    {k: 'researching', en: 'Researching', ko: '정보 조사 중', phase: 'find'},
+    {k: 'verified', en: 'Verified', ko: '담당자 검증 완료', phase: 'verified'},
+    {k: 'li_pending', en: 'LinkedIn Pending', ko: '1촌 신청 대기', phase: 'verified'},
+    {k: 'li_connected', en: 'LinkedIn Connected', ko: '1촌 연결 완료', phase: 'verified'},
+    {k: 'drafted', en: 'Email Drafted', ko: '초안 작성 완료', phase: 'ready'},
+    {k: 'sent', en: 'Email Sent', ko: '콜드메일 발송', phase: 'sent'},
+    {k: 'followup', en: 'Follow-up Required', ko: '후속 연락 필요', phase: 'sent'},
+    {k: 'replied', en: 'Replied', ko: '회신 수신', phase: 'won'},
+    {k: 'interested', en: 'Interested', ko: '제품 관심 확인', phase: 'won'},
+    {k: 'sample', en: 'Sample Requested', ko: '샘플 요청', phase: 'won'},
+    {k: 'negotiating', en: 'Negotiating', ko: '거래 조건 협의', phase: 'won'},
+    {k: 'converted', en: 'Converted', ko: '거래 성사', phase: 'won'},
+    {k: 'bounced', en: 'Bounced', ko: '이메일 반송', phase: 'hold'},
+    {k: 'not_interested', en: 'Not Interested', ko: '거래 의사 없음', phase: 'hold'},
+    {k: 'dnc', en: 'Do Not Contact', ko: '수신 거부', phase: 'hold'},
+    {k: 'hold', en: 'On Hold', ko: '보류', phase: 'hold'}
+  ];
+  const PHASES = [
+    {k: 'find', ko: '발굴·조사'}, {k: 'verified', ko: '검증 완료'}, {k: 'ready', ko: '발송 준비'},
+    {k: 'sent', ko: '발송·팔로우업'}, {k: 'won', ko: '회신 이후'}, {k: 'hold', ko: '보류·제외'}
+  ];
+  const REPLY_SALES = ['replied', 'interested', 'sample', 'negotiating', 'converted'];
+
+  // 담당자별 '다음 행동'. 순서가 곧 우선순위입니다.
+  const ACTIONS = [
+    {k: 'reply', ko: '회신 대응', tone: 'bad', hint: '회신 내용을 분석하고 후속 답변 초안을 작성합니다. (지침 10-2)'},
+    {k: 'followup', ko: '팔로우업 메일', tone: 'bad', hint: '발송 후 5~7영업일 미회신이면 1차, 그 뒤 7~10영업일 미회신이면 2차 팔로우업을 검토합니다. (지침 10-2)'},
+    {k: 'bounce', ko: '반송 재검증', tone: 'bad', hint: '추가 발송을 멈추고 담당자·이메일 정보를 다시 검증합니다. (지침 10-2)'},
+    {k: 'send', ko: '발송 승인', tone: 'warn', hint: '재직·이메일 모두 Verified, 아직 발송 기록이 없습니다. 체크리스트를 확인한 뒤 사용자가 승인한 범위에서 발송합니다. (지침 9-4)'},
+    {k: 'reveal', ko: '이메일 열람 승인', tone: 'warn', hint: '재직 Verified, 이메일 미열람. Apollo 열람에 1명당 1크레딧이 들어 승인 후 진행합니다. (시트 지침 4)'},
+    {k: 'linkedin', ko: 'LinkedIn 1촌 신청', tone: 'new', hint: '재직은 확인됐지만 쓸 수 있는 이메일이 없습니다. 1촌 신청 메시지로 접촉합니다. 신청은 사람이 직접 합니다. (지침 8)'},
+    {k: 'recheck', ko: '이메일 추가 검증', tone: '', hint: 'Unverified·Catch-all 이메일은 추가 검증 전까지 발송을 보류합니다. (지침 6-3)'},
+    {k: 'verify', ko: '재직 교차 검증', tone: '', hint: 'Apollo 담당자와 LinkedIn 현재 재직·직책이 같은지 확인합니다. (지침 5)'},
+    {k: 'evaluate', ko: '적합성 평가', tone: '', hint: '100점 기준으로 평가해 A·B·C 등급을 매깁니다. (지침 6-1)'},
+    {k: 'replace', ko: '대체 담당자 탐색', tone: '', hint: 'Mismatch·Left Company. 기존 이력은 두고 같은 회사의 새 구매 담당자를 찾습니다. (지침 10-3)'},
+    {k: 'wait', ko: '대기', tone: '', hint: '회신 또는 1촌 수락을 기다리는 중입니다.'},
+    {k: 'hold', ko: '보류', tone: '', hint: 'C등급, 2차 팔로우업 뒤 미회신, 거래 의사 없음·수신 거부.'}
+  ];
+
+  // 제품 정보: 제품설명서·회사소개서 기준. 가격·MOQ는 넣지 않습니다(회사 승인 사항, 지침 11-11).
+  const PRODUCTS = [
+    {k: 'kimchi', ko: '김치전믹스', en: 'Kimchi Pancake Mix', fit: '아시안·한국 식품 유통사, 리테일', spec: '226g(믹스 100g·김치 100g·건조채소 26g) · 20입/박스 · 상온 24개월', claim: '물만 넣는 Ready-to-cook · 100% plant-based · HALAL · FDA 시설 등록'},
+    {k: 'tempura', ko: '튀김가루', en: 'Tempura Batter Mix', fit: '일본 식품 수입사, 외식 식자재', spec: '1kg · 10입/박스(500g·10kg·20kg 가능) · 상온 12개월', claim: '채소·해산물·육류용 바삭한 튀김옷'},
+    {k: 'pancake', ko: '부침가루', en: 'Korean Pancake Mix', fit: '한국 식품 유통, 한식 외식', spec: '1kg · 10입/박스(500g·10kg·20kg 가능) · 상온 12개월', claim: '전·부침용, 김치·해물·채소전'},
+    {k: 'chicken', ko: '치킨튀김가루', en: 'Chicken Batter Mix', fit: '치킨 프랜차이즈, 식자재 유통', spec: '1kg · 10입/박스(500g·10kg·20kg 가능) · 상온 12개월', claim: '프라이드치킨용 바삭한 황금색 코팅'}
+  ];
+  const PRODUCT_BY = Object.fromEntries(PRODUCTS.map((p) => [p.k, p]));
+
+  const PERSON = {
+    verified: {ko: 'Verified', tone: 'ok'}, pending: {ko: 'Pending', tone: 'warn'}, pending_more: {ko: 'Pending(추가확인)', tone: 'warn'},
+    mismatch: {ko: 'Mismatch', tone: 'bad'}, left: {ko: 'Left Company', tone: 'bad'}, none: {ko: '미평가', tone: ''}, other: {ko: '기타', tone: ''}
+  };
+  const MAIL = {
+    verified: {ko: 'Verified', tone: 'ok'}, unverified: {ko: 'Unverified', tone: 'bad'}, noemail: {ko: 'No email', tone: ''},
+    unopened: {ko: '미열람', tone: 'warn'}, oldco: {ko: '이전 회사 메일', tone: 'bad'}, notfound: {ko: 'Apollo 미조회·미확인', tone: ''},
+    none: {ko: '미평가', tone: ''}, other: {ko: '기타', tone: ''}
+  };
+  const LI = {
+    connected: {ko: '1촌 연결', tone: 'ok'}, pending: {ko: '신청 대기', tone: 'warn'}, declined: {ko: '신청 거절', tone: 'bad'},
+    target: {ko: '신청 대상', tone: 'new'}, none: {ko: '미신청', tone: ''}, nourl: {ko: '프로필 없음', tone: ''}
+  };
+
+  // 바이어 우선순위: ① Apollo·LinkedIn 상호 검증 + 업무용 이메일 보유(유효 바이어) ② 등급 순. 추천 품목은 종류(열)로 나눕니다.
+  const PRIORITY = [
+    {k: 'p1', n: 1, ko: '1순위', title: '유효 바이어 · A등급', desc: 'Apollo·LinkedIn 재직 일치 + 업무용 이메일 Verified + A등급(80점 이상)'},
+    {k: 'p2', n: 2, ko: '2순위', title: '유효 바이어 · B등급', desc: 'Apollo·LinkedIn 재직 일치 + 업무용 이메일 Verified + B등급(60~79점)'},
+    {k: 'p3', n: 3, ko: '3순위', title: '재직 확인 · 이메일 미확보', desc: 'A·B등급, 재직 일치. 이메일 미열람·없음·미검증 → Apollo 열람 승인 또는 LinkedIn 접촉'},
+    {k: 'p4', n: 4, ko: '4순위', title: '검증·평가 진행 중', desc: 'LinkedIn 재직 교차 검증 전이거나 등급 미평가'},
+    {k: 'hold', n: 5, ko: '보류', title: '보류·중단', desc: 'C등급, Mismatch·Left Company, 반송·수신 거부·거래 의사 없음, 2차 팔로우업 뒤 미회신'}
+  ];
+  const PRIORITY_BY = Object.fromEntries(PRIORITY.map((p) => [p.k, p]));
+
+  // 바이어 한 명이 거치는 발굴 사이클 (지침 업무 흐름: 발굴 → Apollo → LinkedIn 교차 검증 → 적합성 평가 → 시트 → 1촌 → Gmail → 팔로우업)
+  // 단계 상태: done 완료 · now 지금 할 일 · wait 상대·기간 대기 · alt 경로 전환(이메일 없음 등) · skip 해당 없음 · fail 중단 · todo 아직
+  const STAGES = [
+    {k: 'find', n: 1, ko: '발굴·등록', ref: '흐름 1·2·5', desc: '전시회 참가사·Apollo 탐색으로 찾아 시트에 기록'},
+    {k: 'verify', n: 2, ko: '재직 검증', ref: '지침 5', desc: 'Apollo 담당자와 LinkedIn 현재 재직·직책 교차 확인'},
+    {k: 'grade', n: 3, ko: '적합성 평가', ref: '지침 6', desc: '100점 기준 평가 → A 80~100 · B 60~79 · C 59 이하'},
+    {k: 'email', n: 4, ko: '이메일 확보', ref: '시트 지침 4', desc: 'Apollo 이메일 열람(1명당 1크레딧, 승인 후)과 Verified 확인'},
+    {k: 'linkedin', n: 5, ko: 'LinkedIn 1촌', ref: '지침 8', desc: '쓸 이메일이 없으면 1촌 신청으로 접촉 (메시지 지침 8-2)'},
+    {k: 'mail', n: 6, ko: '콜드메일', ref: '지침 9', desc: 'C/L 원문 초안 → 발송 전 체크리스트 → 승인 범위에서 발송'},
+    {k: 'followup', n: 7, ko: '팔로우업', ref: '지침 10-2', desc: '5~7영업일 미회신 1차, 그 뒤 7~10영업일 2차'},
+    {k: 'reply', n: 8, ko: '회신·상담', ref: '지침 10-1', desc: '회신·관심·샘플 요청·조건 협의·거래 성사'}
+  ];
+
+  // 지침 7-1 관리 항목 ↔ 시트 열. part 는 '발송 이력' 문구 등에서 대시보드가 대신 읽는 항목입니다.
+  const MANAGED = [
+    ['기업명', 'company'], ['국가', 'country'], ['기업 유형', 'intro', '회사 소개 문구'], ['주요 취급 제품', 'products'],
+    ['기업 공식 홈페이지', ''], ['담당자명', 'name'], ['담당자 직책', 'title'], ['업무용 이메일', 'email'],
+    ['LinkedIn 프로필 URL', 'linkedin'], ['Apollo 정보 출처', '', '메모 시트에만 기록'], ['바이어 최초 발굴 출처', '', '메모 시트에만 기록'],
+    ['바이어 적합성 판단 근거', 'intro', '회사 소개 문구'], ['추천 제안 제품', 'recommend'], ['바이어 평가 점수 및 등급', 'grade'],
+    ['담당자 검증 상태', 'person'], ['이메일 검증 상태', 'mail'], ['최초 발굴일', '', '메모 시트 날짜로만 추정'], ['최종 검증일', '', '메모 시트 날짜로만 추정'],
+    ['LinkedIn 1촌 신청 상태', 'li'], ['이메일 발송 상태', 'history', '발송 이력 문구에서 읽음'], ['최종 연락일', 'history', '발송 이력 문구에서 읽음'],
+    ['회신 여부 및 상담 현황', 'history', '발송 이력 문구에서 읽음'], ['다음 팔로우업 예정일', 'history', '발송 이력 문구 또는 영업일 계산'],
+    ['특이사항 및 변경 이력', '', '메모 시트에만 기록']
+  ];
+
+  /* ---------- 문자열·날짜 도우미 ---------- */
+
+  const str = (v) => (v == null ? '' : String(v)).trim();
+  const hkey = (s) => str(s).toLowerCase().replace(/\s+/g, '');
+  const isEmail = (s) => /^[^\s@()<>,;]+@[^\s@()<>,;]+\.[a-z]{2,}$/i.test(str(s));
+  const FREE_MAIL = /@(gmail|googlemail|yahoo|hotmail|outlook|live|msn|aol|icloud|me|naver|daum|hanmail|qq|163|126)\./i;
+
+  function ymd(d) { return d.toISOString().slice(0, 10); }
+  function parseYmd(s) { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); }
+  function todayKST(now) { return ymd(new Date((now == null ? Date.now() : +now) + 9 * 3600e3)); }
+  function dayDiff(a, b) { return Math.round((parseYmd(b) - parseYmd(a)) / 864e5); }
+  // 주말만 제외한 영업일 계산(공휴일은 반영하지 않습니다).
+  function addBiz(s, n) {
+    const d = parseYmd(s);
+    let k = 0;
+    while (k < n) { d.setUTCDate(d.getUTCDate() + 1); const w = d.getUTCDay(); if (w !== 0 && w !== 6) k++; }
+    return ymd(d);
+  }
+  function bizDays(a, b) { // a 다음 날부터 b까지의 영업일 수 (b가 앞이면 음수)
+    if (a === b) return 0;
+    const sign = a < b ? 1 : -1, d = parseYmd(sign > 0 ? a : b), end = sign > 0 ? b : a;
+    let k = 0;
+    while (ymd(d) < end) { d.setUTCDate(d.getUTCDate() + 1); const w = d.getUTCDay(); if (w !== 0 && w !== 6) k++; }
+    return sign * k;
+  }
+
+  /* ---------- 시트 읽기 ---------- */
+
+  const COLS = [
+    ['no', ['no', '번호'], true],
+    ['company', ['회사명', '기업명']],
+    ['intro', ['회사소개']],
+    ['name', ['바이어명', '담당자명']],
+    ['title', ['바이어직책', '담당자직책', '직책']],
+    ['products', ['취급품목', '주요취급제품']],
+    ['email', ['이메일주소', '업무용이메일']],
+    ['linkedin', ['링크드인프로필', 'linkedin프로필', 'linkedinurl', '링크드인']],
+    ['country', ['국가/지역', '국가']],
+    ['history', ['발송이력']],
+    ['grade', ['등급']],
+    ['score', ['점수']],
+    ['recommend', ['추천제품', '추천제안제품']],
+    ['person', ['담당자상태', '담당자검증상태']],
+    ['mail', ['이메일상태', '이메일검증상태']],
+    ['process', ['프로세스']],
+    ['li', ['1촌']]
+  ];
+  const REQUIRED = ['company', 'name', 'grade', 'person', 'mail', 'history'];
+  const COL_LABEL = {company: '회사명', name: '바이어 명', grade: '등급', person: '담당자 상태', mail: '이메일 상태', history: '기존 발송 이력(Gmail)'};
+
+  function mapHeader(head) {
+    const h = head.map(hkey), idx = {}, used = new Set();
+    for (const [k, aliases, exactOnly] of COLS) {
+      let at = -1;
+      for (const a of aliases) { at = h.findIndex((x, i) => !used.has(i) && x === a); if (at >= 0) break; }
+      if (at < 0 && !exactOnly) for (const a of aliases) { at = h.findIndex((x, i) => !used.has(i) && x.includes(a)); if (at >= 0) break; }
+      if (at >= 0) { idx[k] = at; used.add(at); }
+    }
+    return idx;
+  }
+
+  function shortLabel(name) {
+    return str(name).replace(/^\d{4}\s*(상|하)반기\s*/, '').replace(/\s*참가사\s*구매\s*담당$/, '').replace(/\s*바이어$/, '').trim() || str(name);
+  }
+
+  // 서버 응답(새 형식: sheets 배열, 예전 형식: {at,kfood,horeca,memo} 객체)을 같은 모양으로 맞춥니다.
+  const LEGACY = {at: '2026 하반기 aT 수출상담회 참가사 구매담당', kfood: 'K-Food·Asia Food 바이어', horeca: '한식 외식(HORECA) 바이어', memo: '메모'};
+  function normalizeResponse(j) {
+    let sheets = j && j.sheets;
+    if (sheets && !Array.isArray(sheets)) sheets = Object.keys(sheets).map((k) => ({name: LEGACY[k] || k, gid: null, values: sheets[k]}));
+    return {
+      fetchedAt: (j && j.fetchedAt) || '',
+      spreadsheet: (j && j.spreadsheet) || {name: 'LactoKorea_Apollo-Linkedin 연계_Buyer_List', url: ''},
+      sheets: (sheets || []).map((s) => ({name: str(s.name), gid: s.gid == null ? null : s.gid, values: Array.isArray(s.values) ? s.values : []})),
+      gmail: (j && j.gmail) || null, api: (j && j.api) || null, demo: !!(j && j.demo)
+    };
+  }
+
+  /* ---------- Gmail 대조 ---------- */
+
+  // 주소 비교 열쇠: 소문자, 받는 쪽 이름의 점·+태그 무시 (j.noteboom@ = jnoteboom@). Code.gs 의 mkey_ 와 같아야 합니다.
+  function addrKey(addr) {
+    const a = str(addr).toLowerCase(), at = a.lastIndexOf('@');
+    if (at < 1) return '';
+    return a.slice(0, at).split('+')[0].replace(/\./g, '') + '@' + a.slice(at + 1);
+  }
+
+  // '발송 완료'는 Gmail 보낸편지함 기준입니다. 시트의 Email Sent 문구는 Gmail에 실제 발송이 있을 때만 씁니다.
+  // Gmail 회신·반송은 시트에 아직 없으면 판정용 이력(r.hist)에 덧붙입니다. 시트 값(r.history)은 그대로 둡니다.
+  function applyGmail(r, gm) {
+    const sm = r.history.match(RX.sent);
+    r.sheetSent = sm ? {date: sm[1], time: sm[2] || ''} : null;
+    r.hist = r.history; r.sentSrc = sm ? 'sheet' : ''; r.gm = null; r.draft = null; r.sheetOnly = null; r.addrDiff = ''; r.gmFu = 0;
+    if (!gm) return;
+    r.sentSrc = '';
+    const e = r.emailOk && gm.contacts ? gm.contacts[addrKey(r.email)] || null : null;
+    r.gm = e;
+    const first = e && e.sent && e.sent[0];
+    let h = r.history;
+    if (first) {
+      const tag = 'Email Sent ' + first.at;
+      h = sm ? h.replace(RX.sent, tag) : h && h !== '없음' ? tag + ' / ' + h : tag;
+      r.sentSrc = 'gmail';
+      if (first.to && first.to.toLowerCase() !== r.email.toLowerCase()) r.addrDiff = first.to;
+      // 같은 스레드에서 원래 메일 뒤에 내가 보낸 메일 = 팔로우업 (시트에 아직 없으면 판정용 이력에 덧붙임)
+      const fus = e.sent.filter((x, i) => i > 0 && x.thread && x.thread === first.thread);
+      r.gmFu = fus.length;
+      [1, 2].forEach((n) => {
+        const x = fus[n - 1];
+        if (x && !new RegExp(n + '차\\s*팔로우업\\s*(?:발송|Sent|완료)', 'i').test(h)) h += ' / ' + n + '차 팔로우업 발송 ' + x.at.slice(0, 10) + '(Gmail)';
+      });
+      const answered = [RX.replied, RX.interested, RX.sample, RX.negotiating, RX.converted, RX.notInterested].some((x) => x.test(h));
+      if (e.reply && !answered) h += ' / 회신 수신 ' + e.reply.at.slice(0, 10) + '(Gmail)';
+      if (e.bounce && !RX.bounced.test(h)) h += ' / 반송 발생 ' + e.bounce.at.slice(0, 10) + '(Gmail)';
+    } else {
+      if (sm) { r.sheetOnly = r.sheetSent; h = h.replace(/Email\s*Sent/gi, '시트 발송 기록(Gmail 없음)'); }
+      if (e && e.draft) r.draft = e.draft;
+    }
+    r.hist = h;
+  }
+
+  function sheetKind(s) {
+    if (/메모|memo/i.test(s.name)) return 'memo';
+    const idx = mapHeader((s.values[0] || []).map(str));
+    return idx.company != null && idx.name != null ? 'buyers' : 'other';
+  }
+
+  function splitCountry(s) {
+    const t = str(s), m = t.match(/^([^(]+?)\s*\((.+)\)\s*$/);
+    return m ? {country: m[1].trim(), region: m[2].trim()} : {country: t, region: ''};
+  }
+
+  function linkedinKey(url) {
+    let u = str(url);
+    if (!/linkedin\.com\/in\//i.test(u)) return {key: '', id: ''};
+    try { u = decodeURIComponent(u); } catch (e) { /* 깨진 인코딩은 그대로 */ }
+    const slug = u.toLowerCase().split(/linkedin\.com\/in\//)[1].split(/[/?#]/)[0];
+    const m = slug.match(/-([0-9a-z]{6,})$/);
+    return {key: slug, id: m && /\d/.test(m[1]) ? m[1] : ''};
+  }
+
+  function productKeys(text) {
+    const keys = [], t = str(text);
+    for (const part of t.split(/[·,/、]+/)) {
+      const p = part.trim();
+      let k = '';
+      if (/보류/.test(p)) k = 'hold';
+      else if (/치킨/.test(p)) k = 'chicken';
+      else if (/김치전/.test(p)) k = 'kimchi';
+      else if (/부침/.test(p)) k = 'pancake';
+      else if (/튀김/.test(p)) k = 'tempura';
+      if (k && !keys.includes(k)) keys.push(k);
+    }
+    return keys;
+  }
+
+  function companyKey(name) {
+    return str(name).toLowerCase().replace(/\(.*?\)/g, ' ')
+      .replace(/\b(inc|ltd|llc|llp|co|corp|corporation|company|gmbh|bv|b\.v|sdn\s*bhd|pte|jsc|ag|sa|sas|sarl|limited|group|plc|pty)\b\.?/g, ' ')
+      .replace(/[^a-z0-9가-힣]/g, '');
+  }
+
+  function personKey(v) {
+    const t = str(v);
+    if (!t) return 'none';
+    if (/^verified$/i.test(t)) return 'verified';
+    if (/left/i.test(t)) return 'left';
+    if (/mismatch/i.test(t)) return 'mismatch';
+    if (/추가|pending/i.test(t)) return /추가/.test(t) ? 'pending_more' : 'pending';
+    return 'other';
+  }
+  function mailKey(v) {
+    const t = str(v);
+    if (!t) return 'none';
+    if (/^verified$/i.test(t)) return 'verified';
+    if (/unverified|catch[- ]?all/i.test(t)) return 'unverified';
+    if (/이전\s*회사/.test(t)) return 'oldco';
+    if (/no\s*email|이메일\s*없음/i.test(t)) return 'noemail';
+    if (/미열람/.test(t)) return 'unopened';
+    if (/미조회|미확인|미등록|not\s*found/i.test(t)) return 'notfound';
+    return 'other';
+  }
+
+  function readBuyerSheet(s) {
+    const head = (s.values[0] || []).map(str), idx = mapHeader(head);
+    const get = (r, k) => (idx[k] == null ? '' : str(r[idx[k]]));
+    const out = [];
+    s.values.slice(1).forEach((r, i) => {
+      if (!r || !r.some((c) => str(c) !== '')) return;
+      const company = get(r, 'company'), name = get(r, 'name');
+      if (!company && !name) return;
+      const cty = splitCountry(get(r, 'country')), li = linkedinKey(get(r, 'linkedin')), email = get(r, 'email');
+      const sc = get(r, 'score'), grade = get(r, 'grade').toUpperCase().replace(/등급/, '').trim();
+      const no = get(r, 'no') || String(i + 1);
+      out.push({
+        id: s.gid != null ? s.gid + ':' + (i + 2) : shortLabel(s.name) + ':' + (i + 2),
+        sheet: s.name, label: shortLabel(s.name), gid: s.gid, row: i + 2, no,
+        company, ckey: companyKey(company) || hkey(company), intro: get(r, 'intro'),
+        name, masked: /비공개|열람\s*시\s*확인/.test(name), first: name.replace(/\(.*?\)/g, '').trim().split(/\s+/)[0] || '',
+        title: get(r, 'title'), handles: get(r, 'products'),
+        email, emailOk: isEmail(email), freeMail: isEmail(email) && FREE_MAIL.test(email),
+        linkedin: get(r, 'linkedin'), liKey: li.key, liId: li.id,
+        countryRaw: get(r, 'country'), country: cty.country || '미기재', region: cty.region,
+        history: get(r, 'history'), grade: /^[ABC]$/.test(grade) ? grade : '', gradeRaw: get(r, 'grade'),
+        score: sc === '' || isNaN(Number(sc)) ? null : Number(sc),
+        recommend: get(r, 'recommend'), prod: productKeys(get(r, 'recommend')),
+        person: get(r, 'person'), mail: get(r, 'mail'), process: get(r, 'process'), liCell: get(r, 'li'),
+        raw: head.map((h, j) => [h, str(r[j])]).filter(([h, v]) => h && v)
+      });
+    });
+    return {rows: out, idx, head, missing: REQUIRED.filter((k) => idx[k] == null).map((k) => COL_LABEL[k] || k)};
+  }
+
+  /* ---------- 메모 시트 ---------- */
+
+  function readMemo(values) {
+    const rows = (values || []).slice(1).map((r) => [str(r && r[0]), str(r && r[1])]).filter(([a, b]) => a || b);
+    let lastDate = '';
+    const entries = rows.map(([a, b], i) => {
+      const title = b ? a : '', body = b || a, text = a + ' ' + b;
+      let date = (text.match(/(\d{4})-(\d{2})-(\d{2})/) || [])[0] || '';
+      if (!date) {
+        const md = a.match(/(\d{1,2})\/(\d{1,2})/);
+        if (md && lastDate) date = lastDate.slice(0, 4) + '-' + md[1].padStart(2, '0') + '-' + md[2].padStart(2, '0');
+      }
+      if (date) lastDate = date;
+      const time = (text.match(/(\d{1,2}:\d{2})\s*KST/) || [])[1] || '';
+      return {i, title: title || (date ? '' : ''), body, date, time, text};
+    });
+    // Apollo 크레딧: 가장 마지막 '잔여 N' 기록과 그 뒤에 '열람' 기록이 더 있는지
+    let credit = null;
+    entries.forEach((e) => {
+      const m = e.text.match(/잔여\s*(?:약\s*)?(\d+)/g);
+      if (m) {
+        const left = Number(m[m.length - 1].match(/(\d+)/)[1]);
+        const used = (e.text.match(/크레딧\s*(\d+)\s*사용|크레딧\s*사용\s*(\d+)/) || []).slice(1).find(Boolean);
+        credit = {left, used: used ? Number(used) : null, date: e.date, entry: e.i};
+      }
+    });
+    if (credit) credit.staleAfter = entries.filter((e) => e.i > credit.entry && /열람/.test(e.text)).length;
+    return {entries, credit};
+  }
+
+  /* ---------- 판정 ---------- */
+
+  const RX = {
+    dnc: /Do Not Contact|수신\s*거부|unsubscribe/i,
+    bounced: /반송\s*(발생|확인됨|됨|처리)|\bBounced\b/i,
+    converted: /\bConverted\b|거래\s*성사|오더\s*(확정|수주)|첫\s*발주/i,
+    negotiating: /Negotiat|조건\s*협의|가격\s*협의|협상\s*중/i,
+    sample: /Sample\s*Request|샘플\s*(요청|발송)/i,
+    notInterested: /Not\s*Interested|거래\s*의사\s*없|관심\s*없/i,
+    interested: /\bInterested\b|관심\s*(표명|있음|확인)/i,
+    replied: /\bReplied\b|회신\s*(수신|받음|옴|있음|도착)/i,
+    sent: /Email\s*Sent\s+(\d{4}-\d{2}-\d{2})(?:\s+(\d{1,2}:\d{2}))?/i,
+    liPending: /1촌\s*신청\s*(대기|완료|함|보냄)/,
+    liConnected: /1촌\s*(연결|수락)/
+  };
+
+  function followup(hist, sentDate, today) {
+    const y0 = Number(sentDate.slice(0, 4)), m0 = Number(sentDate.slice(5, 7));
+    const md = (m, d) => (Number(m) < m0 ? y0 + 1 : y0) + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+    const w = hist.match(/1차\s*팔로우업\s*(\d{1,2})\/(\d{1,2})\s*[~\-–]\s*(\d{1,2})\/(\d{1,2})/);
+    const first = w ? {from: md(w[1], w[2]), to: md(w[3], w[4]), src: 'sheet'} : {from: addBiz(sentDate, 5), to: addBiz(sentDate, 7), src: 'calc'};
+    const f1 = (hist.match(/1차\s*팔로우업\s*(?:발송|Sent|완료)\s*(\d{4}-\d{2}-\d{2})/i) || [])[1] || '';
+    const f2 = (hist.match(/2차\s*팔로우업\s*(?:발송|Sent|완료)\s*(\d{4}-\d{2}-\d{2})/i) || [])[1] || '';
+    let step = 1, win = first;
+    if (f2) { step = 3; win = null; } else if (f1) { step = 2; win = {from: addBiz(f1, 7), to: addBiz(f1, 10), src: 'calc'}; }
+    const state = !win ? 'done' : today < win.from ? 'upcoming' : today <= win.to ? 'open' : 'overdue';
+    return {step, win, state, first, f1, f2, dleft: win ? dayDiff(today, win.from) : null, bizSince: bizDays(sentDate, today)};
+  }
+
+  function classify(r, ctx) {
+    const today = ctx.today, hist = r.hist != null ? r.hist : r.history, g = r.grade;
+    const pk = personKey(r.person), mk = mailKey(r.mail);
+    const sm = hist.match(RX.sent);
+    const sent = sm ? {date: sm[1], time: sm[2] || '', src: r.sentSrc || 'sheet', to: r.addrDiff || ''} : null;
+    const usable = mk === 'verified' && r.emailOk;
+    const c = {pk, mk, sent, fu: null, li: 'none', sales: '', action: '', note: '', priorNote: ''};
+
+    if (/연결|수락|connected|accepted/i.test(r.liCell) || RX.liConnected.test(hist)) c.li = 'connected';
+    else if (/대기|신청|pending|sent/i.test(r.liCell) || RX.liPending.test(hist)) c.li = 'pending';
+    else if (/거절|declined|ignored/i.test(r.liCell)) c.li = 'declined';
+    else if (!r.liKey) c.li = 'nourl';
+    else if (pk === 'verified' && (g === 'A' || g === 'B') && !sent) c.li = 'target';
+
+    // 이 담당자에게 보낸 기록은 아니지만 계열사·회사 단위로 남은 메모 (예: "Makro 스페인에 기발송")
+    // "없음(LinkedIn 1촌 신청 대기)"처럼 '없음'으로 시작하고 발송 언급이 없으면 이력으로 보지 않습니다.
+    if (!sent && !r.sheetOnly && hist && !(/^없음/.test(hist) && !/발송|contact|sent/i.test(hist.slice(2)))) c.priorNote = hist;
+
+    let s;
+    if (RX.dnc.test(hist)) s = 'dnc';
+    else if (RX.bounced.test(hist)) s = 'bounced';
+    else if (RX.converted.test(hist)) s = 'converted';
+    else if (RX.negotiating.test(hist)) s = 'negotiating';
+    else if (RX.sample.test(hist)) s = 'sample';
+    else if (RX.notInterested.test(hist)) s = 'not_interested';
+    else if (RX.interested.test(hist)) s = 'interested';
+    else if (RX.replied.test(hist)) s = 'replied';
+    else if (sent) {
+      c.fu = followup(hist, sent.date, today);
+      s = c.fu.state === 'done' ? 'hold' : c.fu.state === 'open' || c.fu.state === 'overdue' ? 'followup' : 'sent';
+    }
+    else if (g === 'C' || pk === 'mismatch' || pk === 'left') s = 'hold';
+    else if (!g) s = 'new';
+    else if (pk !== 'verified') s = 'researching';
+    else if (usable) s = 'drafted';
+    else if (c.li === 'connected') s = 'li_connected';
+    else if (c.li === 'pending') s = 'li_pending';
+    else s = 'verified';
+    c.sales = s;
+
+    let a = 'hold', note = '';
+    const range = (w) => (w ? md2(w.from) + '~' + md2(w.to) : '');
+    switch (s) {
+      case 'replied': case 'interested': case 'sample': case 'negotiating': a = 'reply'; note = SALES_BY[s].ko + ' — 답변 초안 작성'; break;
+      case 'converted': a = 'reply'; note = '거래 성사 — 주문·출고 조건은 회사 승인'; break;
+      case 'followup': a = 'followup'; note = c.fu.step + '차 팔로우업 ' + range(c.fu.win) + (c.fu.state === 'overdue' ? ' (기간 지남)' : ''); break;
+      case 'sent': a = 'wait'; note = '회신 대기 · ' + c.fu.step + '차 팔로우업 ' + range(c.fu.win); break;
+      case 'bounced': a = 'bounce'; note = '반송 — 추가 발송 중단, 재검증'; break;
+      case 'dnc': a = 'hold'; note = '수신 거부 — 즉시 영업 중단'; break;
+      case 'not_interested': a = 'hold'; note = '거래 의사 없음'; break;
+      case 'hold':
+        if (sent) note = '2차 팔로우업 뒤 미회신 — 추후 재검토';
+        else if (g !== 'C' && (pk === 'mismatch' || pk === 'left')) { a = 'replace'; note = pk === 'left' ? '퇴사·이직 확인 — 후임 구매 담당자 탐색' : '현재 업무 불일치 — 대체 담당자 탐색'; }
+        else note = g === 'C' ? '적합성 낮음(C등급)' : '보류';
+        break;
+      case 'new': a = 'evaluate'; note = '적합성 평가 + LinkedIn 재직 확인'; break;
+      case 'researching': a = 'verify'; note = pk === 'pending_more' ? '정보 상충 — 추가 확인' : 'LinkedIn 재직 교차 검증'; break;
+      case 'drafted':
+        if (r.sheetOnly) { a = 'recheck'; note = '시트엔 발송 기록, Gmail 보낸편지함엔 없음 — 확인'; }
+        else { a = 'send'; note = r.draft ? '임시보관함 초안 있음(안 보냄) → 발송' : '콜드메일 발송 승인'; }
+        break;
+      case 'li_pending': a = 'wait'; note = '1촌 수락 대기'; break;
+      case 'li_connected': a = 'linkedin'; note = '1촌 연결됨 — LinkedIn 메시지로 제품 소개'; break;
+      case 'verified':
+        if (mk === 'unopened' || mk === 'none') { a = 'reveal'; note = 'Apollo 이메일 열람 (1크레딧)'; }
+        else if (mk === 'unverified') { a = 'recheck'; note = 'Unverified — 발송 보류, 추가 검증'; }
+        else if (mk === 'verified' && !r.emailOk) { a = 'recheck'; note = '이메일 상태는 Verified인데 주소 칸이 비어 있음'; }
+        else { a = 'linkedin'; note = mk === 'oldco' ? '이전 회사 메일 사용 금지 — LinkedIn 접촉' : mk === 'notfound' ? 'Apollo 매칭 실패 — LinkedIn 접촉 또는 재검색' : '이메일 없음 — LinkedIn 접촉'; }
+        if (c.li === 'nourl' && a === 'linkedin') note += ' (프로필 URL 없음)';
+        break;
+      default: break;
+    }
+    c.action = a; c.note = note;
+    return c;
+  }
+  function md2(s) { return s ? Number(s.slice(5, 7)) + '/' + Number(s.slice(8, 10)) : ''; }
+
+  /* ---------- 우선순위 · 바이어별 단계 ---------- */
+
+  // 유효 바이어: LinkedIn 재직 Verified + Apollo 이메일 Verified + 업무용 주소 있음
+  function isValid(r, c) { return c.pk === 'verified' && c.mk === 'verified' && r.emailOk && !r.freeMail; }
+
+  function priorityOf(r, c) {
+    if (['bounced', 'dnc', 'not_interested', 'hold'].includes(c.sales) || r.grade === 'C' || c.pk === 'mismatch' || c.pk === 'left') return 'hold';
+    const ab = r.grade === 'A' || r.grade === 'B';
+    if (isValid(r, c) && ab) return r.grade === 'A' ? 'p1' : 'p2';
+    if (c.pk === 'verified' && ab) return 'p3';
+    return 'p4';
+  }
+
+  function stagesOf(r, c) {
+    const g = r.grade, ab = g === 'A' || g === 'B', valid = isValid(r, c), st = (state, text) => ({state, text: text || ''});
+    const scoreTxt = r.score != null ? ' · ' + r.score + '점' : '';
+    const o = {find: st('done', r.label + ' · No.' + r.no)};
+    o.verify = c.pk === 'verified' ? st('done', 'Verified — Apollo·LinkedIn 일치')
+      : c.pk === 'mismatch' ? st('fail', 'Mismatch — 현재 업무 불일치')
+      : c.pk === 'left' ? st('fail', 'Left Company — 퇴사·이직')
+      : c.pk === 'pending_more' ? st('now', 'Pending(추가 확인) — 정보 상충')
+      : st('now', (c.pk === 'none' ? '확인 전' : r.person) + (r.liKey ? '' : ' · LinkedIn URL 없음'));
+    o.grade = ab ? st('done', g + '등급' + scoreTxt) : g === 'C' ? st('fail', 'C등급' + scoreTxt + ' — 적합성 낮음') : st('now', '미평가');
+
+    if (valid) o.email = st('done', 'Verified · ' + r.email);
+    else if (c.mk === 'verified' && r.freeMail) o.email = st('alt', '개인 메일 — 업무용 이메일만 사용');
+    else if (c.mk === 'verified') o.email = st('now', '상태는 Verified인데 주소 칸이 비어 있음');
+    else if (c.mk === 'unverified') o.email = st('alt', 'Unverified — 발송 보류, 추가 검증');
+    else if (c.mk === 'noemail') o.email = st('alt', 'No email — LinkedIn으로 접촉');
+    else if (c.mk === 'oldco') o.email = st('alt', '이전 회사 메일만 있음 — 사용 금지');
+    else if (c.mk === 'notfound') o.email = st('alt', (r.mail || 'Apollo 미조회') + ' — LinkedIn으로 접촉');
+    else if (c.pk === 'verified') o.email = st('now', 'Apollo 열람 승인 대기 (1크레딧)');
+    else o.email = st('todo', '재직 확인 뒤 열람');
+    const mailRoute = o.email.state === 'done', noEmail = o.email.state === 'alt';
+
+    o.linkedin = c.li === 'connected' ? (noEmail && !c.sent ? st('now', '1촌 연결 — LinkedIn 메시지로 제품 소개') : st('done', '1촌 연결'))
+      : c.li === 'pending' ? st('wait', '1촌 신청 — 수락 대기')
+      : c.li === 'declined' ? st('fail', '1촌 신청 거절')
+      : noEmail && c.pk === 'verified' ? st('now', r.liKey ? '1촌 신청 (메시지 지침 8-2)' : 'LinkedIn 프로필 URL부터 찾기')
+      : mailRoute || c.sent ? st('skip', '선택 — 이메일로 접촉')
+      : st('todo', '');
+
+    const sentTxt = c.sent ? '발송 ' + md2(c.sent.date) + (c.sent.time ? ' ' + c.sent.time : '') + (c.sent.src === 'gmail' ? ' · Gmail 보낸편지함' : ' · 시트 기록(Gmail 미확인)') : '';
+    o.mail = c.sales === 'bounced' ? st('fail', '반송' + (c.sent ? ' — ' + md2(c.sent.date) + ' 발송분' : ''))
+      : c.sent ? st('done', sentTxt)
+      : r.sheetOnly ? st('now', '시트엔 발송 기록(' + md2(r.sheetOnly.date) + '), Gmail 보낸편지함엔 없음 — 확인 필요')
+      : mailRoute ? st('now', r.draft ? '임시보관함 초안 있음(아직 안 보냄) → 발송' : r.draftNoted ? '메모에 C/L 초안 기록 → 발송 승인' : '템플릿 확인 → 발송 승인')
+      : noEmail ? st('skip', '쓸 수 있는 이메일 없음') : st('todo', '');
+
+    const fu = c.fu, win = fu && fu.win ? fu.step + '차 ' + md2(fu.win.from) + '~' + md2(fu.win.to) : '';
+    const answered = REPLY_SALES.includes(c.sales) || c.sales === 'not_interested' || c.sales === 'dnc';
+    const f1 = /1차\s*팔로우업\s*(?:발송|Sent|완료)/i.test(r.hist != null ? r.hist : r.history);
+    o.followup = !c.sent ? st(noEmail ? 'skip' : 'todo', '')
+      : c.sales === 'bounced' ? st('skip', '반송으로 중단')
+      : answered ? st(f1 ? 'done' : 'skip', f1 ? '팔로우업 뒤 회신' : '팔로우업 전에 회신')
+      : !fu ? st('todo', '')
+      : fu.state === 'done' ? st('done', '2차까지 발송')
+      : fu.state === 'overdue' ? st('now', win + ' — 기간 지남')
+      : fu.state === 'open' ? st('now', win + ' — 지금 기간')
+      : st('wait', win + ' 예정 (D-' + fu.dleft + ')');
+
+    o.reply = c.sales === 'converted' ? st('done', '거래 성사')
+      : REPLY_SALES.includes(c.sales) ? st('now', SALES_BY[c.sales].ko + ' — 답변 초안 작성')
+      : c.sales === 'not_interested' ? st('fail', '거래 의사 없음')
+      : c.sales === 'dnc' ? st('fail', '수신 거부 — Do Not Contact')
+      : c.sent && fu && fu.state === 'done' ? st('fail', '2차 팔로우업 뒤 미회신 — 영업 보류')
+      : c.sent && c.sales !== 'bounced' ? st('wait', '회신 대기') : st(noEmail ? 'skip' : 'todo', '');
+
+    const list = STAGES.map((s) => Object.assign({k: s.k}, o[s.k]));
+    let cur = list.findIndex((s) => s.state === 'fail');
+    if (cur < 0) cur = list.findIndex((s) => s.state === 'now' || s.state === 'wait' || s.state === 'todo');
+    if (cur < 0) cur = list.length - 1;
+    return {list, cur};
+  }
+  const SALES_BY = Object.fromEntries(SALES.map((s) => [s.k, s]));
+  const ACTION_BY = Object.fromEntries(ACTIONS.map((a) => [a.k, a]));
+
+  /* ---------- 전체 묶음 ---------- */
+
+  function build(response, opts) {
+    const o = opts || {};
+    const today = o.today || todayKST(o.now);
+    const norm = normalizeResponse(response);
+    const buyerSheets = [], otherSheets = [];
+    let memo = {entries: [], credit: null}, memoName = '';
+    const missing = [];
+    let rows = [];
+    for (const s of norm.sheets) {
+      const kind = sheetKind(s);
+      if (kind === 'memo') { memo = readMemo(s.values); memoName = s.name; continue; }
+      if (kind !== 'buyers') { otherSheets.push(s.name); continue; }
+      const res = readBuyerSheet(s);
+      buyerSheets.push({name: s.name, label: shortLabel(s.name), gid: s.gid, head: res.head, idx: res.idx, count: res.rows.length});
+      if (res.missing.length) missing.push({sheet: s.name, cols: res.missing});
+      rows = rows.concat(res.rows);
+    }
+    const draftText = memo.entries.filter((e) => /초안/.test(e.text)).map((e) => e.text).join('\n');
+    const gm = norm.gmail && norm.gmail.ok ? norm.gmail : null;
+    const ctx = {today};
+    const apiFu = !!(norm.api && norm.api.followup); // 예전 Apps Script(팔로우업 발송 없음)면 팔로우업 버튼을 켜지 않음
+    for (const r of rows) {
+      applyGmail(r, gm);
+      r.c = classify(r, ctx);
+      const nm = r.name.replace(/\(.*?\)/g, '').trim();
+      r.draftNoted = r.c.sales === 'drafted' && nm.length >= 4 && draftText.includes(nm);
+      r.prio = priorityOf(r, r.c);
+      r.valid = isValid(r, r.c);
+      const sg = stagesOf(r, r.c);
+      r.stages = sg.list; r.cur = sg.cur;
+      // 대시보드에서 바로 보낼 수 있는 사람: Gmail 연동 + 유효 바이어 A·B + Gmail 발송 없음 + 시트 발송 기록 없음
+      r.canSend = !!gm && r.valid && (r.prio === 'p1' || r.prio === 'p2') && r.c.sales === 'drafted' && !r.sheetOnly;
+      // 대시보드에서 바로 팔로우업할 수 있는 사람: Gmail 보낸편지함에 원래 메일 있음 + 팔로우업 기간 시작(지남 포함) + 회신·반송 없음
+      r.fuStep = r.c.fu && r.c.fu.win ? r.c.fu.step : 0;
+      r.canFollow = !!gm && apiFu && r.sentSrc === 'gmail' && r.c.sales === 'followup' && r.fuStep > 0 && r.fuStep <= 2 && !r.addrDiff;
+    }
+    // 같은 회사 묶음
+    const byCo = new Map();
+    for (const r of rows) { if (!byCo.has(r.ckey)) byCo.set(r.ckey, []); byCo.get(r.ckey).push(r); }
+    for (const r of rows) {
+      const mates = byCo.get(r.ckey).filter((x) => x !== r);
+      r.mates = mates.map((x) => x.id);
+      r.coSent = mates.filter((x) => x.c.sent).length;
+    }
+    const data = {
+      today, fetchedAt: norm.fetchedAt, spreadsheet: norm.spreadsheet, sheets: buyerSheets, otherSheets, memoName,
+      gmail: norm.gmail, gmailOk: !!gm, api: norm.api, demo: norm.demo,
+      rows, byId: Object.fromEntries(rows.map((r) => [r.id, r])), memo, missing
+    };
+    data.companies = companies(rows);
+    data.dupes = duplicates(rows);
+    data.summary = summarize(data);
+    data.audit = audit(data);
+    return data;
+  }
+
+  const GRADE_ORDER = {A: 0, B: 1, C: 2, '': 3};
+  function companies(rows) {
+    const m = new Map();
+    for (const r of rows) {
+      let co = m.get(r.ckey);
+      if (!co) { co = {key: r.ckey, name: r.company, intro: r.intro, handles: r.handles, rows: [], countries: new Set(), sheets: new Set(), prod: new Set()}; m.set(r.ckey, co); }
+      co.rows.push(r); co.countries.add(r.country); co.sheets.add(r.label); r.prod.forEach((p) => p !== 'hold' && co.prod.add(p));
+      if (!co.intro && r.intro) co.intro = r.intro;
+    }
+    return [...m.values()].map((co) => {
+      const graded = co.rows.filter((r) => r.grade);
+      const best = graded.sort((a, b) => GRADE_ORDER[a.grade] - GRADE_ORDER[b.grade] || (b.score || 0) - (a.score || 0))[0];
+      return Object.assign(co, {
+        grade: best ? best.grade : '', score: best ? best.score : null,
+        sent: co.rows.filter((r) => r.c.sent).length, drafted: co.rows.filter((r) => r.c.sales === 'drafted').length,
+        verified: co.rows.filter((r) => r.c.pk === 'verified').length,
+        replied: co.rows.filter((r) => REPLY_SALES.includes(r.c.sales)).length,
+        countries: [...co.countries], sheets: [...co.sheets], prod: [...co.prod]
+      });
+    });
+  }
+
+  // 지침 7-2: LinkedIn URL · 이메일 · 담당자명+회사 기준 중복. LinkedIn 끝의 고유 번호가 같으면 동일 인물로 의심합니다.
+  function duplicates(rows) {
+    const groups = [], seen = new Set();
+    const add = (type, label, list) => {
+      const ids = list.map((r) => r.id).sort(), sig = type + ids.join('|');
+      if (list.length > 1 && !seen.has(sig)) { seen.add(sig); groups.push({type, label, ids}); }
+    };
+    const by = (f) => { const m = new Map(); for (const r of rows) { const k = f(r); if (!k) continue; if (!m.has(k)) m.set(k, []); m.get(k).push(r); } return m; };
+    for (const [k, list] of by((r) => r.liKey)) add('linkedin', 'LinkedIn URL 같음 (' + k + ')', list);
+    for (const [k, list] of by((r) => r.liId)) if (new Set(list.map((r) => r.liKey)).size > 1) add('linkedin-id', 'LinkedIn 고유 번호 같음 (…' + k + ') — 동일 인물 의심', list);
+    for (const [k, list] of by((r) => (r.emailOk ? r.email.toLowerCase() : ''))) add('email', '이메일 같음 (' + k + ')', list);
+    for (const [, list] of by((r) => (r.masked ? '' : r.ckey + '|' + hkey(r.name)))) add('name', '회사·담당자명 같음 (' + list[0].name + ' · ' + list[0].company + ')', list);
+    return groups;
+  }
+
+  function summarize(data) {
+    const rows = data.rows, n = rows.length;
+    const cnt = (f, list) => (list || rows).reduce((a, r) => a + (f(r) ? 1 : 0), 0);
+    const ab = (r) => r.grade === 'A' || r.grade === 'B';
+    const kpi = {
+      people: n, companies: data.companies.length, countries: new Set(rows.map((r) => r.country)).size,
+      A: cnt((r) => r.grade === 'A'), B: cnt((r) => r.grade === 'B'), C: cnt((r) => r.grade === 'C'), ungraded: cnt((r) => !r.grade),
+      personVerified: cnt((r) => r.c.pk === 'verified'), mailOpened: cnt((r) => !['none', 'unopened'].includes(r.c.mk)),
+      mailVerified: cnt((r) => r.c.mk === 'verified' && r.emailOk), drafted: cnt((r) => r.c.sales === 'drafted'),
+      draftNoted: cnt((r) => r.draftNoted), sent: cnt((r) => r.c.sent), replied: cnt((r) => REPLY_SALES.includes(r.c.sales)),
+      bounced: cnt((r) => r.c.sales === 'bounced'), dnc: cnt((r) => r.c.sales === 'dnc'),
+      fuDue: cnt((r) => r.c.sales === 'followup'), fuWait: cnt((r) => r.c.sales === 'sent'),
+      liTarget: cnt((r) => r.c.li === 'target'), liPending: cnt((r) => r.c.li === 'pending'), liConnected: cnt((r) => r.c.li === 'connected'),
+      processDone: cnt((r) => /^완료$/.test(r.process)),
+      gmailDrafts: cnt((r) => r.draft && !r.c.sent), sheetOnly: cnt((r) => r.sheetOnly), canSend: cnt((r) => r.canSend), canFollow: cnt((r) => r.canFollow),
+      addrDiff: cnt((r) => r.addrDiff), sentGmail: cnt((r) => r.c.sent && r.c.sent.src === 'gmail')
+    };
+    kpi.graded = n - kpi.ungraded;
+    kpi.ab = kpi.A + kpi.B;
+
+    // 발굴 → 회신 전환 (앞 단계의 부분집합으로 계산해 단조 감소)
+    const s3 = rows.filter(ab), s4 = s3.filter((r) => r.c.pk === 'verified'), s5 = s4.filter((r) => !['none', 'unopened'].includes(r.c.mk));
+    const s6 = s5.filter((r) => r.c.mk === 'verified' && r.emailOk);
+    const funnel = [
+      ['발굴·시트 등록', n, '세 시트 전체 담당자'], ['적합성 평가', kpi.graded, '등급이 매겨진 담당자'], ['A·B 등급', s3.length, '80점 이상 A, 60~79점 B'],
+      ['LinkedIn 재직 Verified', s4.length, 'A·B 중 Apollo·LinkedIn 일치'], ['Apollo 이메일 열람', s5.length, '열람 결과가 기록된 담당자'],
+      ['유효 이메일', s6.length, 'Apollo 상태 Verified'], ['콜드메일 발송', kpi.sent, data.gmailOk ? 'Gmail 보낸편지함에서 확인' : '시트 Email Sent 기록(Gmail 미연동)'], ['회신', kpi.replied, '회신·관심·샘플·협의·성사']
+    ].map(([label, value, desc], i) => ({step: i + 1, label, value, desc}));
+
+    const actions = ACTIONS.map((a) => Object.assign({}, a, {n: cnt((r) => r.c.action === a.k)}));
+    const sales = SALES.map((s) => Object.assign({}, s, {n: cnt((r) => r.c.sales === s.k)}));
+    const phaseOf = (list) => PHASES.map((p) => ({k: p.k, ko: p.ko, n: cnt((r) => SALES_BY[r.c.sales].phase === p.k, list)}));
+    const sheets = data.sheets.map((s) => {
+      const list = rows.filter((r) => r.sheet === s.name);
+      return {name: s.name, label: s.label, gid: s.gid, n: list.length, done: cnt((r) => /^완료$/.test(r.process), list),
+        A: cnt((r) => r.grade === 'A', list), B: cnt((r) => r.grade === 'B', list), C: cnt((r) => r.grade === 'C', list), ungraded: cnt((r) => !r.grade, list),
+        sent: cnt((r) => r.c.sent, list), phases: phaseOf(list)};
+    });
+
+    // 점수 분포 (5점 간격). 막대 색은 그 칸의 등급 구간을 따릅니다.
+    const bins = [];
+    for (let lo = 45; lo <= 95; lo += 5) bins.push({lo, hi: lo === 95 ? 100 : lo + 4, A: 0, B: 0, C: 0, n: 0});
+    for (const r of rows) {
+      if (r.score == null) continue;
+      const b = bins.find((x) => r.score >= x.lo && r.score <= x.hi) || (r.score < 45 ? bins[0] : bins[bins.length - 1]);
+      b.n++; if (r.grade) b[r.grade]++;
+    }
+
+    const products = PRODUCTS.map((p) => Object.assign({}, p, {
+      n: cnt((r) => r.prod.includes(p.k)), ab: cnt((r) => ab(r) && r.prod.includes(p.k)),
+      sent: cnt((r) => r.c.sent && r.prod.includes(p.k))
+    }));
+    const cm = new Map();
+    for (const r of rows) { const e = cm.get(r.country) || {country: r.country, n: 0, ab: 0, sent: 0}; e.n++; if (ab(r)) e.ab++; if (r.c.sent) e.sent++; cm.set(r.country, e); }
+    const countries = [...cm.values()].sort((a, b) => b.n - a.n || a.country.localeCompare(b.country));
+
+    const fus = rows.filter((r) => r.c.fu && r.c.fu.win).sort((a, b) => (a.c.fu.win.from < b.c.fu.win.from ? -1 : a.c.fu.win.from > b.c.fu.win.from ? 1 : 0));
+    const nextFu = fus.find((r) => r.c.fu.state === 'upcoming') || null; // 아직 시작 전인 가장 가까운 기간
+
+    // 발굴 사이클 단계별: 지금 이 단계에 머무는 바이어(at, 보류 제외), 완료(done), 이 단계에서 멈춘 보류(stop)
+    const stages = STAGES.map((s, i) => {
+      const live = rows.filter((r) => r.prio !== 'hold' && r.cur === i);
+      return Object.assign({}, s, {
+        at: live.length, now: live.filter((r) => r.stages[i].state === 'now').length, wait: live.filter((r) => r.stages[i].state === 'wait').length,
+        done: cnt((r) => r.stages[i].state === 'done'), stop: cnt((r) => r.prio === 'hold' && r.cur === i)
+      });
+    });
+    // 우선순위 × 추천 품목 (한 바이어가 품목 여러 개면 각 열에 셉니다)
+    const PCOLS = PRODUCTS.map((p) => p.k).concat(['none']);
+    const prodOf = (r) => (r.prod.some((p) => p !== 'hold') ? r.prod.filter((p) => p !== 'hold') : ['none']);
+    const matrix = PRIORITY.map((p) => {
+      const list = rows.filter((r) => r.prio === p.k);
+      return Object.assign({}, p, {n: list.length, cells: Object.fromEntries(PCOLS.map((k) => [k, list.filter((r) => prodOf(r).includes(k)).length]))});
+    });
+    kpi.valid = cnt((r) => r.valid);
+    kpi.hold = cnt((r) => r.prio === 'hold');
+    return {kpi, funnel, actions, sales, phases: phaseOf(rows), sheets, bins, products, countries, followups: fus, nextFu, report: report(data, kpi), stages, matrix, pcols: PCOLS};
+  }
+
+  // 지침 12장 작업 사이클 보고 항목 중 시트로 셀 수 있는 값
+  function report(data, k) {
+    const rows = data.rows, cnt = (f) => rows.filter(f).length;
+    const dupeIds = new Set(data.dupes.flatMap((g) => g.ids.slice(1)));
+    return [
+      ['등록 기업 수', k.companies, '회사명 기준 묶음(법인 형태 표기 무시)'],
+      ['등록 담당자 수', k.people, '바이어 시트 ' + data.sheets.length + '개 전체 행'],
+      ['Apollo·LinkedIn 교차 검증 완료', k.personVerified, '담당자 상태 Verified'],
+      ['A등급 바이어', k.A, '80~100점'], ['B등급 바이어', k.B, '60~79점'], ['C등급 바이어', k.C, '59점 이하'], ['미평가', k.ungraded, '등급 빈 칸'],
+      ['유효 이메일 확보', k.mailVerified, 'Apollo 이메일 Verified + 주소 있음'],
+      ['중복 의심', dupeIds.size, '데이터 점검 탭의 중복 묶음(첫 행 제외)'],
+      ['부적합·보류', cnt((r) => r.c.sales === 'hold'), 'C등급, Mismatch, Left Company 등'],
+      ['LinkedIn 1촌 신청 준비', cnt((r) => r.c.action === 'linkedin'), '재직 확인 + 쓸 이메일 없음'],
+      ['LinkedIn 1촌 실제 신청', k.liPending + k.liConnected, '1촌 열 또는 발송 이력의 신청 기록'],
+      ['발송 대기(유효·미발송)', k.drafted, 'Verified 이메일, Gmail 발송 없음' + (data.gmailOk ? ' · 임시보관함 초안 ' + k.gmailDrafts + '명(초안은 발송 아님)' : ' · 메모에 초안 기록 ' + k.draftNoted + '명')],
+      ['Gmail 실제 발송', k.sent, data.gmailOk ? 'Gmail 보낸편지함에서 확인' : '시트 Email Sent 기록 (Gmail 미연동 — 확인 전)'],
+      ['회신', k.replied, '회신·관심·샘플·협의·성사'], ['반송', k.bounced, '발송 이력의 반송 기록'], ['수신 거부', k.dnc, 'Do Not Contact'],
+      ['팔로우업 진행 필요', k.fuDue, '팔로우업 기간이 시작된 담당자'], ['팔로우업 예정', k.fuWait, '발송 후 회신 대기'],
+      ['이메일 열람 승인 대기', cnt((r) => r.c.action === 'reveal'), '열람 시 1명당 1크레딧'],
+      ['추가 확인 필요', cnt((r) => r.c.pk === 'pending_more'), '담당자 상태 Pending(추가확인)'],
+      ['이메일 발송 보류', cnt((r) => r.c.action === 'recheck'), 'Unverified 등']
+    ].map(([item, value, basis]) => ({item, value, basis}));
+  }
+
+  // 데이터 점검: 지침 7-2 중복, 6-2 등급 구간, 업무용 이메일, 필수 열, 7-1 관리 항목
+  function audit(data) {
+    const rows = data.rows, out = [];
+    const push = (k, title, tone, desc, items) => { if (items.length) out.push({k, title, tone, desc, items}); };
+    push('missing-cols', '필수 열을 찾지 못한 시트', 'bad', '열 이름이 바뀌면 판정이 틀어집니다. 시트 열 이름을 되돌리거나 pipeline.js 의 COLS 별칭을 고쳐 주세요.',
+      data.missing.map((m) => ({text: m.sheet + ': ' + m.cols.join(', ')})));
+    push('gmail-sheet-only', '시트엔 발송 기록, Gmail 보낸편지함엔 없음', 'bad', '발송 완료는 Gmail 보낸편지함 기준입니다. 실제로 보냈는지 확인하고 시트를 고쳐 주세요. 확인 전까지 대시보드 발송 대상에서 뺍니다.',
+      rows.filter((r) => r.sheetOnly).map((r) => ({id: r.id, text: r.name + ' · ' + r.company + ' — 시트 ' + r.sheetOnly.date + ' / ' + r.email})));
+    push('gmail-addr', '시트 주소와 실제 보낸 주소가 다름', 'warn', '받는 쪽 이름의 점(.)만 다른 주소로 보낸 기록입니다. 어느 주소가 맞는지 확인하고 시트를 맞춰 주세요.',
+      rows.filter((r) => r.addrDiff).map((r) => ({id: r.id, text: r.name + ' · 시트 ' + r.email + ' / 보낸 주소 ' + r.addrDiff})));
+    push('gmail-unrecorded', 'Gmail로 보냈는데 시트에 발송 기록 없음', 'warn', '발송 이력 칸에 Email Sent 날짜를 적어 두면 시트만 보는 사람도 알 수 있습니다.',
+      rows.filter((r) => r.sentSrc === 'gmail' && !r.sheetSent).map((r) => ({id: r.id, text: r.name + ' · ' + r.company + ' — Gmail ' + r.gm.sent[0].at})));
+    push('gmail-events', 'Gmail 회신·반송이 시트에 없음', 'warn', '대시보드는 Gmail 기준으로 판정했습니다. 시트 발송 이력 칸에도 적어 주세요.',
+      rows.filter((r) => /\(Gmail\)/.test(r.hist || '')).map((r) => ({id: r.id, text: r.name + ' · ' + r.company + ' — ' + r.hist.split(' / ').filter((x) => /\(Gmail\)/.test(x)).join(', ')})));
+    push('dupes', '중복 의심 (지침 7-2)', 'bad', '같은 담당자를 두 번 등록하지 않습니다. 하나만 남기고 나머지 행에 이력을 합쳐 주세요.',
+      data.dupes.map((g) => ({text: g.label, ids: g.ids})));
+    const band = (s) => (s >= 80 ? 'A' : s >= 60 ? 'B' : 'C');
+    push('grade-band', '등급과 점수 구간이 다름 (지침 6-2)', 'warn', 'A 80~100, B 60~79, C 59 이하.',
+      rows.filter((r) => r.grade && r.score != null && band(r.score) !== r.grade).map((r) => ({id: r.id, text: r.name + ' · ' + r.company + ' — ' + r.grade + '등급, ' + r.score + '점'})));
+    push('mail-mismatch', '이메일 상태와 주소 칸이 맞지 않음', 'warn', '상태는 Verified인데 주소가 없거나, 주소는 있는데 상태가 비어 있습니다.',
+      rows.filter((r) => (r.c.mk === 'verified' && !r.emailOk) || (r.emailOk && r.c.mk === 'none')).map((r) => ({id: r.id, text: r.name + ' · ' + r.company + ' — ' + (r.mail || '상태 빈 칸') + ' / ' + (r.emailOk ? r.email : '주소 없음')})));
+    push('free-mail', '개인 메일 주소 (지침 11-6)', 'warn', '업무용 이메일만 씁니다.',
+      rows.filter((r) => r.freeMail).map((r) => ({id: r.id, text: r.name + ' · ' + r.email})));
+    push('domain', '이메일 도메인과 회사명 확인 (지침 5-4)', '', '회사명 단어가 도메인에 없습니다. 계열사·브랜드 도메인일 수 있으니 홈페이지로 확인해 주세요.',
+      rows.filter((r) => r.emailOk && !r.freeMail && !domainMatches(r)).map((r) => ({id: r.id, text: r.company + ' — ' + r.email.split('@')[1]})));
+    push('no-linkedin', 'LinkedIn 프로필 URL 없음 (지침 5)', '', 'LinkedIn 재직 확인을 못 하면 검증 완료로 처리하지 않습니다.',
+      rows.filter((r) => !r.liKey).map((r) => ({id: r.id, text: r.name + ' · ' + r.company + (r.c.pk === 'verified' ? ' — 담당자 상태는 Verified' : '')})));
+    push('masked', '이름 일부 비공개', '', 'Apollo 열람 때 전체 이름을 확인해 고쳐 주세요.',
+      rows.filter((r) => r.masked).map((r) => ({id: r.id, text: r.name + ' · ' + r.company})));
+    push('prior', '회사 단위 발송·언급 이력', '', '이 담당자에게 보낸 기록은 아니지만 같은 회사·계열사에 대한 기록이 있습니다. 신규 콜드메일 전에 이전 이력을 확인합니다. (시트 지침 5)',
+      rows.filter((r) => r.c.priorNote).map((r) => ({id: r.id, text: r.name + ' · ' + r.company + ' — ' + r.c.priorNote})));
+    if (data.otherSheets.length) push('other-sheets', '읽지 않은 시트', '', '회사명·바이어 명 열이 없어 바이어 시트로 보지 않았습니다.', data.otherSheets.map((n) => ({text: n})));
+    return out;
+  }
+
+  function domainMatches(r) {
+    const dom = r.email.split('@')[1].toLowerCase().replace(/[^a-z0-9.]/g, '');
+    const words = r.company.toLowerCase().replace(/\(.*?\)/g, ' ').split(/[^a-z0-9]+/)
+      .filter((w) => w.length >= 3 && !/^(inc|ltd|llc|llp|corp|gmbh|pte|jsc|the|and|group|limited|company|foods?|trading|international)$/.test(w));
+    if (!words.length) return true;
+    const compact = dom.replace(/\./g, '');
+    return words.some((w) => compact.includes(w)) || compact.includes(words.map((w) => w[0]).join(''));
+  }
+
+  /* ---------- 접촉 준비: 체크리스트·메시지 ---------- */
+
+  // 지침 9-4 발송 전 체크리스트. auto 는 시트로 확인, manual 은 Gmail에서 사람이 확인합니다.
+  function checklist(r) {
+    const c = r.c, items = [];
+    const it = (ok, label, detail) => items.push({ok, label, detail: detail || ''});
+    it(c.pk === 'verified' ? true : false, '현재 재직 확인', PERSON[c.pk] ? '담당자 상태 ' + (r.person || '빈 칸') : '');
+    it(r.grade === 'A' || r.grade === 'B' ? true : false, '적합성 A·B 등급', r.grade ? r.grade + '등급 ' + (r.score == null ? '' : r.score + '점') : '미평가');
+    it(c.mk === 'verified' && r.emailOk, 'Apollo 이메일 Verified', r.emailOk ? r.email : (r.mail || '미열람'));
+    it(r.emailOk ? (r.freeMail ? false : domainMatches(r) ? true : null) : null, '업무용 도메인', r.emailOk ? (r.freeMail ? '개인 메일' : domainMatches(r) ? r.email.split('@')[1] : '회사명과 도메인 다름 — 확인') : '');
+    it(!c.sent && !r.sheetOnly, '이 담당자 기존 발송 없음', c.sent ? (c.sent.src === 'gmail' ? 'Gmail 발송 ' : '시트 기록 ') + c.sent.date : r.sheetOnly ? '시트에 발송 기록 ' + r.sheetOnly.date + ' (Gmail엔 없음)' : '');
+    it(!['dnc', 'bounced', 'not_interested'].includes(c.sales), '수신 거부·반송 없음', '');
+    it(c.priorNote ? null : true, '회사 단위 이전 이력', c.priorNote || '없음');
+    it(r.coSent ? null : true, '같은 회사 다른 담당자 발송', r.coSent ? r.coSent + '명 발송됨 — 단기간 반복 접촉 주의' : '없음');
+    it(r.prod.some((p) => p !== 'hold') ? true : false, '제안 제품 지정', r.recommend || '');
+    it(null, '수신국 광고성 메일 규정', lawHint(r.country));
+    return items;
+  }
+  const MANUAL_CHECKS = ['C/L 템플릿 적용, 제목·본문 원문 유지', '참조(CC) 주소 (지침 9-1)', '첨부 2종: 제품설명서 · 회사소개서 PDF', '명함·배너 이미지 본문 삽입', '수신자 이름·회사명, 오탈자'];
+
+  function lawHint(country) {
+    const c = str(country).toLowerCase();
+    if (/canada/.test(c)) return '캐나다 CASL 확인';
+    if (/usa|united states/.test(c)) return '미국 CAN-SPAM 확인';
+    if (/united kingdom/.test(c)) return '영국 PECR·UK GDPR 확인';
+    if (/australia/.test(c)) return '호주 Spam Act 확인';
+    if (/netherlands|germany|france|belgium|spain|ireland|denmark|switzerland|italy|sweden|austria|poland/.test(c)) return /switzerland/.test(c) ? '스위스 UWG·FADP 확인' : 'EU GDPR·각국 규정 확인';
+    if (/singapore/.test(c)) return '싱가포르 Spam Control Act 확인';
+    return '현지 규정 확인';
+  }
+
+  function category(r) {
+    const t = r.intro + ' ' + r.handles + ' ' + r.company;
+    const region = /한국|한식|한인|k-?food|korean/i.test(t) ? 'Korean ' : /아시아|아시안|동양|오리엔탈|oriental|asian/i.test(t) ? 'Asian ' : /일본|japan/i.test(t) ? 'Japanese ' : '';
+    if (/치킨|chicken/i.test(t)) return 'Korean fried chicken';
+    if (/레스토랑|외식|bbq|restaurant|hospitality|리조트|horeca/i.test(t)) return (region || 'Asian ') + 'restaurants and foodservice';
+    if (/온라인|e-?commerce|online/i.test(t)) return (region || 'Asian ') + 'grocery e-commerce';
+    if (/밀키트|간편식/.test(t)) return 'ready-to-cook meal solutions';
+    if (/슈퍼마켓|마켓 체인|리테일|retail|창고형/i.test(t)) return region + 'grocery retail';
+    return (region || '') + 'food import and distribution';
+  }
+
+  // 지침 8-2 예시 문구를 그대로 두고 이름·사업 분야만 바꿉니다.
+  function linkedinNote(r) {
+    return 'Hi ' + (r.first || 'there') + ", I'm from LactoKorea, a Korean food company specializing in pancake and frying mixes. Given your company's focus on " +
+      category(r) + ", I'd love to connect and explore potential B2B opportunities.";
+  }
+
+  // 지침 9-4 하단 콜드메일 원문. 임의로 바꾸지 않습니다.
+  const COLD_MAIL = {
+    subject: '[Innovative K-Food] Ready-to-Cook Kimchi Pancake Mix from LactoKorea Co., Ltd.',
+    body: 'Dear Sir / Madam,\n\nI hope this email finds you well.\nGreetings from LactoKorea Co., Ltd.\n\nWe obtained your information through our business network and official channels.\n\n' +
+      'Our Kimchi Pancake Mix by Lactokorea Co., Ltd. is an ready-to-cook product stored at room temperature.\nIn addition, it is a 100% plant-based vegan product, and we hold both HALAL certification and FDA facility registration.\n\n' +
+      'I have attached our product video, company Introduction for your review.\nIf you have any inquiries or require further details, please feel free to contact us.\n\n' +
+      'We look forward to exploring potential business opportunities with you.\n\nBest regards,\nYoung\nLactoKorea Co., Ltd. | Oversea Sales Staff'
+  };
+
+  const api = {
+    SALES, SALES_BY, PHASES, ACTIONS, ACTION_BY, PRODUCTS, PRODUCT_BY, PERSON, MAIL, LI, MANAGED, MANUAL_CHECKS, COLD_MAIL, REPLY_SALES,
+    PRIORITY, PRIORITY_BY, STAGES, isValid, priorityOf, stagesOf, addrKey, applyGmail,
+    build, classify, followup, mapHeader, shortLabel, normalizeResponse, readMemo, productKeys, companyKey, linkedinKey,
+    personKey, mailKey, checklist, linkedinNote, category, domainMatches, lawHint,
+    todayKST, addBiz, bizDays, dayDiff, md2, isEmail
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LKPipeline = api;
+})(typeof self !== 'undefined' ? self : this);
