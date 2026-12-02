@@ -375,63 +375,89 @@
       custom: '직접 입력 (예: 19019099, 1905)', foot: 'HMRC 공개 API · 인증·비용 없음 · 결과는 30분 동안 저장해 다시 빠르게 보여 줍니다'},
     ca: {key: 'cid', api: 'cid', flag: '🇨🇦', ko: '캐나다', name: 'CID', title: '캐나다 수입사 찾기', note: '캐나다 산업부(ISED) 수입사 DB · 1년 단위(최신 2024년) · 품목별 주요 수입사(수입액 상위 80%) 이름·도시·우편번호, 원산지 나라로 거르기 가능 (회사별 금액·담당자는 없음)',
       codes: [['190120', '1901.20 제과용 믹스'], ['190190', '1901.90 기타 가루 조제품'], ['210690', '2106.90 기타 조제 식료품'], ['190230', '1902.30 기타 면류'], ['210390', '2103.90 기타 소스']], def: ['190120', '190190'], kw: '',
-      custom: '직접 입력 HS 6자리 (예: 190590)', foot: 'ISED 공개 보고서 · 인증·비용 없음 · 결과는 6시간 동안 저장합니다'}
+      custom: '직접 입력 HS 6자리 (예: 190590)', foot: 'ISED 공개 보고서 · 인증·비용 없음 · 결과는 6시간 동안 저장합니다'},
+    co: {key: 'dian', api: 'dian', flag: '🇨🇴', ko: '콜롬비아', name: 'DIAN', title: '콜롬비아 수입사 찾기', note: '콜롬비아 국세·관세청(DIAN) 수입사 디렉터리 · 매달 갱신(그해 누계) · 회사별 상위 5개 수입 품목에 그 코드가 있는 회사 · 회사별 전체 수입액(US$)·신고 건수 포함 · 개인 사업자는 제외',
+      codes: [['1901', '1901 가루 조제품·믹스 전체'], ['190120', '1901.20 제과용 믹스'], ['190190', '1901.90 기타 가루 조제품'], ['2106', '2106 기타 조제 식료품'], ['1902', '1902 면류'], ['2103', '2103 소스·조미료']], def: ['1901'], kw: '',
+      custom: '직접 입력 4~10자리 (예: 1905, 2104)', foot: 'DIAN 공개 파일 · 인증·비용 없음 · 원자료는 숨김 탭에 저장해 두고 검색합니다'},
+    uy: {manual: true, flag: '🇺🇾', ko: '우루과이', name: 'DUA', title: '우루과이 수입 신고(DUA) 자료'},
+    tw: {manual: true, flag: '🇹🇼', ko: '대만', name: 'BOFT', title: '대만 수출입 업체 등록 조회'}
+  };
+  const HM_MANUAL = {
+    uy: `<p>우루과이 관세청(DNA)은 법(2016년 법률 19.438 제43조)에 따라 <b>수입 신고(DUA) 건별 자료</b>를 공개합니다. 수입사 이름·납세자 번호(RUT)·품목(NCM 10자리)·원산지·금액·중량이 들어 있고, 하루·한 달 단위 XML 파일로 2016년부터 쌓여 있습니다.</p>
+      <p><b>대시보드 자동 연동은 안 됩니다.</b> 파일이 FTP 서버(<span class="mono">ftp.aduanas.gub.uy</span>)에만 있어서, 웹(HTTPS)만 쓰는 Apps Script와 대시보드가 읽을 수 없습니다.</p>
+      <ul class="sec-list"><li>FileZilla 같은 FTP 프로그램으로 <span class="mono">ftp://ftp.aduanas.gub.uy/DUA Diarios XML/</span> 에 접속합니다(로그인 없음).</li><li>월 단위 파일(<span class="mono">DMIng…</span>)을 받아 엑셀에서 XML로 열고, 품목 코드가 1901로 시작하는 행의 수입사(<span class="mono">DDDNOMBRE</span>)를 고릅니다.</li><li>찾은 회사는 바이어 시트에 직접 적거나 저에게 파일을 주시면 후보 탭으로 정리해 드립니다.</li></ul>
+      <p><a class="link" href="https://www.aduanas.gub.uy/innovaportal/file/27577/1/interpretacion-de-los-datos.pdf" target="_blank" rel="noopener noreferrer">자료 해석 안내(PDF) ↗</a></p>`,
+    tw: `<p>대만 경제부 무역서(BOFT)의 <b>수출입 업체 등록 시스템</b>에서 업체 이름(중·영문)·주소·연간 수출입 실적 구간을 볼 수 있습니다. HS 코드로 업체를 찾는 화면도 있지만 업체가 품목 공개를 신청한 경우만 나옵니다.</p>
+      <p><b>대시보드 자동 연동은 안 됩니다.</b> 조회 화면에 보안 확인(인증 문자)이 있어 프로그램으로 읽는 것을 막고 있습니다.</p>
+      <ul class="sec-list"><li>아래 링크에서 회사명이나 통일번호로 업체를 조회해 실적 구간과 영문명을 확인합니다.</li><li>전시회·Apollo로 찾은 대만 회사가 실제 수입 업체인지 확인하는 용도로 쓰기 좋습니다.</li></ul>
+      <p><a class="link" href="https://fbfh.trade.gov.tw/fb/web/queryBasicf.do" target="_blank" rel="noopener noreferrer">출진구창상 등기 조회 (BOFT) ↗</a></p>`
   };
   const CA_ORIGINS = [['Korea', '한국'], ['', '전체 나라'], ['Japan', '일본'], ['China', '중국'], ['Thailand', '태국'], ['Vietnam', '베트남'], ['United States', '미국']];
   function hmState() {
     if (!S.hm) {
       const kf = S.data.sheets.find((x) => /k-?food/i.test(x.name)) || S.data.sheets[0];
       const per = (k) => ({codes: new Set(HM_SRC[k].def), custom: '', kw: HM_SRC[k].kw, res: null, err: '', sel: new Set(), view: []});
-      S.hm = {src: 'uk', uk: per('uk'), ca: per('ca'), months: 12, min: 1, origin: 'Korea', hideDup: false, loading: false, sheet: kf ? kf.name : '', busy: false};
+      S.hm = {src: 'uk', uk: per('uk'), ca: per('ca'), co: per('co'), months: 12, min: 1, origin: 'Korea', hideDup: false, loading: false, sheet: kf ? kf.name : '', busy: false};
     }
     return S.hm;
   }
   const hmCur = () => { const h = hmState(); return h[h.src]; };
-  const liSearch = (company) => 'https://www.linkedin.com/search/results/people/?keywords=' + encodeURIComponent(company.replace(/\b(ltd|limited|plc|inc|corp|corporation)\b\.?/ig, '').trim() + ' purchasing OR buyer OR procurement');
+  // LinkedIn 회사 검색(회사명만). 무료 계정의 '월간 프로필(사람) 검색 한도'에 걸리지 않고, 회사 페이지의 '직원' 탭에서 구매 담당자를 찾습니다.
+  const coName = (company) => String(company || '').replace(/\(.*?\)/g, ' ').replace(/([a-z])ltd\.?\s*$/i, '$1 ')
+    .replace(/\b(ltd|limited|plc|llc|inc|corp|corporation|co|company|s\.?\s?a\.?\s?s|sas|s\.?\s?a|ltda|gmbh|bv|pte|pty|e\.?\s?s\.?\s?p|c\.?\s?i)\b\.?/ig, ' ')
+    .replace(/[.,&/]+\s*$/, '').replace(/\s{2,}/g, ' ').trim();
+  const liSearch = (company) => 'https://www.linkedin.com/search/results/companies/?keywords=' + encodeURIComponent(coName(company) || String(company || '').trim());
   const ymd = (v) => String(v).replace(/(\d{4})(\d{2})/, '$1-$2');
-  const candSrc = (c) => (/CID|캐나다/i.test(c.sheet) ? 'ca' : 'uk');
+  const candSrc = (c) => (/CID|캐나다/i.test(c.sheet) ? 'ca' : /DIAN|콜롬비아/i.test(c.sheet) ? 'co' : 'uk');
+  const usd = (n) => 'US$' + (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : fmt(n));
 
   function renderDiscover() {
     setPage('discover');
-    const d = S.data, h = hmState(), cfg = HM_SRC[h.src], cur = h[h.src], on = !!(d.api && d.api[cfg.api]), dis = on ? '' : ' disabled', uk = h.src === 'uk';
+    const d = S.data, h = hmState(), cfg = HM_SRC[h.src], cur = h[h.src] || {}, on = !!(d.api && d.api[cfg.api]), dis = on ? '' : ' disabled', uk = h.src === 'uk', co = h.src === 'co';
     const old = on ? '' : `<div class="banner b-warn" role="status"><b>${cfg.ko} 검색 꺼짐</b><span>지금 연결된 Apps Script는 이 검색을 지원하지 않는 예전 버전입니다. Code.gs·Dashboard를 새로 붙여 넣고 다시 배포하면 켜집니다. 아래 후보 목록은 시트에서 그대로 읽습니다.</span></div>`;
     const sheetOpts = d.sheets.map((x) => `<option value="${esc(x.name)}"${x.name === h.sheet ? ' selected' : ''}>${esc(x.label)}</option>`).join('');
-    const tabs = `<div class="hm-tabs" role="tablist">${Object.entries(HM_SRC).map(([k, c]) => `<button type="button" role="tab" class="hm-tab" data-act="hm-src" data-k="${k}" aria-selected="${h.src === k}">${c.flag} ${c.ko} <span class="muted">${c.name}</span></button>`).join('')}</div>`;
-    const form = `<section class="blk" aria-labelledby="h-hm"><div class="blk-h"><h2 id="h-hm">${cfg.title}</h2><p>${esc(cfg.note)}</p></div>
-      <div class="hm-form">${tabs}
+    const tabs = `<div class="hm-tabs" role="tablist">${Object.entries(HM_SRC).map(([k, c]) => `<button type="button" role="tab" class="hm-tab${c.manual ? ' manual' : ''}" data-act="hm-src" data-k="${k}" aria-selected="${h.src === k}">${c.flag} ${c.ko} <span class="muted">${c.name}${c.manual ? ' · 수동' : ''}</span></button>`).join('')}</div>`;
+    const meta = d.api && d.api.dianMeta;
+    const dianBar = co ? `<div class="hm-data"><span>${meta ? `자료: <b>${esc(meta.period || meta.year)}</b> · 식품·농산물 수입사 ${fmt(meta.food)}곳 (전체 ${fmt(meta.importers)}곳) · 받은 때 ${esc(meta.fetchedAt)}` : '아직 DIAN 자료를 받지 않았습니다. 처음 한 번 받아야 검색할 수 있습니다.'}</span>
+      <button class="btn btn-sm" type="button" data-act="hm-dian-refresh"${on && !h.refreshing ? '' : ' disabled'}>${h.refreshing ? '<span class="spin"></span> 받는 중 (1~2분)' : 'DIAN 최신 자료 받기'}</button></div>` : '';
+    const form = cfg.manual ? `<section class="blk" aria-labelledby="h-hm"><div class="blk-h"><h2 id="h-hm">${cfg.title}</h2><p>수동 확인용 · 대시보드 자동 연동 안 됨</p></div><div class="hm-form">${tabs}<div class="hm-manual">${HM_MANUAL[h.src]}</div></div></section>` : `<section class="blk" aria-labelledby="h-hm"><div class="blk-h"><h2 id="h-hm">${cfg.title}</h2><p>${esc(cfg.note)}</p></div>
+      <div class="hm-form">${tabs}${dianBar}
         <div class="hm-f"><span class="hm-l">품목</span><div class="chips">${cfg.codes.map(([c, l]) => `<label class="chk hm-c"><input type="checkbox" data-hm="code" value="${c}"${cur.codes.has(c) ? ' checked' : ''}${dis}><span>${esc(l)}</span></label>`).join('')}
           <input id="hm-custom" class="hm-in" type="text" inputmode="numeric" placeholder="${esc(cfg.custom)}" value="${esc(cur.custom)}"${dis}></div></div>
         <div class="hm-row">
-          ${uk ? `<label class="hm-f"><span class="hm-l">기간</span><select id="hm-months"${dis}>${[3, 6, 12, 24].map((m) => `<option value="${m}"${m === h.months ? ' selected' : ''}>최근 ${m}개월</option>`).join('')}</select></label>
+          ${co ? '' : uk ? `<label class="hm-f"><span class="hm-l">기간</span><select id="hm-months"${dis}>${[3, 6, 12, 24].map((m) => `<option value="${m}"${m === h.months ? ' selected' : ''}>최근 ${m}개월</option>`).join('')}</select></label>
           <label class="hm-f"><span class="hm-l">수입한 달 수</span><select id="hm-min"${dis}>${[1, 3, 6].map((m) => `<option value="${m}"${m === h.min ? ' selected' : ''}>${m}개월 이상</option>`).join('')}</select></label>`
           : `<label class="hm-f"><span class="hm-l">원산지 (어느 나라에서 수입했나)</span><select id="hm-origin"${dis}>${CA_ORIGINS.map(([v, l]) => `<option value="${esc(v)}"${v === h.origin ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`}
           <label class="chk"><input type="checkbox" id="hm-hide"${h.hideDup ? ' checked' : ''}><span>시트에 이미 있는 회사 숨기기</span></label>
         </div>
         <div class="hm-f"><span class="hm-l">회사명에 들어간 단어 <span class="muted">· 쉼표로 구분 · 비우면 전체</span></span>
           <div class="hm-kw"><input id="hm-kw" class="hm-in" type="text" value="${esc(cur.kw)}"${dis}><button class="btn btn-sm" type="button" data-act="hm-kw" data-v="asia"${dis}>아시아 식품 단어</button><button class="btn btn-sm" type="button" data-act="hm-kw" data-v=""${dis}>비우기</button></div></div>
-        <div class="hm-go"><button class="btn btn-primary" type="button" data-act="hm-search"${on && !h.loading ? '' : ' disabled'}>${h.loading ? '<span class="spin"></span> 검색 중' : '검색'}</button><span class="sub">${esc(cfg.foot)}</span></div>
+        <div class="hm-go"><button class="btn btn-primary" type="button" data-act="hm-search"${on && !h.loading && !(co && !meta) ? '' : ' disabled'}>${h.loading ? '<span class="spin"></span> 검색 중' : '검색'}</button><span class="sub">${esc(cfg.foot)}</span></div>
       </div></section>`;
 
     let res = '';
-    if (cur.err) res = `<section class="blk"><div class="empty"><b>검색하지 못했습니다</b><span>${esc(cur.err)}</span></div></section>`;
+    if (cfg.manual) res = '';
+    else if (cur.err) res = `<section class="blk"><div class="empty"><b>검색하지 못했습니다</b><span>${esc(cur.err)}</span></div></section>`;
     else if (cur.res) {
       const r = cur.res, list = r.traders.filter((t) => !(h.hideDup && t.status !== 'new'));
       const n = {new: 0, candidate: 0, buyer: 0}; r.traders.forEach((t) => { n[t.status]++; });
-      const head = r.source === 'cid'
+      const head = r.source === 'dian'
+        ? `${esc(r.period || r.year)} 누계 · 품목 ${r.codes.map(esc).join(', ')} · 상위 5개 수입 품목에 이 코드가 있는 회사 ${fmt(r.total)}곳 중 ${fmt(r.traders.length)}곳 (수입액 큰 순)`
+        : r.source === 'cid'
         ? `${esc(r.year || '')}년 · ${r.origin ? `원산지 ${esc(r.origin)} · ` : '모든 나라 · '}품목 ${r.codes.map(esc).join(', ')} · 주요 수입사 ${fmt(r.total)}곳 중 조건에 맞는 ${fmt(r.traders.length)}곳`
         : `${esc(ymd(r.period.from))} ~ ${esc(ymd(r.period.to))} · 품목 ${r.codes.map(esc).join(', ')} · 수입사 전체 ${fmt(r.total)}곳 중 조건에 맞는 ${fmt(r.traders.length)}곳`;
       const rows = list.map((t, i) => `<tr><td><input type="checkbox" data-hm="pick" value="${i}" aria-label="${esc(t.name)} 선택"${t.status === 'buyer' ? ' disabled' : ''}${cur.sel.has(t.name) ? ' checked' : ''}></td>
         <td><b>${esc(t.name)}</b><div class="sub">${esc(t.address)} ${esc(t.postcode)}${t.outside ? ' <span class="pill warn">캐나다 밖 주소</span>' : ''}</div></td>
-        ${uk ? `<td class="n">${t.months}<span class="muted">/${r.months}</span></td>` : ''}
-        <td class="sub">${t.codes.map((c) => esc(c.replace(/^(\d{4})(\d{2})(\d{2})$/, '$1.$2.$3').replace(/^(\d{4})(\d{2})$/, '$1.$2'))).join('<br>')}</td>
+        ${uk ? `<td class="n">${t.months}<span class="muted">/${r.months}</span></td>` : ''}${co ? `<td class="n" data-tip="회사 전체 수입액(그해 누계, 모든 품목)">${usd(t.cif)}</td><td class="n">${fmt(t.decl)}</td>` : ''}
+        <td class="sub">${t.codes.map((c) => esc(c.replace(/^(\d{4})(\d{2})(\d{2})(\d{2})$/, '$1.$2.$3.$4').replace(/^(\d{4})(\d{2})(\d{2})$/, '$1.$2.$3').replace(/^(\d{4})(\d{2})$/, '$1.$2'))).join('<br>')}</td>
         <td><span class="pill ${HM_STATUS[t.status][0]}"${t.match ? ` data-tip="${esc(t.match)}"` : ''}>${HM_STATUS[t.status][1]}</span></td>
-        <td><a class="link" href="${liSearch(t.name)}" target="_blank" rel="noopener noreferrer">담당자 찾기 ↗</a></td></tr>`).join('');
+        <td><a class="link" href="${liSearch(t.name)}" target="_blank" rel="noopener noreferrer" data-tip="LinkedIn에서 회사명으로 회사를 찾습니다. 회사 페이지의 ‘직원’ 탭에서 구매·수입 담당자를 고르세요.">LinkedIn 회사 찾기 ↗</a></td></tr>`).join('');
       cur.view = list;
       res = `<section class="blk" aria-labelledby="h-hmr"><div class="blk-h"><h2 id="h-hmr">검색 결과 · ${cfg.flag} ${cfg.ko}</h2><p>${head} (새 회사 ${fmt(n.new)} · 후보 탭 ${fmt(n.candidate)} · 바이어 시트 ${fmt(n.buyer)})${r.notes && r.notes.length ? ' · ' + r.notes.map(esc).join(' · ') : ''}</p></div>
         <div class="sendbar hm-bar"><div class="sb-t"><p>선택 <b id="hm-n">${cur.sel.size}</b>곳 · 이미 시트에 있는 회사는 서버가 다시 확인해 건너뜁니다</p></div>
           <div class="sb-a"><button class="btn btn-sm" type="button" data-act="hm-all">새 회사 모두 선택</button><button class="btn" type="button" data-act="hm-add" data-target="candidates"${h.busy ? ' disabled' : ''}>후보 탭에 추가</button>
           <select id="hm-sheet" aria-label="추가할 바이어 탭">${sheetOpts}</select><button class="btn btn-primary" type="button" data-act="hm-add" data-target="buyers"${h.busy ? ' disabled' : ''}>바이어 탭에 추가</button></div></div>
-        ${list.length ? `<div class="tw"><table class="plain hm-t"><thead><tr><th></th><th>회사 · 주소</th>${uk ? '<th style="text-align:right">수입한 달</th>' : ''}<th>품목</th><th>시트</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty"><b>조건에 맞는 회사가 없습니다</b><span>${uk ? '회사명 단어를 비우거나 기간을 늘려 보세요.' : '원산지를 “전체 나라”로 바꾸거나 품목을 늘려 보세요.'}</span></div>`}</section>`;
+        ${list.length ? `<div class="tw"><table class="plain hm-t"><thead><tr><th></th><th>회사 · ${co ? 'NIT' : '주소'}</th>${uk ? '<th style="text-align:right">수입한 달</th>' : ''}${co ? '<th style="text-align:right">전체 수입액</th><th style="text-align:right">신고 건수</th>' : ''}<th>품목</th><th>시트</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty"><b>조건에 맞는 회사가 없습니다</b><span>${uk ? '회사명 단어를 비우거나 기간을 늘려 보세요.' : co ? '품목 코드를 짧게(예: 1901) 하거나 회사명 단어를 비워 보세요.' : '원산지를 “전체 나라”로 바꾸거나 품목을 늘려 보세요.'}</span></div>`}</section>`;
     }
 
     const cands = d.candidates || [];
@@ -440,9 +466,9 @@
     const candHtml = `<section class="blk" aria-labelledby="h-cand"><div class="blk-h"><h2 id="h-cand">후보 탭 ${cands.length ? `<span class="muted">${fmt(open.length)}곳 진행 전 / 전체 ${fmt(cands.length)}</span>` : ''}</h2><p>${tabLinks || '아직 후보 탭이 없습니다. 검색 결과에서 “후보 탭에 추가”를 누르면 만들어집니다.'}</p></div>
       ${cands.length ? `<div class="tw"><table class="plain hm-t"><thead><tr><th>회사 · 주소</th><th>나라</th><th style="text-align:right">수입한 달</th><th>품목</th><th>진행 상태</th><th></th></tr></thead><tbody>${cands.map((c, i) => {
         const done = /옮김|이미/.test(c.status), cs = HM_SRC[candSrc(c)], can = !!(d.api && d.api[cs.api]) && !h.busy;
-        return `<tr${done ? ' class="dim"' : ''}><td><b>${esc(c.name)}</b><div class="sub">${esc(c.address)} ${esc(c.postcode)}</div></td><td class="sub">${cs.flag} ${esc(c.period || '')}</td><td class="n">${c.months || '—'}</td><td class="sub">${esc(c.codes)}</td>
+        return `<tr${done ? ' class="dim"' : ''}><td><b>${esc(c.name)}</b><div class="sub">${esc(c.address)} ${esc(c.postcode)}</div></td><td class="sub"><b>${cs.ko}</b><br>${esc(c.period || '')}</td><td class="n">${c.months || '—'}</td><td class="sub">${esc(c.codes)}</td>
           <td><span class="pill${done ? ' ok' : ''}">${esc(c.status || '—')}</span></td>
-          <td class="hm-act">${done ? '' : `<a class="link" href="${liSearch(c.name)}" target="_blank" rel="noopener noreferrer">담당자 찾기 ↗</a><button class="btn btn-sm" type="button" data-act="hm-move" data-i="${i}"${can ? '' : ' disabled'}>바이어 탭으로</button>`}</td></tr>`;
+          <td class="hm-act">${done ? '' : `<a class="link" href="${liSearch(c.name)}" target="_blank" rel="noopener noreferrer" data-tip="LinkedIn에서 회사명으로 회사를 찾습니다. 회사 페이지의 ‘직원’ 탭에서 구매·수입 담당자를 고르세요.">LinkedIn 회사 찾기 ↗</a><button class="btn btn-sm" type="button" data-act="hm-move" data-i="${i}"${can ? '' : ' disabled'}>바이어 탭으로</button>`}</td></tr>`;
       }).join('')}</tbody></table></div>` : ''}
       <p class="sub" style="padding:0 18px 14px">바이어 탭으로 옮기면 회사명·회사 소개(자료 근거)·국가가 채워진 새 행이 생기고, 파이프라인 첫 화면 ① 발굴 단계에 나타납니다. 담당자(바이어 명·직책·LinkedIn)는 찾은 뒤 시트에 적어 주세요.</p></section>`;
 
@@ -464,13 +490,15 @@
   }
 
   async function hmSearch() {
-    const h = hmState(), cur = hmCur(), uk = h.src === 'uk';
-    const ok = uk ? [4, 6, 8] : [6];
+    const h = hmState(), cur = hmCur(), uk = h.src === 'uk', co = h.src === 'co';
+    if (HM_SRC[h.src].manual) return;
+    const ok = uk ? [4, 6, 8] : co ? [4, 5, 6, 7, 8, 9, 10] : [6];
     const codes = [...cur.codes].concat(cur.custom.split(/[\s,;]+/).map((c) => c.replace(/\D/g, '')).filter((c) => ok.includes(c.length)));
     if (!codes.length) return toast(uk ? '품목을 하나 이상 고르거나 코드를 넣어 주세요' : '품목을 고르거나 HS 6자리 코드를 넣어 주세요', true);
     h.loading = true; cur.err = ''; renderDiscover();
     try {
       cur.res = uk ? await apiGet({action: 'hmrc', codes: codes.join(','), months: h.months, min: h.min, kw: cur.kw})
+        : co ? await apiGet({action: 'dian', codes: codes.join(','), kw: cur.kw})
         : await apiGet({action: 'cid', codes: codes.join(','), origin: h.origin, kw: cur.kw});
       cur.sel = new Set();
     } catch (e) { cur.err = e.message || String(e); cur.res = null; }
@@ -498,8 +526,20 @@
   function hmPicked() {
     const cur = hmCur(), r = cur.res;
     if (!r) return [];
-    const per = r.source === 'cid' ? String(r.year || '') : `${ymd(r.period.from)} ~ ${ymd(r.period.to)}`;
-    return r.traders.filter((t) => cur.sel.has(t.name)).map((t) => ({name: t.name, address: t.address, postcode: t.postcode, months: t.months, codes: t.codes, period: per, origin: r.origin || ''}));
+    const per = r.source === 'dian' ? String(r.period || r.year) : r.source === 'cid' ? String(r.year || '') : `${ymd(r.period.from)} ~ ${ymd(r.period.to)}`;
+    return r.traders.filter((t) => cur.sel.has(t.name)).map((t) => ({name: t.name, address: t.address, postcode: t.postcode, months: t.months, codes: t.codes, period: per, origin: r.origin || '',
+      note: r.source === 'dian' ? `전체 수입액 CIF ${usd(t.cif)} · 신고 ${fmt(t.decl)}건` : ''}));
+  }
+  async function hmDianRefresh() {
+    const h = hmState();
+    h.refreshing = true; renderDiscover();
+    try {
+      const r = await apiPost({action: 'dianRefresh'}, '잠시 뒤 새로 불러와 자료가 받아졌는지 확인해 주세요.');
+      toast(`DIAN 자료를 받았습니다 · ${r.meta.period} · 식품·농산물 수입사 ${fmt(r.meta.food)}곳`);
+      await reload(true);
+    } catch (e) { toast(e.message || String(e), true); }
+    h.refreshing = false;
+    if (S.page === 'discover') renderDiscover();
   }
 
   /* ---------- 팔로우업 ---------- */
@@ -961,9 +1001,10 @@
       case 'compose-bulk': openCompose('bulk'); break;
       case 'compose-one': openCompose('one', el.dataset.id); break;
       case 'hm-search': hmSearch(); break;
-      case 'hm-src': { const h = hmState(); h.src = el.dataset.k === 'ca' ? 'ca' : 'uk'; renderDiscover(); break; }
+      case 'hm-src': { const h = hmState(); h.src = HM_SRC[el.dataset.k] ? el.dataset.k : 'uk'; renderDiscover(); break; }
+      case 'hm-dian-refresh': hmDianRefresh(); break;
       case 'hm-kw': { const cur = hmCur(); cur.kw = el.dataset.v === 'asia' ? HM_ASIA : ''; $('#hm-kw').value = cur.kw; break; }
-      case 'hm-all': { const cur = hmCur(); (cur.view || []).forEach((t) => { if (t.status === 'new') cur.sel.add(t.name); }); renderDiscover(); break; }
+      case 'hm-all': { const cur = hmCur(); if (!cur.view) break; (cur.view || []).forEach((t) => { if (t.status === 'new') cur.sel.add(t.name); }); renderDiscover(); break; }
       case 'hm-add': hmAdd(el.dataset.target, hmPicked()); break;
       case 'hm-move': { const c = (S.data.candidates || [])[Number(el.dataset.i)]; if (c) hmAdd('buyers', [{name: c.name, address: c.address, postcode: c.postcode, months: c.months, codes: c.codes.split(/\s*\/\s*/), period: c.period, origin: (c.source.match(/원산지 (.+)$/) || [])[1] || ''}], candSrc(c)); break; }
       case 'fu-bulk': openCompose('bulk', null, 'fu', Number(el.dataset.step)); break;
