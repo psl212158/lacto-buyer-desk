@@ -240,6 +240,7 @@
         <aside class="stack">${sideHtml(r)}</aside>
       </div>`;
     window.scrollTo(0, 0);
+    if (isUK(r.countryRaw) || isUK(r.country)) ukRegLoad(r.company, r.name.replace(/\(.*?\)/g, '').trim());
     const ta = $('#li-note');
     if (ta) {
       const upd = () => { const n = ta.value.length; $('#li-count').innerHTML = `<span class="${n > 300 ? 'due due-bad' : n > 200 ? 'due due-warn' : 'due'}">${n}/300자</span>${n > 200 ? ' 무료 계정은 200자로 제한될 수 있어요' : ''}`; };
@@ -357,7 +358,8 @@
     const memo = memoHits(r);
     const memoHtml = memo.length ? `<section class="card"><h3>메모 시트 기록 ${memo.length}건</h3><ul class="memo-l">${memo.slice(0, 6).map((e) => `<li><span><span class="due">${esc(e.date || '날짜 없음')}</span></span><span>${esc(e.text.length > 240 ? e.text.slice(0, 240) + '…' : e.text)}</span></li>`).join('')}</ul></section>` : '';
     const raw = `<details class="quiet"><summary>시트 원본 값 (${esc(r.label)} · ${r.row}행)</summary><dl class="raw">${r.raw.map(([h, v]) => `<dt>${esc(h)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></details>`;
-    return next + contact + company + matesHtml + memoHtml + raw;
+    const ch = isUK(r.countryRaw) || isUK(r.country) ? `<section class="card" id="ch-card" data-id="${esc(r.id)}">${chCardInner(r)}</section>` : '';
+    return next + contact + company + ch + matesHtml + memoHtml + raw;
   }
   function memoHits(r) {
     const nm = r.name.replace(/\(.*?\)/g, '').trim(), co = r.company.replace(/\(.*?\)/g, '').trim().toLowerCase();
@@ -468,7 +470,7 @@
         <td class="sub">${t.codes.map((c) => esc(c.replace(/^(\d{4})(\d{2})(\d{2})(\d{2})$/, '$1.$2.$3.$4').replace(/^(\d{4})(\d{2})(\d{2})$/, '$1.$2.$3').replace(/^(\d{4})(\d{2})$/, '$1.$2'))).join('<br>')}</td>
         <td><span class="pill ${HM_STATUS[t.status][0]}"${t.match ? ` data-tip="${esc(t.match)}"` : ''}>${HM_STATUS[t.status][1]}</span></td>
         <td><a class="link" href="${liSearch(t.name)}" target="_blank" rel="noopener noreferrer" data-tip="LinkedIn에서 회사명으로 회사를 찾습니다. 회사 페이지의 ‘직원’ 탭에서 구매·수입 담당자를 고르세요.">LinkedIn 회사 찾기 ↗</a></td></tr>
-        ${cur.open === t.name ? `<tr class="hm-det"><td></td><td colspan="${uk ? 5 : co ? 6 : 4}">${hmDetailHtml(h.src, t, r)}</td></tr>` : ''}`).join('');
+        ${cur.open === t.name ? `<tr class="hm-det"><td></td><td colspan="${uk ? 5 : co ? 6 : 4}">${hmDetailHtml(h.src, t, r)}${uk ? ukRegBlock(t.name) : ''}</td></tr>` : ''}`).join('');
       cur.view = list;
       res = `<section class="blk" aria-labelledby="h-hmr"><div class="blk-h"><h2 id="h-hmr">검색 결과 · ${cfg.flag} ${cfg.ko}</h2><p>${head} (새 회사 ${fmt(n.new)} · 후보 탭 ${fmt(n.candidate)} · 바이어 시트 ${fmt(n.buyer)})${r.notes && r.notes.length ? ' · ' + r.notes.map(esc).join(' · ') : ''}${h.src === 'co' && cur.regErr ? ` · <span class="pill warn" data-tip="${esc(cur.regErr)}">등기 정보를 불러오지 못함</span>` : h.src === 'co' && cur.regAsOf ? ` · 대표·등기 상태: 상공회의소 등기 공개 자료(${esc(cur.regAsOf)} 기준)` : ''}</p></div>
         <div class="sendbar hm-bar"><div class="sb-t"><p>선택 <b id="hm-n">${cur.sel.size}</b>곳 · 이미 시트에 있는 회사는 서버가 다시 확인해 건너뜁니다</p></div>
@@ -539,6 +541,82 @@
     nits.forEach((n) => cur.regReq.delete(n));
     if (S.page === 'discover' && hmState().src === 'co') renderDiscover();
   }
+  /* ---------- 영국 법인 등기 (Companies House 공개 API) ----------
+     영국 바이어 상세(담당자가 등기 임원인지까지)와 발굴 탭 영국 후보 상세에 보여 줍니다.
+     서버(Apps Script) 스크립트 속성 CH_API_KEY 가 있어야 켜집니다. 결과는 서버가 회사별로 6시간 저장합니다. */
+  const UK_RX = /united\s*kingdom|^u\.?k\.?$|great\s*britain|britain|england|scotland|wales|northern\s*ireland|영국/i;
+  const isUK = (country) => UK_RX.test(String(country || '').trim());
+  // 등기 임원일 가능성이 높은 직책. 구매·카테고리 담당 직책은 임원 명단에 없는 것이 정상입니다.
+  const OFFICER_TITLE = /director|owner|founder|\bceo\b|chief\s*executive|chair|president|partner|proprietor|secretary|\bpsc\b|대표|이사|사장/i;
+  const CH_STATUS = {active: ['ok', '영업 중'], open: ['ok', '영업 중'], dissolved: ['bad', '해산'], liquidation: ['bad', '청산 중'], receivership: ['bad', '법정관리(receivership)'],
+    administration: ['bad', '법정관리(administration)'], 'voluntary-arrangement': ['warn', '채무 조정 중'], 'insolvency-proceedings': ['bad', '도산 절차'],
+    'converted-closed': ['bad', '전환·폐쇄'], removed: ['bad', '등기 말소'], closed: ['bad', '폐쇄'], registered: ['warn', '등록']};
+  const CH_ROLE = {director: '이사', secretary: '총무 담당(Secretary)', 'corporate-director': '법인 이사', 'corporate-secretary': '법인 총무', 'llp-member': 'LLP 멤버', 'llp-designated-member': 'LLP 지정 멤버', member: '멤버'};
+  const SIC_KO = {'10890': '기타 식품 제조', '10850': '조리식품 제조', '46170': '식품 중개', '46310': '청과 도매', '46380': '기타 식품 도매', '46390': '식품·음료 종합 도매', '46900': '종합 도매',
+    '47110': '식품 위주 종합 소매', '47190': '기타 종합 소매', '47290': '기타 식품 전문 소매', '47910': '통신·온라인 판매', '56101': '음식점(주류 판매)', '56102': '음식점·카페', '56103': '포장 음식점',
+    '56210': '케이터링', '56290': '기타 급식', '70100': '지주회사 본사', '64209': '기타 지주회사', '82990': '기타 사업 지원', '52103': '창고·보관', '49410': '화물 운송', '99999': '휴면 회사'};
+  const CH_WEB = 'https://find-and-update.company-information.service.gov.uk';
+  const chApi = () => (S.data && S.data.api) || {};
+  const chOn = () => !!(chApi().ukReg && chApi().chKey);
+  const chPin = (company) => store.get('lkp-ch:' + P.companyKey(company)); // 이 브라우저에서 직접 고른 회사번호
+  const chKeyOf = (company, person) => [P.companyKey(company), chPin(company), person || ''].join('|');
+  const chStatus = (s) => { const v = CH_STATUS[s] || ['warn', s || '상태 미상']; return `<span class="pill ${v[0]}">${esc(v[1])}</span>`; };
+  const chYear = (d) => (d ? String(d).slice(0, 4) + '년' : '');
+  S.ukReg = {};
+  async function ukRegLoad(company, person) {
+    if (!chOn() || !company) return;
+    const k = chKeyOf(company, person), st = S.ukReg[k];
+    if (st && (st.loading || st.data)) return;
+    S.ukReg[k] = {loading: true};
+    chRepaint();
+    try {
+      const no = chPin(company);
+      S.ukReg[k] = {data: await apiGet(Object.assign({action: 'ukReg', q: company}, no ? {no} : {}, person ? {person} : {}))};
+    } catch (e) { S.ukReg[k] = {err: e.message || String(e)}; }
+    chRepaint();
+  }
+  function chRepaint() {
+    if (S.page === 'buyer') { const el = $('#ch-card'), r = el && S.data.byId[el.dataset.id]; if (r) el.innerHTML = chCardInner(r); }
+    else if (S.page === 'discover') renderDiscover();
+  }
+  function chVerdict(match, title) {
+    const m = match || {};
+    if (m.kind === 'officer') return ['ok', `등기 임원 일치 · ${CH_ROLE[m.role] || m.role}${m.since ? ' · ' + chYear(m.since) + '부터' : ''}`];
+    if (m.kind === 'psc') return ['ok', '실질지배자(PSC) 일치'];
+    if (OFFICER_TITLE.test(title || '')) return ['warn', '임원 명단에 없음 · 재직·직책 다시 확인'];
+    return ['', '임원 아닌 직책 · 대조 대상 아님'];
+  }
+  // company: 시트·후보 회사명, person/title: 바이어 상세일 때만
+  function ukRegBody(company, person, title) {
+    const api = chApi(), btn = (act, label, no) => `<button class="btn btn-sm" type="button" data-act="${act}" data-co="${esc(company)}" data-person="${esc(person || '')}"${no != null ? ` data-no="${esc(no)}"` : ''}>${label}</button>`;
+    if (!api.ukReg) return '<p class="sub">Apps Script를 새 버전으로 올리면 켜집니다.</p>';
+    if (!api.chKey) return '<p class="sub">Apps Script 스크립트 속성 <b>CH_API_KEY</b>에 Companies House API 키(무료)를 넣으면 켜집니다.</p>';
+    const st = S.ukReg[chKeyOf(company, person)];
+    if (!st || st.loading) return '<p class="sub"><span class="spin"></span> 영국 등기부를 확인하는 중…</p>';
+    if (st.err) return `<p class="sub"><b>불러오지 못했습니다</b> ${esc(st.err)}</p><div class="hero-act">${btn('ch-retry', '다시 시도')}</div>`;
+    const r = st.data, g = r.item || {}, pinned = chPin(company);
+    const alts = (r.alts || []).length ? `<details class="more-d"><summary>다른 후보 법인 ${r.alts.length}곳</summary><ul class="ch-l">${r.alts.map((a) => `<li><a class="link" href="${CH_WEB}/company/${encodeURIComponent(a.number)}" target="_blank" rel="noopener noreferrer">${esc(a.name)} ↗</a><span class="mono muted">${esc(a.number)}</span>${chStatus(a.status)}${a.address ? `<span class="sub">${esc(a.address)}</span>` : ''}${btn('ch-pin', '이 법인으로 보기', a.number)}</li>`).join('')}</ul></details>` : '';
+    const unpin = pinned ? `<p class="sub">이 브라우저에서 회사번호 ${esc(pinned)}로 직접 골랐습니다. ${btn('ch-pin', '자동 선택으로', '')}</p>` : '';
+    if (g.none) return `<p class="sub">등기부에서 “${esc(company)}”와 맞는 법인을 찾지 못했습니다. 상호(브랜드)와 등기 법인명이 다를 수 있습니다. <a class="link" href="${esc(r.search)}" target="_blank" rel="noopener noreferrer">Companies House에서 직접 찾기 ↗</a></p>${unpin}${alts}`;
+    const v = person ? chVerdict(r.match, title) : null;
+    const facts = [['등기 법인명', `${esc(g.name)} <span class="mono muted">${esc(g.number)}</span>`], ['법인 상태', chStatus(g.status) + (g.statusDetail ? ` <span class="sub">${esc(g.statusDetail)}</span>` : '')],
+      ['설립', esc(g.since || '—') + (g.ceased ? ` <span class="sub">· 종료 ${esc(g.ceased)}</span>` : '')],
+      ['업종 (SIC)', (g.sic || []).map((c) => `${esc(c)}${SIC_KO[c] ? ` <span class="muted">${SIC_KO[c]}</span>` : ''}`).join('<br>') || '—'],
+      ['최근 결산', esc(g.lastAccounts || '—') + (g.accountsOverdue ? ' <span class="pill warn">제출 지연</span>' : '')]]
+      .concat(v ? [['담당자 확인', `<span class="pill ${v[0]}">${esc(v[1])}</span>`]] : []);
+    const flags = [g.insolvency ? '<span class="pill bad">도산 이력 있음</span>' : '', g.liquidated ? '<span class="pill bad">청산 이력 있음</span>' : '', g.confirmationOverdue ? '<span class="pill warn">연례 확인서 지연</span>' : ''].filter(Boolean).join(' ');
+    const weak = r.score < 100 && !pinned ? `<p class="sub"><span class="pill warn">이름 일부만 일치</span> 시트 회사명과 등기 법인명이 정확히 같지 않습니다. 주소·임원을 보고 맞는 회사인지 확인하세요.</p>` : '';
+    const offs = (g.officers || []).map((o) => `<li><b>${esc(o.name)}</b><span class="sub">${esc(CH_ROLE[o.role] || o.role)}${o.since ? ' · ' + esc(chYear(o.since)) + '부터' : ''}</span>${r.match && r.match.kind === 'officer' && r.match.name === o.name ? '<span class="pill ok">담당자</span>' : ''}</li>`).join('');
+    const psc = (g.psc || []).map((x) => `<li><b>${esc(x.name)}</b><span class="sub">${x.kind === 'corporate' ? '법인' : '개인'}${x.since ? ' · ' + esc(chYear(x.since)) + '부터' : ''}</span></li>`).join('');
+    return `${weak}<div class="hm-kpis hm-reg">${facts.map(([k, val]) => `<div><span>${k}</span><b>${val}</b></div>`).join('')}</div>${flags ? `<p>${flags}</p>` : ''}
+      <p class="sub"><b>등기 주소</b> ${esc(g.address || '—')}</p>
+      <div class="hm-l">현직 임원 ${fmt(g.officerCount || 0)}명${g.officerCount > (g.officers || []).length ? ` <span class="muted">· 앞 ${(g.officers || []).length}명</span>` : ''}</div>${offs ? `<ul class="ch-l">${offs}</ul>` : '<p class="sub">등기된 현직 임원이 없습니다.</p>'}
+      ${psc ? `<div class="hm-l">실질지배자 (PSC)</div><ul class="ch-l">${psc}</ul>` : ''}
+      <p class="sub"><a class="link" href="${esc(g.link)}" target="_blank" rel="noopener noreferrer">등기부 열기 ↗</a> · Companies House 공개 자료 (서버가 6시간 동안 저장)${r.query && r.query !== company ? ` · 검색어 “${esc(r.query)}”` : ''}</p>${unpin}${alts}`;
+  }
+  const ukRegBlock = (company) => `<div class="hm-detail ch-blk"><div class="hm-l">영국 법인 등기 <span class="muted">· Companies House</span></div>${ukRegBody(company, '', '')}</div>`;
+  const chCardInner = (r) => `<h3>영국 법인 등기 <span class="sub">Companies House</span></h3>${ukRegBody(r.company, r.name.replace(/\(.*?\)/g, '').trim(), r.title)}`;
+
   function hmDetailHtml(src, t, r) {
     const cur = hmState()[src], det = (cur.det || {})[t.name];
     if (src === 'uy') {
@@ -579,6 +657,7 @@
     cur.open = cur.open === t.name ? null : t.name;
     cur.det = cur.det || {};
     if (cur.open && src === 'co' && t.nit && !(cur.reg || {})[t.nit]) hmCoReg(cur, [t.nit]);
+    if (cur.open && src === 'uk') ukRegLoad(t.name, '');
     if (cur.open && src !== 'co' && src !== 'uy' && !(cur.det[t.name] && !cur.det[t.name].err)) {
       cur.det[t.name] = {loading: true};
       renderDiscover();
@@ -1120,6 +1199,8 @@
       case 'hm-search': hmSearch(); break;
       case 'hm-src': { const h = hmState(); h.src = HM_SRC[el.dataset.k] ? el.dataset.k : 'uk'; renderDiscover(); break; }
       case 'hm-dian-refresh': hmDianRefresh(); break;
+      case 'ch-retry': delete S.ukReg[chKeyOf(el.dataset.co, el.dataset.person)]; ukRegLoad(el.dataset.co, el.dataset.person); break;
+      case 'ch-pin': store.set('lkp-ch:' + P.companyKey(el.dataset.co), el.dataset.no || ''); ukRegLoad(el.dataset.co, el.dataset.person); chRepaint(); break;
       case 'hm-uy-refresh': hmUyRefresh(); break;
       case 'hm-detail': if (S.data.api && S.data.api.detail === undefined && hmState().src !== 'co') { toast('Apps Script를 새 버전으로 올리면 회사 상세가 켜집니다', true); break; } hmDetail(Number(el.dataset.i)); break;
       case 'hm-kw': { const cur = hmCur(); cur.kw = el.dataset.v === 'asia' ? HM_ASIA : ''; $('#hm-kw').value = cur.kw; break; }
