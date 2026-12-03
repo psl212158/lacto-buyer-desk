@@ -71,6 +71,7 @@
     if (page === 'b' && arg) return renderBuyer(decodeURIComponent(arg));
     if (page === 'followup') return renderFollowup();
     if (page === 'discover') return renderDiscover();
+    if (page === 'sial') return renderSial();
     if (page === 'check') return renderCheck(arg || 'audit');
     return renderHome();
   }
@@ -81,6 +82,7 @@
     const nav = [['home', '#/', '파이프라인', ''],
       ['followup', '#/followup', '팔로우업', k.fuDue ? `<span class="count bad">${fmt(k.fuDue)}</span>` : k.fuWait ? `<span class="count">${fmt(k.fuWait)}</span>` : ''],
       ['discover', '#/discover', '발굴', d.candidates && d.candidates.length ? `<span class="count">${fmt(d.candidates.filter((c) => !/옮김|이미/.test(c.status)).length)}</span>` : ''],
+      ['sial', '#/sial', 'SIAL 2026', (d.sialSheets || []).length ? `<span class="count">${fmt(d.sialSheets.reduce((a, x) => a + (x.rows || 0), 0))}</span>` : ''],
       ['check', '#/check', '점검·보고', issues ? `<span class="count warn">${fmt(issues)}</span>` : '']];
     $('#pnav').innerHTML = nav.map(([key, href, label, badge]) => `<a href="${href}"${p === key || (p === 'buyer' && key === 'home') ? ' aria-current="page"' : ''}>${label}${badge}</a>`).join('');
     renderFoot();
@@ -590,10 +592,10 @@
   function ukRegBody(company, person, title) {
     const api = chApi(), btn = (act, label, no) => `<button class="btn btn-sm" type="button" data-act="${act}" data-co="${esc(company)}" data-person="${esc(person || '')}"${no != null ? ` data-no="${esc(no)}"` : ''}>${label}</button>`;
     if (!api.ukReg) return '<p class="sub">Apps Script를 새 버전으로 올리면 켜집니다.</p>';
-    if (!api.chKey) return '<p class="sub">Apps Script 스크립트 속성 <b>CH_API_KEY</b>에 Companies House API 키(무료)를 넣으면 켜집니다.</p>';
+    if (!api.chKey) return api.chKeySet ? chKeyForm(company, person) : '<p class="sub">Apps Script 스크립트 속성 <b>CH_API_KEY</b>에 Companies House API 키(무료)를 넣으면 켜집니다.</p>';
     const st = S.ukReg[chKeyOf(company, person)];
     if (!st || st.loading) return '<p class="sub"><span class="spin"></span> 영국 등기부를 확인하는 중…</p>';
-    if (st.err) return `<p class="sub"><b>불러오지 못했습니다</b> ${esc(st.err)}</p><div class="hero-act">${btn('ch-retry', '다시 시도')}</div>`;
+    if (st.err) return `<p class="sub"><b>불러오지 못했습니다</b> ${esc(st.err)}</p><div class="hero-act">${btn('ch-retry', '다시 시도')}</div>${/키가 맞지 않/.test(st.err) && api.chKeySet ? chKeyForm(company, person) : ''}`;
     const r = st.data, g = r.item || {}, pinned = chPin(company);
     const alts = (r.alts || []).length ? `<details class="more-d"><summary>다른 후보 법인 ${r.alts.length}곳</summary><ul class="ch-l">${r.alts.map((a) => `<li><a class="link" href="${CH_WEB}/company/${encodeURIComponent(a.number)}" target="_blank" rel="noopener noreferrer">${esc(a.name)} ↗</a><span class="mono muted">${esc(a.number)}</span>${chStatus(a.status)}${a.address ? `<span class="sub">${esc(a.address)}</span>` : ''}${btn('ch-pin', '이 법인으로 보기', a.number)}</li>`).join('')}</ul></details>` : '';
     const unpin = pinned ? `<p class="sub">이 브라우저에서 회사번호 ${esc(pinned)}로 직접 골랐습니다. ${btn('ch-pin', '자동 선택으로', '')}</p>` : '';
@@ -614,8 +616,104 @@
       ${psc ? `<div class="hm-l">실질지배자 (PSC)</div><ul class="ch-l">${psc}</ul>` : ''}
       <p class="sub"><a class="link" href="${esc(g.link)}" target="_blank" rel="noopener noreferrer">등기부 열기 ↗</a> · Companies House 공개 자료 (서버가 6시간 동안 저장)${r.query && r.query !== company ? ` · 검색어 “${esc(r.query)}”` : ''}</p>${unpin}${alts}`;
   }
+  // 키 넣기: 대시보드에서 붙여 넣으면 서버가 시험 조회로 확인한 뒤 스크립트 속성에 저장합니다(화면·시트에는 남지 않음).
+  const chKeyForm = (company, person) => `<div class="ch-key">
+    <p class="sub"><b>Companies House API 키(무료)</b>를 한 번 넣으면 팀 전체 화면에서 영국 법인 등기 확인이 켜집니다. 키는 서버(Apps Script)에만 저장되고 화면·시트에는 보이지 않습니다.</p>
+    <details class="more-d"><summary>키 받는 법 (약 3분)</summary><ol class="ch-steps">
+      <li><a class="link" href="${CH_WEB.replace('find-and-update', 'developer')}/" target="_blank" rel="noopener noreferrer">Companies House 개발자 허브 ↗</a>에서 <b>Sign in / Register</b>로 계정을 만들고 이메일 인증을 합니다.</li>
+      <li><b>Your applications → Create an application</b>: 이름(예: LactoKorea Buyer Desk)과 설명을 적고 환경은 <b>Live</b>를 고릅니다.</li>
+      <li>만든 애플리케이션에서 <b>Create new key</b> → 종류 <b>REST</b> → Restricted IPs·JavaScript domains는 <b>비워 둔 채</b> 만듭니다.</li>
+      <li>나온 키(영문·숫자 36자)를 복사해 아래 칸에 붙여 넣고 <b>저장</b>을 누릅니다. 서버가 시험 조회로 확인한 뒤 저장합니다.</li></ol></details>
+    <div class="ch-keyrow"><input type="password" class="hm-in ch-keyin" autocomplete="off" spellcheck="false" placeholder="Companies House REST API 키" aria-label="Companies House API 키">
+      <button class="btn btn-primary btn-sm" type="button" data-act="ch-key" data-co="${esc(company)}" data-person="${esc(person || '')}">저장</button></div></div>`;
+  async function chSaveKey(el) {
+    const box = el.closest('.ch-key'), inp = box && box.querySelector('.ch-keyin'), key = inp ? inp.value.trim() : '';
+    if (!key) return toast('키를 붙여 넣어 주세요', true);
+    el.disabled = true; el.textContent = '확인 중…';
+    try {
+      await apiPost({action: 'setChKey', key}, '잠시 뒤 영국 바이어 화면을 다시 열어 확인해 주세요.');
+      if (inp) inp.value = '';
+      S.data.api.chKey = true; S.ukReg = {};
+      toast('키를 확인하고 저장했습니다');
+      ukRegLoad(el.dataset.co, el.dataset.person);
+    } catch (e) { toast(e.message || String(e), true); el.disabled = false; el.textContent = '저장'; }
+  }
   const ukRegBlock = (company) => `<div class="hm-detail ch-blk"><div class="hm-l">영국 법인 등기 <span class="muted">· Companies House</span></div>${ukRegBody(company, '', '')}</div>`;
   const chCardInner = (r) => `<h3>영국 법인 등기 <span class="sub">Companies House</span></h3>${ukRegBody(r.company, r.name.replace(/\(.*?\)/g, '').trim(), r.title)}`;
+
+  /* ---------- SIAL Paris 2026 바이어 (전시회 미팅 카탈로그 → 락토코리아 적합도 평가) ----------
+     시트 탭 'SIAL Paris 2026 Top Buyer'(Top Buyer·VIP 리스트)와 'SIAL Paris 2026 Buyer'(카탈로그에서 새로 발굴)를 읽습니다.
+     행이 많아 첫 응답에는 머리글·행 수만 오고, 이 페이지를 열 때 action=sial 로 탭 전체를 받습니다. 읽기 전용입니다. */
+  const SIAL_TABS = [{k: 'top', ko: 'Top Buyer', name: 'SIAL Paris 2026 Top Buyer', test: (n) => /top\s*buyer/i.test(n)},
+    {k: 'buyer', ko: 'Buyer', name: 'SIAL Paris 2026 Buyer', test: (n) => /buyer\s*$/i.test(n) && !/top/i.test(n)}];
+  S.sial = {};
+  S.sf = {tab: 'top', q: '', grade: '', region: '', status: '', n: 100};
+  const sialSheet = (k) => (S.data.sialSheets || []).find((x) => SIAL_TABS.find((t) => t.k === k).test(x.name));
+  const sKey = (v) => String(v == null ? '' : v).replace(/\s+/g, '').toLowerCase();
+  const sCut = (v, n) => (v && v.length > n ? v.slice(0, n) + '…' : v || '');
+  function sialRows(values) {
+    const head = (values[0] || []).map(sKey);
+    const at = (...ns) => { for (const n of ns) { const k = sKey(n), i = head.findIndex((h) => h === k || h.startsWith(k)); if (i >= 0) return i; } return -1; };
+    const c = {no: at('No'), grade: at('등급'), score: at('총점', '점수'), type: at('참가자 유형'), company: at('회사명', '회사'), name: at('담당자', '바이어 명'), title: at('직함', '직책'), role: at('구매 역할'),
+      country: at('국가'), city: at('도시'), region: at('권역'), sector: at('업종 대분류', '업종'), sub: at('업종 세부'), items: at('관심 품목'), theme: at('테마 관심사'), intro: at('회사 소개'),
+      why: at('적합 근거'), status: at('미팅 요청 상태', '미팅'), memo: at('메모'), url: at('Vimeet 프로필 URL', 'Vimeet', '프로필 URL'),
+      s1: at('품목점수'), s2: at('업종점수'), s3: at('테마점수'), s4: at('권역점수'), s5: at('키워드점수')};
+    const g = (r, k) => (c[k] < 0 ? '' : String(r[c[k]] == null ? '' : r[c[k]]).trim());
+    return values.slice(1).map((r, i) => ({row: i + 2, no: g(r, 'no'), grade: g(r, 'grade').toUpperCase(), score: Number(g(r, 'score')) || 0, type: g(r, 'type'), company: g(r, 'company'), name: g(r, 'name'),
+      title: g(r, 'title'), role: g(r, 'role'), country: g(r, 'country'), city: g(r, 'city'), region: g(r, 'region'), sector: g(r, 'sector'), sub: g(r, 'sub'), items: g(r, 'items'), theme: g(r, 'theme'),
+      intro: g(r, 'intro'), why: g(r, 'why'), status: g(r, 'status'), memo: g(r, 'memo'), url: /^https?:\/\//.test(g(r, 'url')) ? g(r, 'url') : '',
+      parts: [['품목', g(r, 's1')], ['업종', g(r, 's2')], ['테마', g(r, 's3')], ['권역', g(r, 's4')], ['키워드', g(r, 's5')]].filter(([, v]) => v !== '')}))
+      .filter((x) => x.company || x.name);
+  }
+  async function sialLoad(sh) {
+    const st = S.sial[sh.name];
+    if (st && (st.loading || st.rows)) return;
+    S.sial[sh.name] = {loading: true};
+    try { const r = await apiGet({action: 'sial', name: sh.name}); S.sial[sh.name] = {rows: sialRows(r.values || []), at: r.fetchedAt || ''}; }
+    catch (e) { S.sial[sh.name] = {err: e.message || String(e)}; }
+    if (S.page === 'sial') renderSial();
+  }
+  function renderSial() {
+    setPage('sial');
+    const d = S.data, f = S.sf, sh = sialSheet(f.tab), st = sh ? S.sial[sh.name] : null, T = SIAL_TABS.find((t) => t.k === f.tab);
+    const tabs = SIAL_TABS.map((t) => { const x = sialSheet(t.k); return `<button class="btn btn-sm${f.tab === t.k ? ' btn-primary' : ''}" type="button" data-act="sial-tab" data-k="${t.k}">${t.ko}${x ? ` · ${fmt(x.rows)}명` : ''}</button>`; }).join('');
+    let body = '';
+    if (!(d.api && d.api.sial)) body = '<div class="empty"><b>Apps Script를 새 버전으로 올리면 켜집니다</b></div>';
+    else if (!sh) body = `<div class="empty"><b>시트에 “${esc(T.name)}” 탭이 아직 없습니다</b><span>${f.tab === 'top' ? '엑셀을 시트로 가져온 뒤 탭 이름을 이렇게 바꾸면 여기에 나타납니다.' : 'SIAL 카탈로그에서 지침에 따라 발굴한 바이어가 이 탭에 쌓이면 여기에 나타납니다.'}</span></div>`;
+    else if (!st || st.loading) { body = '<div class="empty"><span><span class="spin"></span> 시트에서 불러오는 중…</span></div>'; sialLoad(sh); }
+    else if (st.err) body = `<div class="empty"><b>불러오지 못했습니다</b><span>${esc(st.err)}</span><button class="btn btn-sm" type="button" data-act="sial-retry">다시 시도</button></div>`;
+    else {
+      const all = st.rows, cnt = (fn) => all.filter(fn).length, uniq = (k) => [...new Set(all.map((r) => r[k]).filter(Boolean))].sort();
+      const kpi = [['전체', all.length], ['A등급', cnt((r) => r.grade === 'A')], ['B등급', cnt((r) => r.grade === 'B')], ['C등급', cnt((r) => r.grade === 'C')],
+        ['미팅 요청함', cnt((r) => r.status && !/미요청/.test(r.status))], ['나라', uniq('country').length]];
+      const sel = (id, label, vals, cur) => `<label class="hm-f"><span class="hm-l">${label}</span><select id="${id}"><option value="">전체</option>${vals.map((v) => `<option${v === cur ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>`;
+      body = `<div class="hm-kpis sial-kpi">${kpi.map(([k, v]) => `<div><span>${k}</span><b>${fmt(v)}</b></div>`).join('')}</div>
+        <div class="hm-form sial-f"><label class="hm-f"><span class="hm-l">검색 <span class="muted">· 회사·담당자·나라·품목·업종</span></span><input id="sial-q" class="hm-in" type="search" value="${esc(f.q)}" placeholder="예: Korean, United Kingdom, frozen"></label>
+          ${sel('sial-g', '등급', uniq('grade'), f.grade)}${sel('sial-r', '권역', uniq('region'), f.region)}${sel('sial-s', '미팅 요청 상태', uniq('status'), f.status)}</div>
+        <div id="sial-res">${sialResult(sh, st)}</div>`;
+    }
+    $('#main').innerHTML = `<section class="page-head"><div><h1>SIAL Paris 2026 바이어</h1><p class="lede">SIAL Paris 미팅 요청 카탈로그(Vimeet)의 바이어를 락토코리아 적합도 점수로 평가한 목록입니다. <b>Top Buyer</b>는 Top Buyer·VIP 리스트, <b>Buyer</b>는 카탈로그에서 지침에 따라 새로 발굴한 바이어입니다. 콜드메일 파이프라인과는 따로 봅니다.</p></div></section>
+      <div class="hero-act sial-tabs">${tabs}${sh && d.spreadsheet.url ? `<a class="btn btn-sm" href="${esc(d.spreadsheet.url)}#gid=${sh.gid}" target="_blank" rel="noopener noreferrer">시트 탭 열기 ↗</a>` : ''}</div>${body}`;
+    const paint = () => { const el = $('#sial-res'); if (el) el.innerHTML = sialResult(sh, S.sial[sh.name]); };
+    const on = (id, ev, k) => { const el = $('#' + id); if (el) el.addEventListener(ev, () => { f[k] = el.value; f.n = 100; paint(); }); };
+    on('sial-q', 'input', 'q'); on('sial-g', 'change', 'grade'); on('sial-r', 'change', 'region'); on('sial-s', 'change', 'status');
+  }
+  function sialResult(sh, st) {
+    const f = S.sf, q = f.q.trim().toLowerCase();
+    const list = st.rows.filter((r) => (!f.grade || r.grade === f.grade) && (!f.region || r.region === f.region) && (!f.status || r.status === f.status) &&
+      (!q || [r.company, r.name, r.title, r.country, r.city, r.items, r.sector, r.sub, r.theme].join(' ').toLowerCase().includes(q)))
+      .sort((a, b) => b.score - a.score || a.company.localeCompare(b.company));
+    const rows = list.slice(0, f.n).map((r) => `<tr><td>${gradeBadge(/^[ABC]$/.test(r.grade) ? r.grade : '')}</td><td class="n">${r.score || '—'}</td>
+      <td>${r.url ? `<a class="link" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(r.company)}</b> ↗</a>` : `<b>${esc(r.company)}</b>`}<div class="sub">${esc([r.type, r.sector].filter(Boolean).join(' · '))}</div></td>
+      <td>${esc(r.name || '—')}<div class="sub">${esc([r.title, r.role].filter(Boolean).join(' · '))}</div></td>
+      <td>${esc(r.country || '—')}<div class="sub">${esc([r.city, r.region].filter(Boolean).join(' · '))}</div></td>
+      <td class="sub">${esc(sCut(r.items, 90))}</td>
+      <td><span class="pill${r.status && !/미요청/.test(r.status) ? ' ok' : ''}">${esc(r.status || '—')}</span></td>
+      <td>${r.why || r.intro || r.memo || r.parts.length ? `<details class="more-d"><summary>근거</summary><div class="sial-why">${r.why ? `<p><b>적합 근거</b> ${esc(r.why)}</p>` : ''}${r.parts.length ? `<p><b>점수</b> ${r.parts.map(([k, v]) => esc(k + ' ' + v)).join(' · ')}</p>` : ''}${r.sub ? `<p><b>업종 세부</b> ${esc(r.sub)}</p>` : ''}${r.intro ? `<p><b>회사 소개</b> ${esc(r.intro)}</p>` : ''}${r.memo ? `<p><b>메모</b> ${esc(r.memo)}</p>` : ''}</div></details>` : ''}</td></tr>`).join('');
+    return `<section class="blk"><div class="blk-h"><h2>${esc(sh.name)} <span class="muted">${fmt(list.length)}명${list.length !== st.rows.length ? ' / 전체 ' + fmt(st.rows.length) : ''} · 총점 높은 순</span></h2><p>${st.at ? esc(st.at) + ' 시트 기준 · ' : ''}회사명을 누르면 Vimeet 프로필이 열립니다(출전사 로그인 필요).</p></div>
+      ${list.length ? `<div class="tw"><table class="plain hm-t sial-t"><thead><tr><th>등급</th><th style="text-align:right">총점</th><th>회사</th><th>담당자</th><th>나라</th><th>관심 품목</th><th>미팅 요청</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty"><b>조건에 맞는 바이어가 없습니다</b><span>검색어나 거르기 조건을 줄여 보세요.</span></div>'}
+      ${list.length > f.n ? `<div class="hero-act" style="padding:10px 18px 14px"><button class="btn btn-sm" type="button" data-act="sial-more">${fmt(Math.min(100, list.length - f.n))}명 더 보기 (${fmt(f.n)} / ${fmt(list.length)})</button></div>` : ''}</section>`;
+  }
 
   function hmDetailHtml(src, t, r) {
     const cur = hmState()[src], det = (cur.det || {})[t.name];
@@ -1199,6 +1297,10 @@
       case 'hm-search': hmSearch(); break;
       case 'hm-src': { const h = hmState(); h.src = HM_SRC[el.dataset.k] ? el.dataset.k : 'uk'; renderDiscover(); break; }
       case 'hm-dian-refresh': hmDianRefresh(); break;
+      case 'ch-key': chSaveKey(el); break;
+      case 'sial-tab': S.sf.tab = el.dataset.k === 'buyer' ? 'buyer' : 'top'; S.sf.n = 100; renderSial(); break;
+      case 'sial-more': { S.sf.n += 100; const sh = sialSheet(S.sf.tab), el2 = $('#sial-res'); if (sh && el2) el2.innerHTML = sialResult(sh, S.sial[sh.name]); break; }
+      case 'sial-retry': { const sh = sialSheet(S.sf.tab); if (sh) delete S.sial[sh.name]; renderSial(); break; }
       case 'ch-retry': delete S.ukReg[chKeyOf(el.dataset.co, el.dataset.person)]; ukRegLoad(el.dataset.co, el.dataset.person); break;
       case 'ch-pin': store.set('lkp-ch:' + P.companyKey(el.dataset.co), el.dataset.no || ''); ukRegLoad(el.dataset.co, el.dataset.person); chRepaint(); break;
       case 'hm-uy-refresh': hmUyRefresh(); break;

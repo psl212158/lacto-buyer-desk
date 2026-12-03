@@ -391,6 +391,17 @@ tr.hm-det > td{border-top:0;padding-top:0}
 .ch-blk{margin-top:10px}
 #ch-card .hm-kpis{margin:6px 0}
 #ch-card .hm-l{margin-top:4px}
+.ch-key{display:grid;gap:8px}
+.ch-keyrow{display:flex;gap:8px;align-items:center}
+.ch-keyrow .hm-in{flex:1}
+.ch-steps{margin:6px 0 0;padding-left:20px;display:grid;gap:4px;font-size:12.5px;color:var(--ink-2)}
+.sial-tabs{margin:0 0 14px}
+.sial-kpi{margin:0 0 14px}
+.sial-f{grid-template-columns:minmax(220px,2fr) repeat(3,minmax(120px,1fr));align-items:end;margin:0 0 14px}
+@media (max-width:720px){.sial-f{grid-template-columns:1fr 1fr}.sial-f > label:first-child{grid-column:1/-1}}
+.sial-t td{vertical-align:top}
+.sial-why{display:grid;gap:6px;max-width:420px;font-size:12.5px;color:var(--ink-2);margin-top:6px}
+.sial-why p{margin:0}
 .hm-subs li.hl{font-weight:700}
 .hm-mkt{display:grid;gap:8px}
 .hm-bars{list-style:none;margin:0;padding:0;display:grid;gap:5px}

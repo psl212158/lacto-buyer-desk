@@ -179,7 +179,7 @@
     return {
       fetchedAt: (j && j.fetchedAt) || '',
       spreadsheet: (j && j.spreadsheet) || {name: 'LactoKorea_Apollo-Linkedin 연계_Buyer_List', url: ''},
-      sheets: (sheets || []).map((s) => ({name: str(s.name), gid: s.gid == null ? null : s.gid, values: Array.isArray(s.values) ? s.values : []})),
+      sheets: (sheets || []).map((s) => ({name: str(s.name), gid: s.gid == null ? null : s.gid, values: Array.isArray(s.values) ? s.values : [], rows: s.rows == null ? null : Number(s.rows)})),
       gmail: (j && j.gmail) || null, api: (j && j.api) || null, demo: !!(j && j.demo)
     };
   }
@@ -228,6 +228,7 @@
   }
 
   function sheetKind(s) {
+    if (/^SIAL/i.test(s.name)) return 'sial'; // 전시회 바이어 탭(SIAL Paris 2026 Top Buyer·Buyer): 파이프라인과 따로 보여 줌
     if (/메모|memo/i.test(s.name)) return 'memo';
     const idx = mapHeader((s.values[0] || []).map(str));
     if (idx.company != null && idx.name != null) return 'buyers';
@@ -553,7 +554,7 @@
     const o = opts || {};
     const today = o.today || todayKST(o.now);
     const norm = normalizeResponse(response);
-    const buyerSheets = [], otherSheets = [], candSheets = [];
+    const buyerSheets = [], otherSheets = [], candSheets = [], sialSheets = [];
     let candidates = [];
     let memo = {entries: [], credit: null}, memoName = '';
     const missing = [];
@@ -561,6 +562,7 @@
     for (const s of norm.sheets) {
       const kind = sheetKind(s);
       if (kind === 'memo') { memo = readMemo(s.values); memoName = s.name; continue; }
+      if (kind === 'sial') { sialSheets.push({name: s.name, gid: s.gid, rows: s.rows != null ? s.rows : Math.max(0, s.values.length - 1), head: (s.values[0] || []).map(str)}); continue; }
       if (kind === 'cand') { candidates = candidates.concat(readCandSheet(s)); candSheets.push(s.name); continue; }
       if (kind !== 'buyers') { otherSheets.push(s.name); continue; }
       const res = readBuyerSheet(s);
@@ -596,7 +598,7 @@
       r.coSent = mates.filter((x) => x.c.sent).length;
     }
     const data = {
-      today, fetchedAt: norm.fetchedAt, spreadsheet: norm.spreadsheet, sheets: buyerSheets, otherSheets, candidates, candSheets, memoName,
+      today, fetchedAt: norm.fetchedAt, spreadsheet: norm.spreadsheet, sheets: buyerSheets, otherSheets, candidates, candSheets, sialSheets, memoName,
       gmail: norm.gmail, gmailOk: !!gm, api: norm.api, demo: norm.demo,
       rows, byId: Object.fromEntries(rows.map((r) => [r.id, r])), memo, missing
     };
