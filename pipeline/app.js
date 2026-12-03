@@ -472,7 +472,7 @@
         <td class="sub">${t.codes.map((c) => esc(c.replace(/^(\d{4})(\d{2})(\d{2})(\d{2})$/, '$1.$2.$3.$4').replace(/^(\d{4})(\d{2})(\d{2})$/, '$1.$2.$3').replace(/^(\d{4})(\d{2})$/, '$1.$2'))).join('<br>')}</td>
         <td><span class="pill ${HM_STATUS[t.status][0]}"${t.match ? ` data-tip="${esc(t.match)}"` : ''}>${HM_STATUS[t.status][1]}</span></td>
         <td><a class="link" href="${liSearch(t.name)}" target="_blank" rel="noopener noreferrer" data-tip="LinkedIn에서 회사명으로 회사를 찾습니다. 회사 페이지의 ‘직원’ 탭에서 구매·수입 담당자를 고르세요.">LinkedIn 회사 찾기 ↗</a></td></tr>
-        ${cur.open === t.name ? `<tr class="hm-det"><td></td><td colspan="${uk ? 5 : co ? 6 : 4}">${hmDetailHtml(h.src, t, r)}${uk ? ukRegBlock(t.name) : ''}</td></tr>` : ''}`).join('');
+        ${cur.open === t.name ? `<tr class="hm-det"><td></td><td colspan="${uk ? 5 : co ? 6 : 4}">${hmDetailHtml(h.src, t, r)}</td></tr>` : ''}`).join('');
       cur.view = list;
       res = `<section class="blk" aria-labelledby="h-hmr"><div class="blk-h"><h2 id="h-hmr">검색 결과 · ${cfg.flag} ${cfg.ko}</h2><p>${head} (새 회사 ${fmt(n.new)} · 후보 탭 ${fmt(n.candidate)} · 바이어 시트 ${fmt(n.buyer)})${r.notes && r.notes.length ? ' · ' + r.notes.map(esc).join(' · ') : ''}${h.src === 'co' && cur.regErr ? ` · <span class="pill warn" data-tip="${esc(cur.regErr)}">등기 정보를 불러오지 못함</span>` : h.src === 'co' && cur.regAsOf ? ` · 대표·등기 상태: 상공회의소 등기 공개 자료(${esc(cur.regAsOf)} 기준)` : ''}</p></div>
         <div class="sendbar hm-bar"><div class="sb-t"><p>선택 <b id="hm-n">${cur.sel.size}</b>곳 · 이미 시트에 있는 회사는 서버가 다시 확인해 건너뜁니다</p></div>
@@ -620,17 +620,127 @@
       ['규모', g.accountsType ? (CH_ACC[g.accountsType] ? `${CH_ACC[g.accountsType][0]}${CH_ACC[g.accountsType][1] ? ` <span class="muted">· ${CH_ACC[g.accountsType][1]}</span>` : ''}` : esc(g.accountsType)) : '—'],
       ['최근 결산', esc(g.lastAccounts || '—')]]
       .concat(v ? [['담당자', `<span class="pill ${v[0]}">${esc(v[1])}</span>`]] : []);
-    const offs = (g.officers || []).map((o) => `<li><b>${esc(o.name)}</b><span class="sub">${esc(CH_ROLE[o.role] || o.role)}${o.since ? ' · ' + esc(chYear(o.since)) + '부터' : ''}</span>${r.match && r.match.kind === 'officer' && r.match.name === o.name ? '<span class="pill ok">담당자</span>' : ''}</li>`).join('');
-    const psc = (g.psc || []).map((x) => `<li><b>${esc(x.name)}</b><span class="sub">${x.kind === 'corporate' ? '법인' : '개인'}${x.since ? ' · ' + esc(chYear(x.since)) + '부터' : ''}</span></li>`).join('');
-    const more = `<details class="more-d"><summary>자세히 · 주소 · 임원 ${fmt(g.officerCount || 0)}명${psc ? ` · 실질지배자 ${(g.psc || []).length}` : ''}</summary>
+    const corp = (g.psc || []).filter((x) => x.kind === 'corporate').map((x) => `<li><b>${esc(x.name)}</b><span class="sub">법인 실질지배자${x.since ? ' · ' + esc(chYear(x.since)) + '부터' : ''}</span></li>`).join('');
+    const more = `<details class="more-d"><summary>자세히 · 등기 주소${(g.prevNames || []).length ? ' · 이전 상호' : ''}${g.charges ? ' · 담보' : ''}</summary>
       <p class="sub"><b>등기 주소</b> ${esc(g.address || '—')}</p>
       ${g.charges ? '<p class="sub"><b>담보 설정</b> 있음 (은행 대출 등 · 영국 법인에 흔함, 그 자체로 위험 신호는 아님)</p>' : ''}
       ${(g.prevNames || []).length ? `<p class="sub"><b>이전 상호</b> ${g.prevNames.map((x) => esc(x.name) + (x.until ? ` <span class="muted">(${esc(chYear(x.until))}까지)</span>` : '')).join(' · ')}</p>` : ''}
       ${(g.sic || []).length ? `<p class="sub"><b>SIC</b> ${(g.sic || []).map((c) => esc(c) + (SIC_KO[c] ? ' ' + SIC_KO[c] : '')).join(' · ')}</p>` : ''}
-      ${offs ? `<ul class="ch-l">${offs}</ul>` : '<p class="sub">등기된 현직 임원이 없습니다.</p>'}${g.officerCount > (g.officers || []).length ? `<p class="sub muted">앞 ${(g.officers || []).length}명만 표시</p>` : ''}
-      ${psc ? `<div class="hm-l">실질지배자 (PSC)</div><ul class="ch-l">${psc}</ul>` : ''}</details>`;
-    return `<p class="ch-v">${verdict}</p><div class="hm-kpis hm-reg">${facts.map(([k, val]) => `<div><span>${k}</span><b>${val}</b></div>`).join('')}</div>${more}
+      ${corp ? `<ul class="ch-l">${corp}</ul>` : ''}</details>`;
+    const ppl = `<div class="hm-l">회사 사람 <span class="muted">· 등기 임원 ${fmt(g.officerCount || 0)}명${(g.psc || []).some((x) => x.kind !== 'corporate') ? ' · 실질지배자 포함' : ''} · LinkedIn·Apollo로 연락처 찾기</span></div>${chPeopleHtml(company, g, r.match)}${g.officerCount > (g.officers || []).length ? `<p class="sub muted">임원은 앞 ${(g.officers || []).length}명만 표시</p>` : ''}`;
+    return `<p class="ch-v">${verdict}</p><div class="hm-kpis hm-reg">${facts.map(([k, val]) => `<div><span>${k}</span><b>${val}</b></div>`).join('')}</div>${ppl}${more}
       <p class="sub"><a class="link" href="${esc(g.link)}" target="_blank" rel="noopener noreferrer">등기부 원문 ↗</a> · 영국 정부 등기부(실시간 공개 자료), 이 화면은 6시간마다 새로 확인${r.query && r.query !== company ? ` · 검색어 “${esc(r.query)}”` : ''}</p>${unpin}${alts}`;
+  }
+  /* ---------- 회사 사람(등기 임원·개인 실질지배자) → LinkedIn·Apollo 로 찾기 → 바이어 탭에 추가 ----------
+     Apollo 사람 찾기는 0크레딧, 정보 열기는 찾았을 때만 1크레딧(확인 창을 거침, 팀 전체 하루 한도는 서버가 지킴). */
+  S.ap = {};
+  const personName = (n) => {
+    const s = String(n || '').replace(/^(mr|mrs|ms|miss|dr|sir|dame|lord|lady)\.?\s+/i, '').trim();
+    if (!s.includes(',')) return s;
+    const i = s.indexOf(','), last = s.slice(0, i).trim(), first = s.slice(i + 1).trim();
+    return (first + ' ' + last.toLowerCase().replace(/(^|[\s'-])\S/g, (m) => m.toUpperCase())).trim();
+  };
+  const nameToks = (n) => String(n || '').toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/).filter((w) => w.length > 1);
+  const sameName = (a, b) => { const x = nameToks(a), y = nameToks(b); if (!x.length || !y.length) return false; const [s, l] = x.length <= y.length ? [x, y] : [y, x]; return s.every((w) => l.includes(w)); };
+  const coShort = (c) => String(c || '').replace(/\b(limited|ltd|plc|llp|uk)\b\.?/ig, '').replace(/\s+/g, ' ').trim();
+  const sheetHas = (company, nm) => (S.data.rows || []).find((r) => P.companyKey(r.company) === P.companyKey(company) && sameName(r.name, nm));
+  const apTargetSheet = () => (S.page === 'discover' ? hmState().sheet : S.apSheet) || '';
+  function chPeopleHtml(company, g, match) {
+    const people = (g.officers || []).map((o) => ({nm: personName(o.name), role: CH_ROLE[o.role] || o.role, since: o.since, me: !!(match && match.kind === 'officer' && match.name === o.name)}));
+    (g.psc || []).filter((x) => x.kind !== 'corporate').forEach((x) => {
+      const nm = personName(x.name), same = people.find((p) => sameName(p.nm, nm));
+      if (same) same.role += ' · 실질지배자'; else people.push({nm, role: '실질지배자', since: x.since, me: !!(match && match.kind === 'psc' && match.name === x.name)});
+    });
+    if (!people.length) return '<p class="sub">등기된 현직 임원이 없습니다.</p>';
+    return `<ul class="ch-l ch-ppl">${people.map((p) => apRow(company, p)).join('')}</ul>`;
+  }
+  function apRow(company, p) {
+    const k = company + '|' + p.nm, st = S.ap[k] || {}, has = sheetHas(company, p.nm), data = `data-k="${esc(k)}" data-co="${esc(company)}" data-nm="${esc(p.nm)}" data-role="${esc(p.role)}"`;
+    return `<li class="ch-p"><div class="ch-pr"><b>${esc(p.nm)}</b><span class="sub">${esc(p.role)}${p.since ? ' · ' + esc(chYear(p.since)) + '부터' : ''}</span>${p.me ? '<span class="pill ok">담당자</span>' : ''}${has ? `<span class="pill ok">시트에 있음${has.email ? ' · 이메일' : ''}</span>` : ''}
+      <span class="ch-pb"><a class="btn btn-sm" href="https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(p.nm + ' ' + coShort(company))}" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>
+      <button class="btn btn-sm${st.open ? ' btn-primary' : ''}" type="button" data-act="ap-open" ${data}>Apollo 찾기</button></span></div>
+      ${st.open ? `<div class="ch-ap">${apPanel(k, company, p, data)}</div>` : ''}</li>`;
+  }
+  function apPanel(k, company, p, data) {
+    const api = chApi(), st = S.ap[k], web = `<a class="link" href="https://app.apollo.io/#/people?qKeywords=${encodeURIComponent(p.nm)}" target="_blank" rel="noopener noreferrer">Apollo 웹에서 찾기 ↗</a>`;
+    let top = '';
+    if (!api.apollo) top = `<p class="sub">Apps Script를 새 버전으로 올리면 여기서 바로 찾습니다. 지금은 ${web}</p>`;
+    else if (!api.apolloKey) top = apKeyForm(data) + `<p class="sub">키 없이 쓰려면 ${web}에서 찾은 뒤 아래 칸에 직접 적어 넣으세요.</p>`;
+    else if (!st.res || st.loading) top = '<p class="sub"><span class="spin"></span> Apollo에서 찾는 중… (크레딧 0)</p>';
+    else if (st.err) top = `<p class="sub"><b>찾지 못했습니다</b> ${esc(st.err)} <button class="btn btn-sm" type="button" data-act="ap-retry" ${data}>다시 시도</button></p>`;
+    else {
+      const list = st.res.people || [];
+      top = list.length ? `<ul class="ap-c">${list.map((x) => {
+        const rv = (st.rev || {})[x.id];
+        return `<li><div><b>${esc(rv && rv.name || x.name)}</b> <span class="sub">${esc(rv && rv.title || x.title || '직함 없음')}${x.org ? ' · ' + esc(x.org) : ''}${x.place ? ' · ' + esc(x.place) : ''}</span>
+          ${x.sameCo ? '<span class="pill ok">같은 회사</span>' : '<span class="pill">다른 회사</span>'}${x.hasEmail ? ' <span class="pill new">이메일 있음</span>' : ''}</div>
+          ${rv ? `<div class="sub">${rv.email ? `<b>${esc(rv.email)}</b> <span class="pill ${/verified/i.test(rv.emailStatus) && !/un/i.test(rv.emailStatus) ? 'ok' : 'warn'}">${esc(rv.emailStatus || '상태 모름')}</span>` : '이메일 없음'}${rv.linkedin ? ` · <a class="link" href="${esc(rv.linkedin)}" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>` : ''}
+            <button class="btn btn-sm" type="button" data-act="ap-use" data-id="${esc(x.id)}" ${data}>아래 칸에 넣기</button></div>`
+          : `<button class="btn btn-sm" type="button" data-act="ap-rev" data-id="${esc(x.id)}" data-who="${esc(x.name)}" ${data}>정보 열기 · 1크레딧</button>`}</li>`; }).join('')}</ul>`
+        : `<p class="sub">Apollo에 “${esc(p.nm)}” (영국)로 나오는 사람이 없습니다. ${web}</p>`;
+      top += `<p class="sub muted">찾기는 크레딧 0 · 정보 열기는 찾았을 때만 1크레딧${st.used != null ? ` · 오늘 팀 사용 ${st.used}/${api.apolloCap || 20}` : ''}</p>`;
+    }
+    const f = st.form || {}, sheet = apTargetSheet();
+    return `${top}<div class="ap-form" data-k="${esc(k)}">
+      <label class="hm-f"><span class="hm-l">직함</span><input class="hm-in ap-title" value="${esc(f.title || '')}" placeholder="${esc(p.role)}"></label>
+      <label class="hm-f"><span class="hm-l">이메일</span><input class="hm-in ap-email" type="email" value="${esc(f.email || '')}" placeholder="name@company.co.uk"></label>
+      <label class="hm-f"><span class="hm-l">LinkedIn 주소</span><input class="hm-in ap-li" value="${esc(f.linkedin || '')}" placeholder="https://www.linkedin.com/in/…"></label>
+      <button class="btn btn-primary btn-sm" type="button" data-act="ap-add" ${data}${sheet ? '' : ' disabled'}>${sheet ? `“${esc(P.shortLabel(sheet))}” 탭에 추가` : '바이어 탭을 먼저 고르세요'}</button></div>`;
+  }
+  const apKeyForm = (data) => `<div class="ch-key"><p class="sub"><b>Apollo API 키</b>를 한 번 넣으면 팀 화면에서 바로 찾습니다. 찾기는 크레딧을 쓰지 않고, 정보 열기만 1크레딧입니다. 키는 서버에만 저장됩니다.</p>
+    <details class="more-d"><summary>키 받는 법</summary><ol class="ch-steps"><li>Apollo 로그인 → <b>Settings → Integrations → API</b> (<a class="link" href="https://docs.apollo.io/docs/create-api-key" target="_blank" rel="noopener noreferrer">안내 ↗</a>)</li>
+      <li><b>Create new key</b> → 이름(예: LactoKorea Buyer Desk) → 허용 기능에서 <b>People Search</b>와 <b>People Enrichment</b>를 켜기 (또는 master 키)</li><li>나온 키를 아래 칸에 붙여 넣고 저장</li></ol></details>
+    <div class="ch-keyrow"><input type="password" class="hm-in ch-keyin" autocomplete="off" spellcheck="false" placeholder="Apollo API 키" aria-label="Apollo API 키"><button class="btn btn-primary btn-sm" type="button" data-act="ap-key" ${data}>저장</button></div></div>`;
+  function apKeep(k) {
+    const box = [...document.querySelectorAll('.ap-form')].find((x) => x.dataset.k === k);
+    if (box && S.ap[k]) S.ap[k].form = {title: box.querySelector('.ap-title').value.trim(), email: box.querySelector('.ap-email').value.trim(), linkedin: box.querySelector('.ap-li').value.trim(), status: (S.ap[k].form || {}).status || ''};
+  }
+  async function apFind(el) {
+    const k = el.dataset.k, st = S.ap[k];
+    if (!chApi().apolloKey || (st.res && !st.err) || st.loading) return;
+    st.loading = true; st.err = ''; chRepaint();
+    try { st.res = await apiGet({action: 'apolloFind', person: el.dataset.nm, company: el.dataset.co, country: 'United Kingdom'}); }
+    catch (e) { st.err = e.message || String(e); st.res = {}; }
+    st.loading = false; apKeep(k); chRepaint();
+  }
+  async function apReveal(el) {
+    const k = el.dataset.k, st = S.ap[k];
+    if (!confirm(`Apollo 크레딧을 최대 1개 씁니다 (찾았을 때만 차감).\n${el.dataset.who} 정보를 열까요?`)) return;
+    el.disabled = true; el.textContent = '여는 중…';
+    try {
+      const r = await apiPost({action: 'apolloReveal', id: el.dataset.id}, 'Apollo에서 크레딧이 쓰였는지 확인해 주세요.');
+      st.used = r.used;
+      if (!r.found) { toast('Apollo에서 이 사람 정보를 찾지 못했습니다 (크레딧 0)', true); el.disabled = false; el.textContent = '정보 열기 · 1크레딧'; return; }
+      st.rev = st.rev || {}; st.rev[el.dataset.id] = r.person;
+      apKeep(k); const f = st.form || {};
+      st.form = {title: f.title || r.person.title || '', email: f.email || r.person.email || '', linkedin: f.linkedin || r.person.linkedin || '', status: r.person.emailStatus || ''};
+      toast(r.cached ? '6시간 안에 연 정보라 크레딧을 쓰지 않았습니다' : `정보를 열었습니다 · 크레딧 ${r.credits} 사용`);
+      chRepaint();
+    } catch (e) { toast(e.message || String(e), true); el.disabled = false; el.textContent = '정보 열기 · 1크레딧'; }
+  }
+  async function apAdd(el) {
+    const k = el.dataset.k, st = S.ap[k] || {}; apKeep(k);
+    const f = st.form || {}, sheet = apTargetSheet(), co = el.dataset.co;
+    if (!sheet) return toast('추가할 바이어 탭을 먼저 고르세요', true);
+    el.disabled = true;
+    try {
+      const r = await apiPost({action: 'addPerson', sheet, company: co, name: el.dataset.nm, title: f.title || el.dataset.role, email: f.email, linkedin: f.linkedin, emailStatus: f.status || '', country: 'United Kingdom',
+        note: `UK 수입사 · Companies House 등기 ${el.dataset.role}${f.email ? ' · 연락처 Apollo' : ''}`}, '시트에 들어갔는지 시트에서 확인해 주세요.');
+      toast(`${r.sheet} 탭 ${r.row}행에 ${r.filled ? '채웠습니다' : '추가했습니다'}`);
+      await reload(true);
+    } catch (e) { toast(e.message || String(e), true); }
+    el.disabled = false; chRepaint();
+  }
+  async function apSaveKey(el) {
+    const box = el.closest('.ch-key'), inp = box && box.querySelector('.ch-keyin'), key = inp ? inp.value.trim() : '';
+    if (!key) return toast('키를 붙여 넣어 주세요', true);
+    el.disabled = true; el.textContent = '확인 중…';
+    try {
+      await apiPost({action: 'setApolloKey', key}, '잠시 뒤 다시 열어 확인해 주세요.');
+      if (inp) inp.value = '';
+      S.data.api.apolloKey = true; toast('Apollo 키를 확인하고 저장했습니다 (크레딧 0)');
+      apFind(el);
+    } catch (e) { toast(e.message || String(e), true); el.disabled = false; el.textContent = '저장'; }
   }
   // 키 넣기: 대시보드에서 붙여 넣으면 서버가 시험 조회로 확인한 뒤 스크립트 속성에 저장합니다(화면·시트에는 남지 않음).
   const chKeyForm = (company, person) => `<div class="ch-key">
@@ -655,7 +765,7 @@
     } catch (e) { toast(e.message || String(e), true); el.disabled = false; el.textContent = '저장'; }
   }
   const ukRegBlock = (company) => `<div class="hm-detail ch-blk"><div class="hm-l">영국 법인 등기 <span class="muted">· Companies House</span></div>${ukRegBody(company, '', '')}</div>`;
-  const chCardInner = (r) => `<h3>영국 법인 등기 <span class="sub">Companies House</span></h3>${ukRegBody(r.company, r.name.replace(/\(.*?\)/g, '').trim(), r.title)}`;
+  const chCardInner = (r) => (S.apSheet = r.sheet, `<h3>영국 법인 등기 <span class="sub">Companies House</span></h3>${ukRegBody(r.company, r.name.replace(/\(.*?\)/g, '').trim(), r.title)}`);
 
   /* ---------- SIAL Paris 2026 바이어 (전시회 미팅 카탈로그 → 락토코리아 적합도 평가) ----------
      시트 탭 'SIAL Paris 2026 Top Buyer'(Top Buyer·VIP 리스트)와 'SIAL Paris 2026 Buyer'(카탈로그에서 새로 발굴)를 읽습니다.
@@ -747,18 +857,26 @@
         <p class="sub">${esc(r.period || '')} 누계, <b>이 회사가 수입한 모든 품목의 합계</b>입니다. 콜롬비아 공개 자료는 회사별 품목·원산지 금액을 나누어 주지 않습니다.</p>
         <div class="hm-l">상위 5개 수입 품목 (금액 순)</div><ol class="hm-subs">${(t.subs || []).map((c) => `<li${t.codes.includes(c) ? ' class="hl"' : ''}><span class="mono">${codeFmt(c)}</span>${t.codes.includes(c) ? ' <span class="pill new">검색 품목</span>' : ''}</li>`).join('')}</ol>${coRegHtml(cur, t)}</div>`;
     }
-    if (!det || det.loading) return `<div class="hm-detail"><span class="spin"></span> ${src === 'ca' ? '원산지 나라별 보고서를 하나씩 확인하는 중… (처음엔 최대 1분)' : '영국 세관 자료를 불러오는 중…'}</div>`;
-    if (det.err) return `<div class="hm-detail"><b>불러오지 못했습니다</b> <span class="sub">${esc(det.err)}</span></div>`;
+    if (!det || det.loading) return `<div class="hm-detail"><span class="spin"></span> ${src === 'ca' ? '원산지 나라별 보고서를 하나씩 확인하는 중… (처음엔 최대 1분)' : '영국 세관 자료를 불러오는 중…'}</div>${src === 'uk' ? ukRegBlock(t.name) : ''}`;
+    if (det.err) return `<div class="hm-detail"><b>불러오지 못했습니다</b> <span class="sub">${esc(det.err)}</span></div>${src === 'uk' ? ukRegBlock(t.name) : ''}`;
     const d = det.data;
     if (src === 'uk') {
       const months = []; for (let m = d.period.from; m <= d.period.to; m = (m % 100 === 12 ? m + 89 : m + 1)) months.push(m);
-      const prod = d.products.map((p) => `<tr><td class="mono">${codeFmt(p.code)}</td><td class="sub">${esc(p.desc)}</td><td class="n">${p.months.length}</td><td><span class="hm-strip">${months.map((m) => `<i class="${p.months.includes(m) ? 'on' : ''}" title="${String(m).replace(/(\d{4})(\d{2})/, '$1-$2')}"></i>`).join('')}</span></td></tr>`).join('');
+      const prodRow = (p) => `<tr><td class="mono">${codeFmt(p.code)}</td><td class="sub">${esc(p.desc)}</td><td class="n">${p.months.length}</td><td><span class="hm-strip">${months.map((m) => `<i class="${p.months.includes(m) ? 'on' : ''}" title="${String(m).replace(/(\d{4})(\d{2})/, '$1-$2')}"></i>`).join('')}</span></td></tr>`;
       const mk = d.market.map((m) => `<div class="hm-mkt"><div class="hm-l">영국 전체 ${esc(codeFmt(m.code))} 수입 시장 · ${fmt(m.countries)}개국 · <b>${gbp(m.total.value)}</b> / ${tons(m.total.kg)}</div>
         ${bars(m.top.slice(0, 6).map((x) => ({label: x.country, value: x.value, extra: tons(x.kg)})).concat(m.korea && m.krRank > 6 ? [{label: m.korea.country + ' (' + m.krRank + '위)', value: m.korea.value, extra: tons(m.korea.kg), hl: true}] : []).map((x) => Object.assign(x, {hl: x.hl || /korea/i.test(x.label)})), m.top[0] ? m.top[0].value : 0, gbp)}
         <p class="sub">${m.korea ? `한국산 ${gbp(m.korea.value)} · ${tons(m.korea.kg)} (${m.krRank}위, 점유율 ${(m.korea.value / m.total.value * 100).toFixed(2)}%)` : '한국산 수입 기록 없음'}</p></div>`).join('');
-      return `<div class="hm-detail"><div class="hm-l">이 회사가 ${String(d.period.from).replace(/(\d{4})(\d{2})/, '$1-$2')} ~ ${String(d.period.to).replace(/(\d{4})(\d{2})/, '$1-$2')}에 EU 밖에서 수입한 품목 ${fmt(d.productCount)}개 <span class="muted">(칸 = 달, 색칠 = 그달 수입)</span></div>
-        <div class="tw"><table class="plain hm-prod"><thead><tr><th>품목(CN8)</th><th>설명</th><th style="text-align:right">달 수</th><th>${months.length}개월</th></tr></thead><tbody>${prod}</tbody></table></div>
-        ${mk}<p class="sub">영국은 회사별 수입 금액·물량을 공개하지 않습니다. 회사 규모는 수입한 달 수·품목 수로, 시장 규모는 영국 전체 통계로 가늠합니다.</p></div>`;
+      const want = ((cur.res || {}).codes || []).map((c) => String(c).replace(/\D/g, '')).filter(Boolean);
+      const hit = (p) => want.some((c) => String(p.code).startsWith(c) || c.startsWith(String(p.code)));
+      const mine = d.products.filter(hit), per = `${String(d.period.from).replace(/(\d{4})(\d{2})/, '$1-$2')} ~ ${String(d.period.to).replace(/(\d{4})(\d{2})/, '$1-$2')}`;
+      const table = (list) => `<div class="tw"><table class="plain hm-prod"><thead><tr><th>품목(CN8)</th><th>설명</th><th style="text-align:right">달 수</th><th>${months.length}개월</th></tr></thead><tbody>${list.map(prodRow).join('')}</tbody></table></div>`;
+      const kr = d.market.map((m) => `${codeFmt(m.code)} ${m.korea ? '한국산 ' + m.krRank + '위' : '한국산 없음'}`).join(' · ');
+      return `<div class="hm-detail"><div class="hm-l">검색 품목 수입 · ${per} <span class="muted">(칸 = 달, 색칠 = 그달 수입)</span></div>
+        ${mine.length ? table(mine) : '<p class="sub">이 회사 수입 목록에 검색 품목 줄이 따로 없습니다. 아래 전체 목록을 펼쳐 보세요.</p>'}
+        ${ukRegBlock(t.name)}
+        <details class="more-d"><summary>전체 수입 품목 ${fmt(d.productCount)}개 보기</summary>${table(d.products)}</details>
+        ${mk ? `<details class="more-d"><summary>영국 전체 시장${kr ? ' · ' + esc(kr) : ''}</summary>${mk}</details>` : ''}
+        <p class="sub">영국은 회사별 수입 금액·물량을 공개하지 않습니다. 회사 규모는 수입한 달 수·품목 수로, 시장 규모는 영국 전체 통계로 가늠합니다.</p></div>`;
     }
     const items = d.items.map((it) => `<div class="hm-mkt"><div class="hm-l">캐나다 ${esc(codeFmt(it.code))} 수입 시장 (${esc(d.year)}) · 주요 수입사 ${fmt(it.majorImporters)}곳 · <b>${cad(it.total)}</b> · 이 회사 ${it.inAll ? '<span class="pill ok">전체 주요 수입사</span>' : '<span class="pill">전체 주요 수입사 아님</span>'}</div>
       ${it.memberOf.length ? `<p>이 회사가 <b>주요 수입사로 오른 원산지</b>: ${it.memberOf.map((c) => `<span class="pill ${/korea/i.test(c) ? 'new' : 'ok'}">${esc(c)}</span>`).join(' ')}</p>` : '<p class="sub">원산지별 주요 수입사 목록에는 없습니다.</p>'}
@@ -1314,6 +1432,12 @@
       case 'hm-src': { const h = hmState(); h.src = HM_SRC[el.dataset.k] ? el.dataset.k : 'uk'; renderDiscover(); break; }
       case 'hm-dian-refresh': hmDianRefresh(); break;
       case 'ch-key': chSaveKey(el); break;
+      case 'ap-open': { const k = el.dataset.k; S.ap[k] = S.ap[k] || {}; apKeep(k); S.ap[k].open = !S.ap[k].open; chRepaint(); if (S.ap[k].open) apFind(el); break; }
+      case 'ap-retry': { const st = S.ap[el.dataset.k]; if (st) { st.res = null; st.err = ''; } apFind(el); break; }
+      case 'ap-rev': apReveal(el); break;
+      case 'ap-use': { const k = el.dataset.k, st = S.ap[k], p = st && (st.rev || {})[el.dataset.id]; if (p) { st.form = {title: p.title || '', email: p.email || '', linkedin: p.linkedin || '', status: p.emailStatus || ''}; chRepaint(); } break; }
+      case 'ap-add': apAdd(el); break;
+      case 'ap-key': apSaveKey(el); break;
       case 'sial-tab': S.sf.tab = el.dataset.k === 'buyer' ? 'buyer' : 'top'; S.sf.n = 100; renderSial(); break;
       case 'sial-more': { S.sf.n += 100; const sh = sialSheet(S.sf.tab), el2 = $('#sial-res'); if (sh && el2) el2.innerHTML = sialResult(sh, S.sial[sh.name]); break; }
       case 'sial-retry': { const sh = sialSheet(S.sf.tab); if (sh) delete S.sial[sh.name]; renderSial(); break; }
