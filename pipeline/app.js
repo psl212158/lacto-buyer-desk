@@ -550,6 +550,10 @@
   const isUK = (country) => UK_RX.test(String(country || '').trim());
   // 등기 임원일 가능성이 높은 직책. 구매·카테고리 담당 직책은 임원 명단에 없는 것이 정상입니다.
   const OFFICER_TITLE = /director|owner|founder|\bceo\b|chief\s*executive|chair|president|partner|proprietor|secretary|\bpsc\b|대표|이사|사장/i;
+  // 최근 결산 유형 → 회사 규모 가늠 (영국 기준: 초소형 매출 £1m 이하, 소기업 £15m 이하, 중기업 £54m 이하 · 2025년 4월 개정)
+  const CH_ACC = {'micro-entity': ['초소형', '매출 £1m 이하'], small: ['소기업', '매출 £15m 이하'], 'total-exemption-small': ['소기업', '감사 면제'], 'total-exemption-full': ['소기업', '감사 면제'],
+    'unaudited-abridged': ['소기업', '요약 결산'], 'audited-abridged': ['소기업', '요약 결산'], medium: ['중기업', '매출 £54m 이하'], full: ['일반 결산', '중기업 이상일 수 있음'], group: ['그룹 연결', '모회사'],
+    dormant: ['휴면', '영업 활동 없음'], 'audit-exemption-subsidiary': ['자회사', '감사 면제'], 'filing-exemption-subsidiary': ['자회사', '제출 면제'], initial: ['첫 결산', ''], interim: ['중간 결산', ''], 'partial-exemption': ['일부 면제', '']};
   const CH_STATUS = {active: ['ok', '영업 중'], open: ['ok', '영업 중'], dissolved: ['bad', '해산'], liquidation: ['bad', '청산 중'], receivership: ['bad', '법정관리(receivership)'],
     administration: ['bad', '법정관리(administration)'], 'voluntary-arrangement': ['warn', '채무 조정 중'], 'insolvency-proceedings': ['bad', '도산 절차'],
     'converted-closed': ['bad', '전환·폐쇄'], removed: ['bad', '등기 말소'], closed: ['bad', '폐쇄'], registered: ['warn', '등록']};
@@ -600,21 +604,33 @@
     const alts = (r.alts || []).length ? `<details class="more-d"><summary>다른 후보 법인 ${r.alts.length}곳</summary><ul class="ch-l">${r.alts.map((a) => `<li><a class="link" href="${CH_WEB}/company/${encodeURIComponent(a.number)}" target="_blank" rel="noopener noreferrer">${esc(a.name)} ↗</a><span class="mono muted">${esc(a.number)}</span>${chStatus(a.status)}${a.address ? `<span class="sub">${esc(a.address)}</span>` : ''}${btn('ch-pin', '이 법인으로 보기', a.number)}</li>`).join('')}</ul></details>` : '';
     const unpin = pinned ? `<p class="sub">이 브라우저에서 회사번호 ${esc(pinned)}로 직접 골랐습니다. ${btn('ch-pin', '자동 선택으로', '')}</p>` : '';
     if (g.none) return `<p class="sub">등기부에서 “${esc(company)}”와 맞는 법인을 찾지 못했습니다. 상호(브랜드)와 등기 법인명이 다를 수 있습니다. <a class="link" href="${esc(r.search)}" target="_blank" rel="noopener noreferrer">Companies House에서 직접 찾기 ↗</a></p>${unpin}${alts}`;
-    const v = person ? chVerdict(r.match, title) : null;
-    const facts = [['등기 법인명', `${esc(g.name)} <span class="mono muted">${esc(g.number)}</span>`], ['법인 상태', chStatus(g.status) + (g.statusDetail ? ` <span class="sub">${esc(g.statusDetail)}</span>` : '')],
-      ['설립', esc(g.since || '—') + (g.ceased ? ` <span class="sub">· 종료 ${esc(g.ceased)}</span>` : '')],
-      ['업종 (SIC)', (g.sic || []).map((c) => `${esc(c)}${SIC_KO[c] ? ` <span class="muted">${SIC_KO[c]}</span>` : ''}`).join('<br>') || '—'],
-      ['최근 결산', esc(g.lastAccounts || '—') + (g.accountsOverdue ? ' <span class="pill warn">제출 지연</span>' : '')]]
-      .concat(v ? [['담당자 확인', `<span class="pill ${v[0]}">${esc(v[1])}</span>`]] : []);
-    const flags = [g.insolvency ? '<span class="pill bad">도산 이력 있음</span>' : '', g.liquidated ? '<span class="pill bad">청산 이력 있음</span>' : '', g.confirmationOverdue ? '<span class="pill warn">연례 확인서 지연</span>' : ''].filter(Boolean).join(' ');
-    const weak = r.score < 100 && !pinned ? `<p class="sub"><span class="pill warn">이름 일부만 일치</span> 시트 회사명과 등기 법인명이 정확히 같지 않습니다. 주소·임원을 보고 맞는 회사인지 확인하세요.</p>` : '';
+    const v = person ? chVerdict(r.match, title) : null, age = g.since ? Math.floor((Date.now() - Date.parse(g.since)) / 31557600000) : null;
+    const weak = r.score < 100 && !pinned;
+    // 한 줄 판정: 거래 상대로 문제될 것부터
+    const bad = [g.status && g.status !== 'active' ? (CH_STATUS[g.status] || g.status) : '', g.insolvency ? '도산 이력' : '', g.liquidated ? '청산 이력' : ''].filter(Boolean);
+    const warn = [g.accountsOverdue ? '결산 제출 지연' : '', g.confirmationOverdue ? '연례 확인서 지연' : '', g.accountsType === 'dormant' ? '휴면 법인(최근 결산)' : '', g.addressIssue ? (g.addressIssue === 'dispute' ? '등기 주소 분쟁' : '등기 주소로 우편 불가') : '',
+      age != null && age < 2 ? '설립 2년 미만' : '', weak ? '법인명 일부만 일치' : ''].filter(Boolean);
+    const verdict = bad.length ? `<span class="pill bad">주의</span> ${esc(bad.concat(warn).join(' · '))}`
+      : warn.length ? `<span class="pill warn">확인 필요</span> ${esc(warn.join(' · '))}`
+      : `<span class="pill ok">정상</span> 영업 중${age != null ? ` · 업력 ${age}년` : ''} · 결산 정상 제출`;
+    const sic = (g.sic || []).map((c) => SIC_KO[c] || c);
+    const facts = [['법인', `${esc(g.name)} <span class="mono muted">${esc(g.number)}</span>`],
+      ['업력', g.since ? `${esc(chYear(g.since))} 설립${age != null ? ` <span class="muted">· ${age}년</span>` : ''}` : '—'],
+      ['업종', esc(sic.slice(0, 2).join(', ') || '—')],
+      ['규모', g.accountsType ? (CH_ACC[g.accountsType] ? `${CH_ACC[g.accountsType][0]}${CH_ACC[g.accountsType][1] ? ` <span class="muted">· ${CH_ACC[g.accountsType][1]}</span>` : ''}` : esc(g.accountsType)) : '—'],
+      ['최근 결산', esc(g.lastAccounts || '—')]]
+      .concat(v ? [['담당자', `<span class="pill ${v[0]}">${esc(v[1])}</span>`]] : []);
     const offs = (g.officers || []).map((o) => `<li><b>${esc(o.name)}</b><span class="sub">${esc(CH_ROLE[o.role] || o.role)}${o.since ? ' · ' + esc(chYear(o.since)) + '부터' : ''}</span>${r.match && r.match.kind === 'officer' && r.match.name === o.name ? '<span class="pill ok">담당자</span>' : ''}</li>`).join('');
     const psc = (g.psc || []).map((x) => `<li><b>${esc(x.name)}</b><span class="sub">${x.kind === 'corporate' ? '법인' : '개인'}${x.since ? ' · ' + esc(chYear(x.since)) + '부터' : ''}</span></li>`).join('');
-    return `${weak}<div class="hm-kpis hm-reg">${facts.map(([k, val]) => `<div><span>${k}</span><b>${val}</b></div>`).join('')}</div>${flags ? `<p>${flags}</p>` : ''}
+    const more = `<details class="more-d"><summary>자세히 · 주소 · 임원 ${fmt(g.officerCount || 0)}명${psc ? ` · 실질지배자 ${(g.psc || []).length}` : ''}</summary>
       <p class="sub"><b>등기 주소</b> ${esc(g.address || '—')}</p>
-      <div class="hm-l">현직 임원 ${fmt(g.officerCount || 0)}명${g.officerCount > (g.officers || []).length ? ` <span class="muted">· 앞 ${(g.officers || []).length}명</span>` : ''}</div>${offs ? `<ul class="ch-l">${offs}</ul>` : '<p class="sub">등기된 현직 임원이 없습니다.</p>'}
-      ${psc ? `<div class="hm-l">실질지배자 (PSC)</div><ul class="ch-l">${psc}</ul>` : ''}
-      <p class="sub"><a class="link" href="${esc(g.link)}" target="_blank" rel="noopener noreferrer">등기부 열기 ↗</a> · Companies House 공개 자료 (서버가 6시간 동안 저장)${r.query && r.query !== company ? ` · 검색어 “${esc(r.query)}”` : ''}</p>${unpin}${alts}`;
+      ${g.charges ? '<p class="sub"><b>담보 설정</b> 있음 (은행 대출 등 · 영국 법인에 흔함, 그 자체로 위험 신호는 아님)</p>' : ''}
+      ${(g.prevNames || []).length ? `<p class="sub"><b>이전 상호</b> ${g.prevNames.map((x) => esc(x.name) + (x.until ? ` <span class="muted">(${esc(chYear(x.until))}까지)</span>` : '')).join(' · ')}</p>` : ''}
+      ${(g.sic || []).length ? `<p class="sub"><b>SIC</b> ${(g.sic || []).map((c) => esc(c) + (SIC_KO[c] ? ' ' + SIC_KO[c] : '')).join(' · ')}</p>` : ''}
+      ${offs ? `<ul class="ch-l">${offs}</ul>` : '<p class="sub">등기된 현직 임원이 없습니다.</p>'}${g.officerCount > (g.officers || []).length ? `<p class="sub muted">앞 ${(g.officers || []).length}명만 표시</p>` : ''}
+      ${psc ? `<div class="hm-l">실질지배자 (PSC)</div><ul class="ch-l">${psc}</ul>` : ''}</details>`;
+    return `<p class="ch-v">${verdict}</p><div class="hm-kpis hm-reg">${facts.map(([k, val]) => `<div><span>${k}</span><b>${val}</b></div>`).join('')}</div>${more}
+      <p class="sub"><a class="link" href="${esc(g.link)}" target="_blank" rel="noopener noreferrer">등기부 원문 ↗</a> · 영국 정부 등기부(실시간 공개 자료), 이 화면은 6시간마다 새로 확인${r.query && r.query !== company ? ` · 검색어 “${esc(r.query)}”` : ''}</p>${unpin}${alts}`;
   }
   // 키 넣기: 대시보드에서 붙여 넣으면 서버가 시험 조회로 확인한 뒤 스크립트 속성에 저장합니다(화면·시트에는 남지 않음).
   const chKeyForm = (company, person) => `<div class="ch-key">
