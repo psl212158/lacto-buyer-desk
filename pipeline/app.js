@@ -412,7 +412,8 @@
     tw: [['KR', '한국'], ['', '전체 나라'], ['日本', '일본'], ['中國', '중국'], ['泰國', '태국'], ['越南', '베트남'], ['美國', '미국']],
     jp: [['KR', '한국'], ['', '전체 나라'], ['中華人民共和国', '중국'], ['台湾', '대만'], ['タイ', '태국'], ['ベトナム', '베트남'], ['アメリカ', '미국']]
   };
-  const GL_WEB = {tw: 'https://fbfh.trade.gov.tw/fb/web/queryBasicf.do', ph: 'https://verification.fda.gov.ph/', twReg: 'https://findbiz.nat.gov.tw/fts/query/QueryBar/queryInit.do'};
+  const GL_WEB = {tw: 'https://fbfh.trade.gov.tw/fb/web/queryBasicf.do', ph: 'https://verification.fda.gov.ph/', twReg: 'https://findbiz.nat.gov.tw/fts/query/QueryBar/queryInit.do',
+    boft: 'https://www.trade.gov.tw/OpenData/getOpenData.aspx?oid=678DFEBC68102C72', boftInfo: 'https://data.gov.tw/dataset/79641'};
   // 영문 이름: 대만은 BOFT 공식 영문 상호가 이름(official), 그 밖의 한자·가나 이름은 서버가 붙인 번역(nameMt)
   const hasCjk = (s) => /[^\x00-\x7F]/.test(String(s || ''));
   const glEn = (t) => (hasCjk(t.name) ? t.nameMt || '' : t.name);
@@ -544,6 +545,7 @@
     bind('hm-uyorigin', 'change', (e) => { h.uyOrigin = e.target.value; });
     bind('hm-glorigin', 'change', (e) => { cur.origin = e.target.value; });
     bind('hm-q', 'input', (e) => { cur.q = e.target.value; if (h.src === 'ph') phBmSync(); });
+    bind('tw-boft', 'change', (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; twBoftImport(f); });
     bind('ph-paste', 'paste', (e) => { const txt = (e.clipboardData && e.clipboardData.getData('text')) || ''; if (/^\s*LKPH1/.test(txt)) setTimeout(() => phImport(txt), 0); });
     bind('hm-hide', 'change', (e) => { h.hideDup = e.target.checked; renderDiscover(); });
     bind('hm-live', 'change', (e) => { h.coLive = e.target.checked; renderDiscover(); });
@@ -1113,7 +1115,7 @@
     const files = src === 'jp' && m.files ? ` (${m.files.map((f) => esc(f.label || f.fy)).join(', ')})` : '';
     const noImp = src === 'jp' && m.noImporter ? ` · 수입자 이름이 없는 ${fmt(m.noImporter)}건은 검색에서 빠짐` : '';
     const co = src === 'tw' ? ((S.data.api || {}).glMeta || {}).twco : null;
-    const en = src !== 'tw' ? '' : co ? ` · 공식 영문 상호 ${fmt(co.rows)}곳 (BOFT)` : ' · 공식 영문 상호(BOFT)는 다음 GitHub 수집 때 함께 받습니다';
+    const en = src !== 'tw' ? '' : co ? ` · 공식 영문 상호 ${fmt(co.rows)}곳 (BOFT${co.via === 'browser' ? ' 파일' : ''} ${esc(String(co.fetchedAt || '').slice(0, 10))})` : ' · 공식 영문 상호는 아래 BOFT 파일을 넣으면 붙습니다';
     return `자료: ${span}${what}${files}${noImp} · 받은 때 ${esc(m.fetchedAt || '')}${m.via === 'github' ? ' (GitHub 경유)' : ''}${en}`;
   }
   function glFormHtml(h, cfg, cur, on, tabs) {
@@ -1130,6 +1132,13 @@
       </ol>
       <div class="ph-paste"><textarea id="ph-paste" class="hm-in" rows="2" placeholder="여기에 붙여넣기 (Ctrl+V · LKPH1 로 시작하는 글)"${dis}></textarea><button class="btn btn-sm btn-primary" type="button" data-act="ph-import"${on && !h.phImporting ? '' : ' disabled'}>${h.phImporting ? '<span class="spin"></span> 저장 중' : '저장하고 보기'}</button></div>
       <p class="sub">북마크바를 쓸 수 없으면 <button class="btn btn-sm" type="button" data-act="ph-code">콘솔용 코드 복사</button> → FDA 조회 화면에서 F12 → Console 탭에 붙여넣고 Enter (크롬이 막으면 먼저 allow pasting 입력). 검색어를 바꾸면 북마크바에 새로 끌어다 놓거나, FDA 화면에서 물어볼 때 고쳐 쓰면 됩니다.</p></div>`;
+    const bf = h.boft || {}, co = ((S.data.api || {}).glMeta || {}).twco;
+    const boft = src !== 'tw' ? '' : `<div class="ph-bm tw-boft"><div class="hm-l">공식 영문 상호 넣기 (BOFT 파일) <span class="muted">· 대만 무역서가 대시보드 서버를 막아 내 브라우저에서 받은 파일을 넣습니다 · 한 달에 한 번</span></div>
+      <ol class="ph-steps">
+        <li><a class="link" href="${GL_WEB.boft}" target="_blank" rel="noopener noreferrer">BOFT 수출입업체 파일 받기 ↗</a> <span class="muted">(약 100MB · companyData.zip 또는 .csv · 안 받아지면 <a class="link" href="${GL_WEB.boftInfo}" target="_blank" rel="noopener noreferrer">자료 안내 페이지 ↗</a>에서 다운로드)</span></li>
+        <li>받은 파일을 아래에서 고릅니다. 압축은 이 화면이 풀고, 약 37만 곳 가운데 시트의 대만 수입사만 골라 넣습니다 <span class="muted">(1분 안쪽 · 파일 자체는 어디에도 올라가지 않고, 고른 회사의 행만 시트로 갑니다)</span></li>
+      </ol>
+      <div class="ph-paste"><label class="btn btn-sm btn-primary${on && !bf.busy ? '' : ' disabled'}"><input type="file" id="tw-boft" accept=".zip,.csv,application/zip,text/csv" hidden${on && !bf.busy ? '' : ' disabled'}>${bf.busy ? '<span class="spin"></span> 넣는 중' : '파일 고르기'}</label><span class="sub" id="tw-boft-st">${esc(bf.msg || (co ? `지금 시트: 공식 영문 상호 ${fmt(co.rows)}곳 · ${co.fetchedAt || ''}` : '아직 넣은 적이 없습니다'))}</span></div></div>`;
     const chips = cfg.codes.length ? `<div class="hm-f"><span class="hm-l">${src === 'hk' ? '수입 분류 <span class="muted">· 등록 때 고른 분류 · 고르지 않으면 모든 분류</span>' : '품목 (HS) <span class="muted">· 고르지 않으면 모든 품목</span>'}</span><div class="chips">${cfg.codes.map(([c, l]) => `<label class="chk hm-c"><input type="checkbox" data-hm="code" value="${c}"${cur.codes.has(c) ? ' checked' : ''}${dis}><span>${esc(l)}</span></label>`).join('')}
       <input id="hm-custom" class="hm-in" type="text" placeholder="${esc(cfg.custom)}" value="${esc(cur.custom)}"${dis}></div></div>` : '';
     const origin = GL_ORIGINS[src] ? `<label class="hm-f"><span class="hm-l">원산지 (어느 나라 물건인가)</span><select id="hm-glorigin"${dis}>${GL_ORIGINS[src].map(([v, l]) => `<option value="${esc(v)}"${v === cur.origin ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : '';
@@ -1137,7 +1146,7 @@
     const kw = `<div class="hm-f"><span class="hm-l">회사명에 들어간 단어 <span class="muted">· 쉼표로 구분 · 비우면 전체${src === 'hk' ? ' · 영문·중문 이름 모두' : ''}</span></span>
       <div class="hm-kw"><input id="hm-kw" class="hm-in" type="text" value="${esc(cur.kw)}"${dis}>${src === 'hk' ? `<button class="btn btn-sm" type="button" data-act="hm-kw" data-v="kr"${dis}>한국 관련 단어</button><button class="btn btn-sm" type="button" data-act="hm-kw" data-v="asia"${dis}>아시아 식품 단어</button>` : ''}<button class="btn btn-sm" type="button" data-act="hm-kw" data-v=""${dis}>비우기</button></div></div>`;
     return `<section class="blk" aria-labelledby="h-hm"><div class="blk-h"><h2 id="h-hm">${cfg.title}</h2><p>${esc(cfg.note)}</p></div>
-      <div class="hm-form">${tabs}${bar}${evLine}${bm}${chips}
+      <div class="hm-form">${tabs}${bar}${evLine}${bm}${boft}${chips}
         <div class="hm-row">${origin}<label class="chk"><input type="checkbox" id="hm-hide"${h.hideDup ? ' checked' : ''}><span>시트에 이미 있는 회사 숨기기</span></label></div>
         ${q}${kw}
         <div class="hm-go"><button class="btn btn-primary" type="button" data-act="hm-search"${on && !h.loading && !h.refreshing ? '' : ' disabled'}>${h.loading ? `<span class="spin"></span> ${src === 'ph' || meta ? '검색 중' : '자료 받는 중 (처음 한 번)'}` : src === 'ph' ? '모아 둔 자료에서 검색' : '검색'}</button><span class="sub">${esc(cfg.foot)}</span></div>
@@ -1286,6 +1295,112 @@
       if (cur.res.meta && S.data.api) S.data.api.glMeta = Object.assign({}, S.data.api.glMeta, {[src]: cur.res.meta});
     } catch (e) { cur.err = e.message || String(e); cur.errCode = e.code || ''; cur.res = null; }
     h.loading = false;
+    if (S.page === 'discover') renderDiscover();
+  }
+  /* 대만 BOFT 출진구 업체 파일(약 100MB zip/csv)을 브라우저에서 줄 단위로 풀어, 시트의 TFDA 수입사 통일번호만 골라 glImport(twco)로 보냅니다.
+     zip 은 중앙 디렉터리에서 csv 항목을 찾아 DecompressionStream('deflate-raw')로 풉니다. 칸 순서는 tools/gl_feed.py BOFT_COLS 와 같습니다. */
+  const BOFT_COLS = ['統一編號', '廠商英文名稱', '廠商中文名稱', '英文營業地址', '中文營業地址', '代表人', '電話號碼', '傳真號碼', '進口資格', '出口資格', '原始登記日期'];
+  function csvRow(s) {
+    const out = []; let f = '', q = false;
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i];
+      if (q) { if (c === '"') { if (s[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+      else if (c === '"') q = true; else if (c === ',') { out.push(f); f = ''; } else f += c;
+    }
+    out.push(f);
+    return out;
+  }
+  async function boftStream(file) {
+    const sig = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+    if (!(sig[0] === 0x50 && sig[1] === 0x4b)) return {stream: file.stream(), size: file.size};
+    const tailLen = Math.min(file.size, 65557), tail = new DataView(await file.slice(file.size - tailLen).arrayBuffer());
+    let e = -1;
+    for (let i = tail.byteLength - 22; i >= 0; i--) if (tail.getUint32(i, true) === 0x06054b50) { e = i; break; }
+    if (e < 0) throw new Error('zip 파일이 끝까지 받아지지 않았습니다. 다시 받아 주세요.');
+    const cdSize = tail.getUint32(e + 12, true), cdOff = tail.getUint32(e + 16, true);
+    if (cdOff === 0xffffffff) throw new Error('이 zip 형식(4GB 이상용)은 풀지 못합니다. 압축을 풀어 csv 파일을 넣어 주세요.');
+    const cd = new DataView(await file.slice(cdOff, cdOff + cdSize).arrayBuffer()), dec = new TextDecoder();
+    let p = 0, ent = null;
+    while (p + 46 <= cd.byteLength && cd.getUint32(p, true) === 0x02014b50) {
+      const nl = cd.getUint16(p + 28, true), xl = cd.getUint16(p + 30, true), cl = cd.getUint16(p + 32, true);
+      const name = dec.decode(new Uint8Array(cd.buffer, cd.byteOffset + p + 46, nl));
+      if (!ent && /\.csv$/i.test(name)) ent = {name, method: cd.getUint16(p + 10, true), comp: cd.getUint32(p + 20, true), size: cd.getUint32(p + 24, true), off: cd.getUint32(p + 42, true)};
+      p += 46 + nl + xl + cl;
+    }
+    if (!ent) throw new Error('zip 안에 csv 파일이 없습니다. BOFT 수출입업체 파일(companyData.zip)인지 확인해 주세요.');
+    const lh = new DataView(await file.slice(ent.off, ent.off + 30).arrayBuffer());
+    if (lh.getUint32(0, true) !== 0x04034b50) throw new Error('zip 파일이 깨졌습니다. 다시 받아 주세요.');
+    const start = ent.off + 30 + lh.getUint16(26, true) + lh.getUint16(28, true);
+    let stream = file.slice(start, start + ent.comp).stream();
+    if (ent.method === 8) {
+      if (typeof DecompressionStream === 'undefined') throw new Error('이 브라우저는 zip을 풀지 못합니다. 파일을 더블클릭해 압축을 푼 뒤 companyData.csv 를 넣어 주세요 (크롬·엣지 최신판은 바로 됩니다).');
+      stream = stream.pipeThrough(new DecompressionStream('deflate-raw'));
+    } else if (ent.method !== 0) throw new Error('지원하지 않는 압축 방식입니다. 압축을 풀어 csv 파일을 넣어 주세요.');
+    return {stream, size: ent.size || ent.comp};
+  }
+  // ids 에 든 통일번호의 행만 BOFT_COLS 순서로 돌려줍니다. onProg(읽은 비율, 찾은 수)
+  async function boftPick(file, ids, onProg) {
+    const {stream, size} = await boftStream(file);
+    let read = 0;
+    const count = new TransformStream({transform(ch, c) { read += ch.byteLength; c.enqueue(ch); }});
+    const reader = stream.pipeThrough(count).pipeThrough(new TextDecoderStream('utf-8')).getReader();
+    const found = new Map();
+    let ix = null, rows = 0, buf = '', last = 0;
+    const line = (l) => {
+      if (l.endsWith('\r')) l = l.slice(0, -1);
+      if (!ix) {
+        const head = csvRow(l.replace(/^﻿/, '')).map((x) => x.trim());
+        const miss = BOFT_COLS.filter((c) => !head.includes(c));
+        if (miss.length) throw new Error('BOFT 수출입업체 파일이 아닙니다 (없는 칸: ' + miss.join(', ') + '). 위 ‘파일 받기’ 링크의 파일을 넣어 주세요.');
+        ix = BOFT_COLS.map((c) => head.indexOf(c));
+        return;
+      }
+      if (!l) return;
+      rows++;
+      const m = /^"?(\d{8})"?,/.exec(l);
+      if (!m || !ids.has(m[1]) || found.has(m[1])) return;
+      const r = csvRow(l);
+      found.set(m[1], ix.map((i) => String(r[i] == null ? '' : r[i]).trim()));
+    };
+    for (;;) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      buf += value;
+      const parts = buf.split('\n');
+      buf = parts.pop();
+      parts.forEach(line);
+      const now = Date.now();
+      if (now - last > 250) { last = now; onProg(size ? Math.min(read / size, 1) : 0, found.size); }
+    }
+    if (buf) line(buf);
+    if (!ix) throw new Error('파일이 비어 있습니다.');
+    return {recs: [...found.values()], rows};
+  }
+  async function twBoftImport(file) {
+    const h = hmState();
+    if (!file) return;
+    if (!(S.data.api && S.data.api.twcoFile)) return toast('Apps Script를 새 버전(16)으로 올리면 BOFT 파일 넣기가 켜집니다', true);
+    if (!/\.(zip|csv)$/i.test(file.name)) return toast('BOFT 파일(.zip 또는 .csv)을 골라 주세요', true);
+    const st = (msg) => { h.boft.msg = msg; const el = $('#tw-boft-st'); if (el) el.textContent = msg; };
+    h.boft = {busy: true, msg: '시트의 대만 수입사 목록을 읽는 중…'}; renderDiscover();
+    try {
+      const g = await apiGet({action: 'glIds', src: 'tw'});
+      const ids = new Set(g.ids);
+      st(`파일 읽는 중… (대만 수입사 ${fmt(ids.size)}곳을 찾습니다)`);
+      const {recs, rows} = await boftPick(file, ids, (r, n) => st(`파일 읽는 중 ${Math.round(r * 100)}% · 찾은 회사 ${fmt(n)}곳`));
+      if (!recs.length) throw new Error(`파일의 ${fmt(rows)}곳 가운데 시트의 대만 수입사가 한 곳도 없습니다. 최신 BOFT 파일인지 확인해 주세요.`);
+      st(`찾은 ${fmt(recs.length)}곳을 시트에 넣는 중…`);
+      const PART = 2000, n = Math.ceil(recs.length / PART);
+      let r = null;
+      for (let i = 0; i < n; i++) r = await apiPost({action: 'glImport', src: 'twco', via: 'browser', part: i, last: i === n - 1, total: rows, recs: recs.slice(i * PART, (i + 1) * PART)}, '시트의 ‘_TW 수출입업체(자동)’ 숨김 탭에 들어갔는지 확인해 주세요.');
+      if (r && r.meta && S.data.api) S.data.api.glMeta = Object.assign({}, S.data.api.glMeta, {twco: r.meta});
+      h.boft = {busy: false, msg: `넣었습니다 · 대만 수입사 ${fmt(ids.size)}곳 중 ${fmt(recs.length)}곳의 공식 영문 상호 (파일 전체 ${fmt(rows)}곳)`};
+      toast(`공식 영문 상호 ${fmt(recs.length)}곳을 시트에 넣었습니다`);
+      if (h.src === 'tw' && h.tw.res && S.page === 'discover') return glSearch();
+    } catch (e) {
+      h.boft = {busy: false, msg: '넣지 못했습니다: ' + (e.message || String(e))};
+      toast(e.code === 'no_data' ? '먼저 대만 검색을 한 번 해서 대만 자료를 시트에 받아 주세요' : (e.message || String(e)), true);
+    }
     if (S.page === 'discover') renderDiscover();
   }
   async function glRefresh() {
