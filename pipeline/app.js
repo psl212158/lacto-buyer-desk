@@ -389,7 +389,7 @@
     // 아래 넷은 통관 실적이 아닌 다른 공개 자료라 '근거(ev)'를 함께 보여 줍니다: try 수입 시도 · cap 수입 자격 · reg 판매 허가
     tw: {key: 'tw', api: 'gl', gl: true, ev: 'try', flag: '🇹🇼', ko: '대만', name: 'TFDA', title: '대만 수입사 찾기', note: '대만 식약서(TFDA) 수입 식품 검사 부적합 공개 자료 · 수시 갱신(2023년부터 누적) · 그 물건을 실제로 들여오려다 검사에서 걸린 수입사의 회사명·통일번호·주소·품목·사유',
       codes: [['1901', '1901 가루 조제품·믹스'], ['1902', '1902 면류'], ['1905', '1905 과자·빵'], ['2103', '2103 소스·조미료'], ['2106', '2106 기타 조제 식료품']], def: [], kw: '', q: '', origin: 'KR',
-      custom: '직접 입력 HS (예: 0902, 2005)', qLabel: '제품명·사유에 들어간 단어', qPh: '중국어로 (예: 粉, 麵, 醬, 泡菜, 年糕)', foot: 'TFDA 공개 자료(데이터 52번) · 인증·비용 없음 · 숨김 탭에 저장해 두고 7일마다 새로 받습니다'},
+      custom: '직접 입력 HS (예: 0902, 2005)', qLabel: '제품명·사유에 들어간 단어', qPh: '중국어로 (예: 粉, 麵, 醬, 泡菜, 年糕)', foot: 'TFDA 공개 자료(데이터 52번) · 인증·비용 없음 · 대만 서버가 구글 서버를 막아 GitHub가 매주 월요일 대신 받아 숨김 탭에 넣습니다'},
     jp: {key: 'jp', api: 'gl', gl: true, ev: 'try', flag: '🇯🇵', ko: '일본', name: 'MHLW', title: '일본 수입사 찾기', note: '후생노동성 수입 식품 위반 사례 · 매주 갱신(올해·작년 회계연도 엑셀) · 검역소 검사에서 걸린 물건의 수입자·품명·위반 내용',
       codes: [], def: [], kw: '', q: '', origin: 'KR',
       qLabel: '품명·위반 내용에 들어간 단어', qPh: '일본어로 (예: 粉, 麺, トッポッキ, キムチ, 冷凍)', foot: '후생노동성 공개 엑셀 · 인증·비용 없음 · 숨김 탭에 저장해 두고 7일마다 새로 받습니다'},
@@ -1018,12 +1018,13 @@
   const glOn = () => !!(S.data.api && S.data.api.gl);
   function glMetaLine(src, m) {
     if (src === 'ph') return '필리핀 FDA 조회를 검색어마다 바로 부릅니다 (같은 단어는 6시간 저장). 대시보드에서 막히면 오른쪽 FDA 조회 화면에서 같은 단어로 찾을 수 있습니다.';
-    if (!m) return `아직 ${HM_SRC[src].ko} 자료를 받지 않았습니다. 첫 검색 때 자동으로 받습니다 (10~40초).`;
+    if (!m) return src === 'tw' ? '아직 대만 자료가 시트에 없습니다. 첫 검색 때 받아 보고, 대만 서버가 막으면 GitHub가 대신 받아 넣습니다 (2~3분).'
+      : `아직 ${HM_SRC[src].ko} 자료를 받지 않았습니다. 첫 검색 때 자동으로 받습니다 (10~40초).`;
     const what = src === 'hk' ? `식품 수입업자 ${fmt(m.rows)}곳` : `${src === 'tw' ? '부적합' : '위반'} ${fmt(m.rows)}건`;
     const span = m.from ? `<b>${esc(m.from)} ~ ${esc(m.to)}</b> · ` : '';
     const files = src === 'jp' && m.files ? ` (${m.files.map((f) => esc(f.label || f.fy)).join(', ')})` : '';
     const noImp = src === 'jp' && m.noImporter ? ` · 수입자 이름이 없는 ${fmt(m.noImporter)}건은 검색에서 빠짐` : '';
-    return `자료: ${span}${what}${files}${noImp} · 받은 때 ${esc(m.fetchedAt || '')}`;
+    return `자료: ${span}${what}${files}${noImp} · 받은 때 ${esc(m.fetchedAt || '')}${m.via === 'github' ? ' (GitHub 경유)' : ''}`;
   }
   function glFormHtml(h, cfg, cur, on, tabs) {
     const src = h.src, dis = on ? '' : ' disabled', meta = ((S.data.api || {}).glMeta || {})[src], ev = GL_EV[cfg.ev];
@@ -1046,7 +1047,7 @@
   }
   function glResHtml(h, cfg, cur, sheetOpts) {
     const src = h.src;
-    if (cur.err) return `<section class="blk"><div class="empty"><b>검색하지 못했습니다</b><span>${esc(cur.err)}</span>${src === 'ph' ? `<a class="link" href="${GL_WEB.ph}" target="_blank" rel="noopener noreferrer">FDA 조회 화면에서 직접 찾기 ↗</a>` : ''}</div></section>`;
+    if (cur.err) return `<section class="blk"><div class="empty"><b>${cur.errCode === 'relay' ? '<span class="spin"></span> GitHub에서 자료를 받아 오는 중입니다' : '검색하지 못했습니다'}</b><span>${esc(cur.err)}</span>${src === 'ph' ? `<a class="link" href="${GL_WEB.ph}" target="_blank" rel="noopener noreferrer">FDA 조회 화면에서 직접 찾기 ↗</a>` : ''}</div></section>`;
     const r = cur.res;
     if (!r) return '';
     const list = r.traders.filter((t) => !(h.hideDup && t.status !== 'new'));
@@ -1128,12 +1129,12 @@
     if (src !== 'hk') p.q = cur.q;
     if (src === 'ph' && !cur.q.trim()) return toast('찾을 제품 단어를 넣어 주세요 (예: pancake mix, kimchi)', true);
     if (src === 'hk' && !p.classes && !cur.kw.trim()) return toast('홍콩 등록 수입업자는 수천 곳이라, 수입 분류를 고르거나 회사명 단어를 넣어 주세요', true);
-    h.loading = true; cur.err = ''; renderDiscover();
+    h.loading = true; cur.err = ''; cur.errCode = ''; renderDiscover();
     try {
       cur.res = await apiGet(p);
       cur.sel = new Set(); cur.open = null; cur.det = {};
       if (cur.res.meta && S.data.api) S.data.api.glMeta = Object.assign({}, S.data.api.glMeta, {[src]: cur.res.meta});
-    } catch (e) { cur.err = e.message || String(e); cur.res = null; }
+    } catch (e) { cur.err = e.message || String(e); cur.errCode = e.code || ''; cur.res = null; }
     h.loading = false;
     if (S.page === 'discover') renderDiscover();
   }
@@ -1144,7 +1145,7 @@
       const r = await apiPost({action: 'glRefresh', src}, '잠시 뒤 검색해 자료가 받아졌는지 확인해 주세요.');
       S.data.api.glMeta = Object.assign({}, S.data.api.glMeta, {[src]: r.meta});
       toast(`${HM_SRC[src].ko} 자료를 새로 받았습니다 · ${fmt(r.meta.rows)}${src === 'hk' ? '곳' : '건'}`);
-    } catch (e) { toast(e.message || String(e), true); }
+    } catch (e) { toast(e.message || String(e), e.code !== 'relay'); }
     h.refreshing = false;
     if (S.page === 'discover') renderDiscover();
   }
@@ -1353,7 +1354,7 @@
     catch (e) { throw new Error('데이터 주소에 연결하지 못했습니다.'); }
     const j = await res.json().catch(() => null);
     if (!j) throw new Error('JSON이 아닌 응답입니다 (HTTP ' + res.status + ').');
-    if (!j.ok) throw new Error(j.message || j.error || '요청이 실패했습니다.');
+    if (!j.ok) throw Object.assign(new Error(j.message || j.error || '요청이 실패했습니다.'), {code: j.error || ''});
     return j;
   }
   async function apiPost(body, check) {
@@ -1364,7 +1365,7 @@
     } catch (e) { throw new Error('데이터 주소에 연결하지 못했습니다. ' + check); }
     const j = await res.json().catch(() => null);
     if (!j) throw new Error('JSON이 아닌 응답입니다 (HTTP ' + res.status + '). ' + check);
-    if (!j.ok) throw new Error(j.message || j.error || '발송 요청이 실패했습니다.');
+    if (!j.ok) throw Object.assign(new Error(j.message || j.error || '발송 요청이 실패했습니다.'), {code: j.error || ''});
     return j;
   }
 
