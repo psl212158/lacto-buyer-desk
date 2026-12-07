@@ -386,20 +386,55 @@
     uy: {key: 'uy', api: 'uy', flag: '🇺🇾', ko: '우루과이', name: 'DUA', title: '우루과이 수입사 찾기', note: '우루과이 관세청 수입 신고(DUA) 건별 자료 · 매달 갱신 · 회사별·품목(NCM)별·원산지별 신고 금액(US$)과 순중량까지 공개 (GitHub에서 받아 시트 숨김 탭에 저장)',
       codes: [['1901', '1901 가루 조제품·믹스 전체'], ['190120', '1901.20 제과용 믹스'], ['190190', '1901.90 기타 가루 조제품'], ['2106', '2106 기타 조제 식료품'], ['1902', '1902 면류'], ['2103', '2103 소스·조미료']], def: ['1901'], kw: '',
       custom: '직접 입력 4~10자리 (예: 1905, 2104)', foot: '우루과이 관세청 공개 자료(법 19.438 제43조) · 인증·비용 없음 · 원자료는 숨김 탭에 저장해 두고 검색합니다'},
-    tw: {manual: true, flag: '🇹🇼', ko: '대만', name: 'BOFT', title: '대만 수출입 업체 등록 조회'}
+    // 아래 넷은 통관 실적이 아닌 다른 공개 자료라 '근거(ev)'를 함께 보여 줍니다: try 수입 시도 · cap 수입 자격 · reg 판매 허가
+    tw: {key: 'tw', api: 'gl', gl: true, ev: 'try', flag: '🇹🇼', ko: '대만', name: 'TFDA', title: '대만 수입사 찾기', note: '대만 식약서(TFDA) 수입 식품 검사 부적합 공개 자료 · 수시 갱신(2023년부터 누적) · 그 물건을 실제로 들여오려다 검사에서 걸린 수입사의 회사명·통일번호·주소·품목·사유',
+      codes: [['1901', '1901 가루 조제품·믹스'], ['1902', '1902 면류'], ['1905', '1905 과자·빵'], ['2103', '2103 소스·조미료'], ['2106', '2106 기타 조제 식료품']], def: [], kw: '', q: '', origin: 'KR',
+      custom: '직접 입력 HS (예: 0902, 2005)', qLabel: '제품명·사유에 들어간 단어', qPh: '중국어로 (예: 粉, 麵, 醬, 泡菜, 年糕)', foot: 'TFDA 공개 자료(데이터 52번) · 인증·비용 없음 · 숨김 탭에 저장해 두고 7일마다 새로 받습니다'},
+    jp: {key: 'jp', api: 'gl', gl: true, ev: 'try', flag: '🇯🇵', ko: '일본', name: 'MHLW', title: '일본 수입사 찾기', note: '후생노동성 수입 식품 위반 사례 · 매주 갱신(올해·작년 회계연도 엑셀) · 검역소 검사에서 걸린 물건의 수입자·품명·위반 내용',
+      codes: [], def: [], kw: '', q: '', origin: 'KR',
+      qLabel: '품명·위반 내용에 들어간 단어', qPh: '일본어로 (예: 粉, 麺, トッポッキ, キムチ, 冷凍)', foot: '후생노동성 공개 엑셀 · 인증·비용 없음 · 숨김 탭에 저장해 두고 7일마다 새로 받습니다'},
+    hk: {key: 'hk', api: 'gl', gl: true, ev: 'cap', flag: '🇭🇰', ko: '홍콩', name: 'FEHD', title: '홍콩 수입업자 찾기', note: '홍콩 식품환경위생서(FEHD/CFS) 식품 수입·유통업자 등록부 · 수시 갱신 · 등록한 수입 분류(예: C1C 밀가루·전분·믹스)로 거르고, 회사명·주소·전화까지 공개',
+      codes: [['C1C', 'C1C 밀가루·전분·믹스'], ['C1B', 'C1B 면류'], ['C12B', 'C12B 혼합 식품(수프·간편식)'], ['C12C', 'C12C 디저트·베이커리'], ['C13A', 'C13A 소스·장류'], ['C13B', 'C13B 소금·조미료']], def: ['C1C'], kw: 'korea, korean, 韓, 首爾, seoul, kimchi, 泡菜, k-food', q: '',
+      custom: '분류 직접 입력 (예: C12E, C10)', foot: 'CFS 공개 JSON · 인증·비용 없음 · 숨김 탭에 저장해 두고 7일마다 새로 받습니다'},
+    ph: {key: 'ph', api: 'gl', gl: true, ev: 'reg', flag: '🇵🇭', ko: '필리핀', name: 'FDA', title: '필리핀 수입·유통사 찾기', note: '필리핀 FDA 식품 제품 등록·영업 허가(LTO) 조회 · 실시간 · 제품명으로 찾으면 그 제품을 등록한 회사(수입품이면 현지 수입·유통사)와 영업 허가(수입·유통 여부, 주소)',
+      codes: [], def: [], kw: '', q: 'pancake mix, frying mix, tempura, kimchi, gochujang, tteokbokki, korean',
+      qLabel: '찾을 제품 단어 (영어, 쉼표로 구분, 최대 8개)', qPh: '예: pancake mix, kimchi, gochujang', foot: 'FDA 공개 조회(verification.fda.gov.ph) · 인증·비용 없음 · 같은 단어는 6시간 저장합니다'}
   };
-  const HM_MANUAL = {
-    tw: `<p>대만 경제부 무역서(BOFT)의 <b>수출입 업체 등록 시스템</b>에서 업체 이름(중·영문)·주소·연간 수출입 실적 구간을 볼 수 있습니다. HS 코드로 업체를 찾는 화면도 있지만 업체가 품목 공개를 신청한 경우만 나옵니다.</p>
-      <p><b>대시보드 자동 연동은 안 됩니다.</b> 조회 화면에 보안 확인(인증 문자)이 있어 프로그램으로 읽는 것을 막고 있습니다.</p>
-      <ul class="sec-list"><li>아래 링크에서 회사명이나 통일번호로 업체를 조회해 실적 구간과 영문명을 확인합니다.</li><li>전시회·Apollo로 찾은 대만 회사가 실제 수입 업체인지 확인하는 용도로 쓰기 좋습니다.</li></ul>
-      <p><a class="link" href="https://fbfh.trade.gov.tw/fb/web/queryBasicf.do" target="_blank" rel="noopener noreferrer">출진구창상 등기 조회 (BOFT) ↗</a></p>`
+  const HM_MANUAL = {}; // 자동 연동이 안 되는 자료를 안내만 하는 탭({manual: true})을 둘 때 씁니다
+  const GL_EV = {
+    try: ['warn', '근거: 수입 시도', '그 회사가 실제로 들여오려던 물건이 수입 검사에서 걸린 기록입니다. 그 품목을 수입한다는 강한 근거지만 통관 실적이 아니고 위반 이력이니, 연락할 때는 꺼내지 않는 편이 좋습니다.'],
+    cap: ['', '근거: 수입 자격', '식품 수입업자로 등록돼 있다는 기록입니다. 수입 금액·물량은 공개되지 않아, 등록한 수입 분류로 다루는 품목을 가늠합니다.'],
+    reg: ['new', '근거: 판매 허가', '필리핀에서 팔려고 FDA에 제품을 등록한 회사입니다. 수입품이면 등록 회사가 현지 수입·유통사입니다(현지 제조사일 수도 있으니 영업 허가의 활동을 보세요).']
   };
+  const GL_KR = HM_SRC.hk.kw; // '韓'은 韓國·韓式·南韓을 모두 잡지만 韓進(한진) 같은 이름도 걸립니다
+  const HK_ASIA = 'asia, asian, oriental, korea, japan, 韓國, 日本, 亞洲, 東方, 首爾, 泡菜, kimchi, sushi, noodle';
+  const GL_ORIGINS = {
+    tw: [['KR', '한국'], ['', '전체 나라'], ['日本', '일본'], ['中國', '중국'], ['泰國', '태국'], ['越南', '베트남'], ['美國', '미국']],
+    jp: [['KR', '한국'], ['', '전체 나라'], ['中華人民共和国', '중국'], ['台湾', '대만'], ['タイ', '태국'], ['ベトナム', '베트남'], ['アメリカ', '미국']]
+  };
+  const GL_WEB = {tw: 'https://fbfh.trade.gov.tw/fb/web/queryBasicf.do', ph: 'https://verification.fda.gov.ph/'};
+  // 홍콩 FEHD 수입 분류(등록 신청서 FEHB 246 기준)
+  const HK_CLASS = {C1: '곡물·곡물 가공품', C1A: '곡물·쌀·밀', C1B: '파스타·면류', C1C: '밀가루·전분·믹스', C1D: '아침 시리얼', C2: '과일·채소', C3: '생식용 수산물(회)', C4: '수산물', C5: '육류', C6: '달걀',
+    C7: '유제품', C8: '냉동 디저트', C9: '유지·드레싱', C10: '음료', C11: '당류·단 과자', C12: '조리·혼합 식품', C12A: '딤섬', C12B: '혼합 식품(수프·간편식)', C12C: '디저트·베이커리', C12D: '스낵(팽화류)', C12E: '스낵(기타)',
+    C13: '소스·조미료', C13A: '소스·간장·식초', C13B: '소금·조미료', C13C: '허브·향신료', C14: '한약재', C15: '영유아 식품', C16: '기타 식품'};
+  const hkLabel = (c) => HK_CLASS[c] || HK_CLASS[String(c).replace(/[A-H]$/, '')] || '';
+  // 부적합·위반 사유를 한국어 갈래로 (대만 '原因' 분류, 일본 '不適格内容' 문구 기준)
+  const GL_WHY = [
+    [/農藥|農薬|13条3項|ppm/, '잔류농약'], [/動物用藥|動物用医薬品|抗生物質|抗菌性物質/, '동물용 의약품'], [/重金屬|鎘|砷|汞|カドミウム|ヒ素|水銀|[^亜]鉛/, '중금속'],
+    [/防腐|甜味|漂白|著色|抗氧化|添加物|使用基準|二酸化硫黄|安息香酸|ソルビン酸|サッカリン|ポリソルベート|TBHQ|アゾルビン/, '식품첨가물'],
+    [/微生物|大腸|E\.?\s?coli|細菌|生菌|サルモネラ|リステリア|腸炎|沙門|李斯特/i, '미생물'], [/真菌毒素|黃麴|アフラトキシン|カビ毒/, '곰팡이 독소'],
+    [/腐敗|変敗|異臭|カビの発生|發霉/, '부패·변질'], [/容器|溶出|器具/, '용기·포장 시험'], [/放射|輻射|原子塵/, '방사능·방사선'], [/污染物質|汚染/, '오염 물질'], [/其他衛生/, '기타 위생']
+  ];
+  const glWhy = (s) => { const hit = GL_WHY.filter(([rx]) => rx.test(s)).map(([, k]) => k); return hit.length ? hit : ['기타']; };
+  const glWhyList = (recs) => [...new Set((recs || []).flatMap((x) => glWhy([x.reason, x.law].filter(Boolean).join(' '))))];
+  // 한국 식품 대기업의 현지 법인·관계사일 수 있는 이름 (경쟁사일 수 있어 표시만 합니다)
+  const KR_BIG = /\b(cj|nongshim|ottogi|samyang|daesang|pulmuone|lotte|paldo|binggrae|dongwon|sajo|coupang|nonghyup|bibigo|sempio|chung\s?jung\s?one|haitai|jongga)\b|農心|不倒翁|三養|大象|樂天|乐天|ロッテ|東遠|酷澎|農協|农协|オットギ|サムヤン|ビビゴ|宗家|海太|プルムウォン/i;
   const CA_ORIGINS = [['Korea', '한국'], ['', '전체 나라'], ['Japan', '일본'], ['China', '중국'], ['Thailand', '태국'], ['Vietnam', '베트남'], ['United States', '미국']];
   function hmState() {
     if (!S.hm) {
       const kf = S.data.sheets.find((x) => /k-?food/i.test(x.name)) || S.data.sheets[0];
-      const per = (k) => ({codes: new Set(HM_SRC[k].def), custom: '', kw: HM_SRC[k].kw, res: null, err: '', sel: new Set(), view: []});
-      S.hm = {src: 'uk', uk: per('uk'), ca: per('ca'), co: per('co'), uy: per('uy'), uyOrigin: '', months: 12, min: 1, origin: 'Korea', hideDup: false, loading: false, sheet: kf ? kf.name : '', busy: false};
+      const per = (k) => ({codes: new Set(HM_SRC[k].def), custom: '', kw: HM_SRC[k].kw, q: HM_SRC[k].q || '', origin: HM_SRC[k].origin || '', res: null, err: '', sel: new Set(), view: []});
+      S.hm = {src: 'uk', uk: per('uk'), ca: per('ca'), co: per('co'), uy: per('uy'), tw: per('tw'), jp: per('jp'), hk: per('hk'), ph: per('ph'), uyOrigin: '', months: 12, min: 1, origin: 'Korea', hideDup: false, loading: false, sheet: kf ? kf.name : '', busy: false};
     }
     return S.hm;
   }
@@ -410,7 +445,8 @@
     .replace(/[.,&/]+\s*$/, '').replace(/\s{2,}/g, ' ').trim();
   const liSearch = (company) => 'https://www.linkedin.com/search/results/companies/?keywords=' + encodeURIComponent(coName(company) || String(company || '').trim());
   const ymd = (v) => String(v).replace(/(\d{4})(\d{2})/, '$1-$2');
-  const candSrc = (c) => (/CID|캐나다/i.test(c.sheet) ? 'ca' : /DIAN|콜롬비아/i.test(c.sheet) ? 'co' : /DUA|우루과이/i.test(c.sheet) ? 'uy' : 'uk');
+  const candSrc = (c) => (/CID|캐나다/i.test(c.sheet) ? 'ca' : /DIAN|콜롬비아/i.test(c.sheet) ? 'co' : /DUA|우루과이/i.test(c.sheet) ? 'uy'
+    : /TFDA|대만/i.test(c.sheet) ? 'tw' : /MHLW|일본/i.test(c.sheet) ? 'jp' : /FEHD|홍콩/i.test(c.sheet) ? 'hk' : /FDA|필리핀/i.test(c.sheet) ? 'ph' : 'uk');
   const usd = (n) => 'US$' + (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : fmt(n));
   // 콜롬비아 회사 등기(상공회의소 RUES 공개 자료): 법정대표자·등기 상태. 이 공개 자료에는 이메일·전화가 없습니다.
   const CIIU_KO = {'4631': '식품 도매', '4632': '음료·담배 도매', '4690': '종합 도매', '4711': '식품 위주 종합 소매', '4645': '의약품·화장품 도매', '1089': '기타 식품 제조', '2100': '의약품 제조'};
@@ -437,7 +473,7 @@
       ${d.api && d.api.uyButton ? `<button class="btn btn-sm" type="button" data-act="hm-uy-refresh"${on && !h.refreshing ? '' : ' disabled'}>${h.refreshing ? '<span class="spin"></span> 요청 중' : '우루과이 최신 자료 받기'}</button>` : '<span class="sub">매달 6일 자동으로 받습니다 · 버튼은 GitHub 토큰을 넣으면 켜집니다</span>'}</div>` : '';
     const dianBar = h.src === 'co' ? `<div class="hm-data"><span>${meta ? `자료: <b>${esc(meta.period || meta.year)}</b> · 식품·농산물 수입사 ${fmt(meta.food)}곳 (전체 ${fmt(meta.importers)}곳) · 받은 때 ${esc(meta.fetchedAt)}` : '아직 DIAN 자료를 받지 않았습니다. 처음 한 번 받아야 검색할 수 있습니다.'}</span>
       <button class="btn btn-sm" type="button" data-act="hm-dian-refresh"${on && !h.refreshing ? '' : ' disabled'}>${h.refreshing ? '<span class="spin"></span> 받는 중 (1~2분)' : 'DIAN 최신 자료 받기'}</button></div>` : '';
-    const form = cfg.manual ? `<section class="blk" aria-labelledby="h-hm"><div class="blk-h"><h2 id="h-hm">${cfg.title}</h2><p>수동 확인용 · 대시보드 자동 연동 안 됨</p></div><div class="hm-form">${tabs}<div class="hm-manual">${HM_MANUAL[h.src]}</div></div></section>` : `<section class="blk" aria-labelledby="h-hm"><div class="blk-h"><h2 id="h-hm">${cfg.title}</h2><p>${esc(cfg.note)}</p></div>
+    const form = cfg.gl ? glFormHtml(h, cfg, cur, on, tabs) : cfg.manual ? `<section class="blk" aria-labelledby="h-hm"><div class="blk-h"><h2 id="h-hm">${cfg.title}</h2><p>수동 확인용 · 대시보드 자동 연동 안 됨</p></div><div class="hm-form">${tabs}<div class="hm-manual">${HM_MANUAL[h.src]}</div></div></section>` : `<section class="blk" aria-labelledby="h-hm"><div class="blk-h"><h2 id="h-hm">${cfg.title}</h2><p>${esc(cfg.note)}</p></div>
       <div class="hm-form">${tabs}${dianBar}${uyBar}
         <div class="hm-f"><span class="hm-l">품목</span><div class="chips">${cfg.codes.map(([c, l]) => `<label class="chk hm-c"><input type="checkbox" data-hm="code" value="${c}"${cur.codes.has(c) ? ' checked' : ''}${dis}><span>${esc(l)}</span></label>`).join('')}
           <input id="hm-custom" class="hm-in" type="text" inputmode="numeric" placeholder="${esc(cfg.custom)}" value="${esc(cur.custom)}"${dis}></div></div>
@@ -454,7 +490,8 @@
       </div></section>`;
 
     let res = '';
-    if (cfg.manual) res = '';
+    if (cfg.gl) res = glResHtml(h, cfg, cur, sheetOpts);
+    else if (cfg.manual) res = '';
     else if (cur.err) res = `<section class="blk"><div class="empty"><b>검색하지 못했습니다</b><span>${esc(cur.err)}</span></div></section>`;
     else if (cur.res) {
       const r = cur.res, list = r.traders.filter((t) => !(h.hideDup && t.status !== 'new') && !(h.src === 'co' && h.coLive && (cur.reg || {})[t.nit] && !coRegLive(cur.reg[t.nit])));
@@ -501,6 +538,8 @@
     bind('hm-min', 'change', (e) => { h.min = Number(e.target.value); });
     bind('hm-origin', 'change', (e) => { h.origin = e.target.value; });
     bind('hm-uyorigin', 'change', (e) => { h.uyOrigin = e.target.value; });
+    bind('hm-glorigin', 'change', (e) => { cur.origin = e.target.value; });
+    bind('hm-q', 'input', (e) => { cur.q = e.target.value; });
     bind('hm-hide', 'change', (e) => { h.hideDup = e.target.checked; renderDiscover(); });
     bind('hm-live', 'change', (e) => { h.coLive = e.target.checked; renderDiscover(); });
     bind('hm-sheet', 'change', (e) => { h.sheet = e.target.value; });
@@ -890,7 +929,8 @@
     cur.det = cur.det || {};
     if (cur.open && src === 'co' && t.nit && !(cur.reg || {})[t.nit]) hmCoReg(cur, [t.nit]);
     if (cur.open && src === 'uk') ukRegLoad(t.name, '');
-    if (cur.open && src !== 'co' && src !== 'uy' && !(cur.det[t.name] && !cur.det[t.name].err)) {
+    if (cur.open && src === 'ph') { renderDiscover(); await glDetail(cur, t); }
+    if (cur.open && src !== 'co' && src !== 'uy' && !HM_SRC[src].gl && !(cur.det[t.name] && !cur.det[t.name].err)) {
       cur.det[t.name] = {loading: true};
       renderDiscover();
       try {
@@ -905,6 +945,7 @@
   async function hmSearch() {
     const h = hmState(), cur = hmCur(), uk = h.src === 'uk', co = h.src === 'co' || h.src === 'uy';
     if (HM_SRC[h.src].manual) return;
+    if (HM_SRC[h.src].gl) return glSearch();
     const ok = uk ? [4, 6, 8] : co ? [4, 5, 6, 7, 8, 9, 10] : [6];
     const codes = [...cur.codes].concat(cur.custom.split(/[\s,;]+/).map((c) => c.replace(/\D/g, '')).filter((c) => ok.includes(c.length)));
     if (!codes.length) return toast(uk ? '품목을 하나 이상 고르거나 코드를 넣어 주세요' : '품목을 고르거나 HS 6자리 코드를 넣어 주세요', true);
@@ -942,8 +983,9 @@
     if (S.page === 'discover') renderDiscover();
   }
   function hmPicked() {
-    const cur = hmCur(), r = cur.res;
+    const h = hmState(), cur = hmCur(), r = cur.res;
     if (!r) return [];
+    if (HM_SRC[h.src].gl) return glPicked(h.src, cur, r);
     const per = r.source === 'uy' || r.source === 'dian' ? String(r.period || r.year) : r.source === 'cid' ? String(r.year || '') : `${ymd(r.period.from)} ~ ${ymd(r.period.to)}`;
     return r.traders.filter((t) => cur.sel.has(t.name)).map((t) => ({name: t.name, address: t.address, postcode: t.postcode, months: t.months, codes: t.codes, period: per, origin: r.origin || '',
       note: r.source === 'dian' ? `전체 수입액 CIF ${usd(t.cif)} · 신고 ${fmt(t.decl)}건${coRegNote(cur, t)}` : r.source === 'uy' ? `검색 품목 신고 금액 ${usd(t.cif)} · ${tons(t.kg)} · 신고 ${fmt(t.decl)}건 · 원산지 ${(t.origins || []).slice(0, 3).join('/')}` : ''}));
@@ -968,6 +1010,161 @@
     } catch (e) { toast(e.message || String(e), true); }
     h.refreshing = false;
     if (S.page === 'discover') renderDiscover();
+  }
+
+  /* ---------- 발굴: 대만(TFDA) · 일본(MHLW) · 홍콩(FEHD) · 필리핀(FDA) ----------
+     서버 action=gl&src=… 가 공개 자료를 읽어 수입사별로 묶어 줍니다. 대만·일본·홍콩은 원자료를 시트 숨김 탭에 두고 7일마다 새로 받고,
+     필리핀은 FDA 조회를 검색어마다 부릅니다. 회사 상세(필리핀만 서버 다시 조회)는 검색 결과에 담긴 기록으로 그립니다. */
+  const glOn = () => !!(S.data.api && S.data.api.gl);
+  function glMetaLine(src, m) {
+    if (src === 'ph') return '필리핀 FDA 조회를 검색어마다 바로 부릅니다 (같은 단어는 6시간 저장). 대시보드에서 막히면 오른쪽 FDA 조회 화면에서 같은 단어로 찾을 수 있습니다.';
+    if (!m) return `아직 ${HM_SRC[src].ko} 자료를 받지 않았습니다. 첫 검색 때 자동으로 받습니다 (10~40초).`;
+    const what = src === 'hk' ? `식품 수입업자 ${fmt(m.rows)}곳` : `${src === 'tw' ? '부적합' : '위반'} ${fmt(m.rows)}건`;
+    const span = m.from ? `<b>${esc(m.from)} ~ ${esc(m.to)}</b> · ` : '';
+    const files = src === 'jp' && m.files ? ` (${m.files.map((f) => esc(f.label || f.fy)).join(', ')})` : '';
+    const noImp = src === 'jp' && m.noImporter ? ` · 수입자 이름이 없는 ${fmt(m.noImporter)}건은 검색에서 빠짐` : '';
+    return `자료: ${span}${what}${files}${noImp} · 받은 때 ${esc(m.fetchedAt || '')}`;
+  }
+  function glFormHtml(h, cfg, cur, on, tabs) {
+    const src = h.src, dis = on ? '' : ' disabled', meta = ((S.data.api || {}).glMeta || {})[src], ev = GL_EV[cfg.ev];
+    const bar = `<div class="hm-data"><span>${glMetaLine(src, meta)}</span>${src === 'ph'
+      ? `<a class="link" href="${GL_WEB.ph}" target="_blank" rel="noopener noreferrer">FDA 조회 화면 ↗</a>`
+      : `<button class="btn btn-sm" type="button" data-act="hm-gl-refresh"${on && !h.refreshing && !h.loading ? '' : ' disabled'}>${h.refreshing ? '<span class="spin"></span> 받는 중 (최대 1분)' : `${cfg.ko} 최신 자료 받기`}</button>`}</div>`;
+    const evLine = `<div class="hm-ev"><span class="pill ${ev[0]}">${ev[1]}</span><span class="sub">${ev[2]}</span></div>`;
+    const chips = cfg.codes.length ? `<div class="hm-f"><span class="hm-l">${src === 'hk' ? '수입 분류 <span class="muted">· 등록 때 고른 분류 · 고르지 않으면 모든 분류</span>' : '품목 (HS) <span class="muted">· 고르지 않으면 모든 품목</span>'}</span><div class="chips">${cfg.codes.map(([c, l]) => `<label class="chk hm-c"><input type="checkbox" data-hm="code" value="${c}"${cur.codes.has(c) ? ' checked' : ''}${dis}><span>${esc(l)}</span></label>`).join('')}
+      <input id="hm-custom" class="hm-in" type="text" placeholder="${esc(cfg.custom)}" value="${esc(cur.custom)}"${dis}></div></div>` : '';
+    const origin = GL_ORIGINS[src] ? `<label class="hm-f"><span class="hm-l">원산지 (어느 나라 물건인가)</span><select id="hm-glorigin"${dis}>${GL_ORIGINS[src].map(([v, l]) => `<option value="${esc(v)}"${v === cur.origin ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : '';
+    const q = cfg.qLabel ? `<div class="hm-f"><span class="hm-l">${esc(cfg.qLabel)}${src === 'ph' ? '' : ' <span class="muted">· 쉼표로 구분 · 비우면 전체</span>'}</span><div class="hm-kw"><input id="hm-q" class="hm-in" type="text" value="${esc(cur.q)}" placeholder="${esc(cfg.qPh)}"${dis}>${src === 'ph' ? `<button class="btn btn-sm" type="button" data-act="hm-q" data-v="def"${dis}>한국 식품 단어</button>` : ''}<button class="btn btn-sm" type="button" data-act="hm-q" data-v=""${dis}>비우기</button></div></div>` : '';
+    const kw = `<div class="hm-f"><span class="hm-l">회사명에 들어간 단어 <span class="muted">· 쉼표로 구분 · 비우면 전체${src === 'hk' ? ' · 영문·중문 이름 모두' : ''}</span></span>
+      <div class="hm-kw"><input id="hm-kw" class="hm-in" type="text" value="${esc(cur.kw)}"${dis}>${src === 'hk' ? `<button class="btn btn-sm" type="button" data-act="hm-kw" data-v="kr"${dis}>한국 관련 단어</button><button class="btn btn-sm" type="button" data-act="hm-kw" data-v="asia"${dis}>아시아 식품 단어</button>` : ''}<button class="btn btn-sm" type="button" data-act="hm-kw" data-v=""${dis}>비우기</button></div></div>`;
+    return `<section class="blk" aria-labelledby="h-hm"><div class="blk-h"><h2 id="h-hm">${cfg.title}</h2><p>${esc(cfg.note)}</p></div>
+      <div class="hm-form">${tabs}${bar}${evLine}${chips}
+        <div class="hm-row">${origin}<label class="chk"><input type="checkbox" id="hm-hide"${h.hideDup ? ' checked' : ''}><span>시트에 이미 있는 회사 숨기기</span></label></div>
+        ${q}${kw}
+        <div class="hm-go"><button class="btn btn-primary" type="button" data-act="hm-search"${on && !h.loading && !h.refreshing ? '' : ' disabled'}>${h.loading ? `<span class="spin"></span> ${src === 'ph' || meta ? '검색 중' : '자료 받는 중 (처음 한 번)'}` : '검색'}</button><span class="sub">${esc(cfg.foot)}</span></div>
+      </div></section>`;
+  }
+  function glResHtml(h, cfg, cur, sheetOpts) {
+    const src = h.src;
+    if (cur.err) return `<section class="blk"><div class="empty"><b>검색하지 못했습니다</b><span>${esc(cur.err)}</span>${src === 'ph' ? `<a class="link" href="${GL_WEB.ph}" target="_blank" rel="noopener noreferrer">FDA 조회 화면에서 직접 찾기 ↗</a>` : ''}</div></section>`;
+    const r = cur.res;
+    if (!r) return '';
+    const list = r.traders.filter((t) => !(h.hideDup && t.status !== 'new'));
+    const n = {new: 0, candidate: 0, buyer: 0}; r.traders.forEach((t) => { n[t.status]++; });
+    const org = ((GL_ORIGINS[src] || []).find(([v]) => v === r.origin) || [0, r.origin])[1];
+    const span = r.meta && r.meta.from ? `${esc(r.meta.from)} ~ ${esc(r.meta.to)} · ` : '';
+    const head = src === 'tw' ? `${span}원산지 ${esc(org || '전체')} · ${r.codes.length ? 'HS ' + r.codes.map(esc).join(', ') : '모든 품목'}${r.q ? ' · 단어 ' + esc(r.q) : ''} · 부적합 ${fmt(r.records)}건 · 수입사 ${fmt(r.total)}곳`
+      : src === 'jp' ? `${span}원산지 ${esc(org || '전체')}${r.q ? ' · 단어 ' + esc(r.q) : ''} · 위반 ${fmt(r.records)}건 · 수입자 ${fmt(r.total)}곳${r.hidden ? ` · 수입자 이름이 공개되지 않은 ${fmt(r.hidden)}건 제외` : ''}`
+      : src === 'hk' ? `수입 분류 ${r.classes.length ? r.classes.map((c) => esc(c + ' ' + hkLabel(c))).join(', ') : '전체'} · 등록 수입업자 ${fmt(r.records)}곳 중 회사명 조건에 맞는 ${fmt(r.total)}곳`
+      : `검색어 ${r.terms.map(esc).join(', ')} · 제품 등록·영업 허가가 나온 회사 ${fmt(r.total)}곳`;
+    const more = r.shown < r.total ? ` · 위쪽 ${fmt(r.shown)}곳만 보여 줌` : '';
+    const sorted = src === 'hk' ? '이름 순' : src === 'ph' ? '검색어를 많이 맞힌 순' : '최근 기록 순';
+    const idLabel = src === 'tw' ? '통일번호 ' : src === 'hk' ? '등록번호 ' : '';
+    const rows = list.map((t, i) => {
+      const big = KR_BIG.test(t.name + ' ' + (t.nameAlt || '')) ? ' <span class="pill warn" data-tip="한국 식품 대기업의 현지 법인·관계사일 수 있습니다. 경쟁사이거나 본사와 거래해야 할 수 있으니 확인하세요.">한국 기업 계열?</span>' : '';
+      const sub = [t.nameAlt, t.address, t.id ? idLabel + t.id : '', t.phone ? '전화 ' + t.phone : '', src === 'ph' ? t.postcode : ''].filter(Boolean).map(esc).join(' · ');
+      const why = src === 'tw' || src === 'jp' ? glWhyList(t.recs) : [];
+      const ev = src === 'hk' ? `분류 ${fmt(t.classes.length)}개${t.dist ? `<div class="sub">유통 분류 ${fmt(t.dist)}개</div>` : ''}`
+        : src === 'ph' ? `제품 ${fmt(t.n)}개${t.lto && t.lto.length ? `<div class="sub">영업 허가 ${fmt(t.lto.length)}건</div>` : ''}${t.last ? `<div class="sub">최근 ${esc(t.last)}</div>` : ''}`
+        : `${fmt(t.n)}건<div class="sub">최근 ${esc(t.last)}</div><div class="sub">${why.map(esc).join('·')}</div>`;
+      const items = src === 'hk' ? t.codes.slice(0, 4).map((c) => `<span class="mono">${esc(c)}</span> ${esc(hkLabel(c))}`).join('<br>') + (t.codes.length > 4 ? `<br><span class="muted">외 ${t.codes.length - 4}개</span>` : '')
+        : src === 'ph' ? t.terms.map(esc).join(', ') + (t.brands.length ? `<div class="muted">브랜드 ${esc(t.brands.slice(0, 3).join(', '))}</div>` : '')
+        : t.products.slice(0, 3).map(esc).join('<br>') + (src === 'tw' && t.codes.length ? `<div class="mono muted">${t.codes.slice(0, 3).map(codeFmt).join(' ')}</div>` : '');
+      return `<tr><td><input type="checkbox" data-hm="pick" value="${i}" aria-label="${esc(t.name)} 선택"${t.status === 'buyer' ? ' disabled' : ''}${cur.sel.has(t.name) ? ' checked' : ''}></td>
+        <td><button type="button" class="hm-name" data-act="hm-detail" data-i="${i}" aria-expanded="${cur.open === t.name}">${esc(t.name)} <span class="hm-more">${cur.open === t.name ? '접기 ▲' : (src === 'hk' ? '등록 정보 ▼' : '기록 보기 ▼')}</span></button>${big}<div class="sub">${sub}</div></td>
+        <td class="n">${ev}</td><td class="sub">${items}</td>
+        <td><span class="pill ${HM_STATUS[t.status][0]}"${t.match ? ` data-tip="${esc(t.match)}"` : ''}>${HM_STATUS[t.status][1]}</span></td>
+        <td><a class="link" href="${liSearch(t.name)}" target="_blank" rel="noopener noreferrer" data-tip="LinkedIn에서 회사명으로 회사를 찾습니다. 회사 페이지의 ‘직원’ 탭에서 구매·수입 담당자를 고르세요.">LinkedIn 회사 찾기 ↗</a></td></tr>
+        ${cur.open === t.name ? `<tr class="hm-det"><td></td><td colspan="5">${glDetailHtml(src, t, cur)}</td></tr>` : ''}`;
+    }).join('');
+    cur.view = list;
+    const evCol = src === 'hk' ? '등록 분류' : src === 'ph' ? '등록 제품' : (src === 'tw' ? '부적합' : '위반') + ' · 사유';
+    const itemCol = src === 'hk' ? '검색 분류' : src === 'ph' ? '맞힌 검색어' : '품명';
+    return `<section class="blk" aria-labelledby="h-hmr"><div class="blk-h"><h2 id="h-hmr">검색 결과 · ${cfg.flag} ${cfg.ko} <span class="pill ${GL_EV[cfg.ev][0]}">${GL_EV[cfg.ev][1]}</span></h2><p>${head}${more} (${sorted} · 새 회사 ${fmt(n.new)} · 후보 탭 ${fmt(n.candidate)} · 바이어 시트 ${fmt(n.buyer)})${r.notes && r.notes.length ? ' · ' + r.notes.map(esc).join(' · ') : ''}</p></div>
+      <div class="sendbar hm-bar"><div class="sb-t"><p>선택 <b id="hm-n">${cur.sel.size}</b>곳 · 이미 시트에 있는 회사는 서버가 다시 확인해 건너뜁니다</p></div>
+        <div class="sb-a"><button class="btn btn-sm" type="button" data-act="hm-all">새 회사 모두 선택</button><button class="btn" type="button" data-act="hm-add" data-target="candidates"${h.busy ? ' disabled' : ''}>후보 탭에 추가</button>
+        <select id="hm-sheet" aria-label="추가할 바이어 탭">${sheetOpts}</select><button class="btn btn-primary" type="button" data-act="hm-add" data-target="buyers"${h.busy ? ' disabled' : ''}>바이어 탭에 추가</button></div></div>
+      ${list.length ? `<div class="tw"><table class="plain hm-t"><thead><tr><th></th><th>회사 · 주소</th><th style="text-align:right">${evCol}</th><th>${itemCol}</th><th>시트</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+        : `<div class="empty"><b>조건에 맞는 회사가 없습니다</b><span>${src === 'ph' ? '검색어를 더 짧게(예: kimchi, mix) 바꿔 보세요.' : src === 'hk' ? '회사명 단어를 비우거나 분류를 늘려 보세요.' : '원산지를 “전체 나라”로 바꾸거나 품목·단어 조건을 비워 보세요.'}</span></div>`}</section>`;
+  }
+  function glDetailHtml(src, t, cur) {
+    const ext = (href, label) => `<a class="link" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`;
+    const google = 'https://www.google.com/search?q=' + encodeURIComponent(t.name + (t.id && src === 'tw' ? ' ' + t.id : ''));
+    if (src === 'tw' || src === 'jp') {
+      const why = {}; t.recs.forEach((x) => glWhy([x.reason, x.law].filter(Boolean).join(' ')).forEach((k) => { why[k] = (why[k] || 0) + 1; }));
+      const kpi = `<div class="hm-kpis hm-reg"><div><span>${src === 'tw' ? '부적합' : '위반'} 기록</span><b>${fmt(t.n)}건</b></div><div><span>기간</span><b>${esc(t.first)}${t.first !== t.last ? ' ~ ' + esc(t.last) : ''}</b></div>
+        <div><span>원산지</span><b>${esc((t.origins || []).join(', ') || '—')}</b></div>${src === 'tw' ? `<div><span>통일번호</span><b class="mono">${esc(t.id || '—')}</b></div>` : `<div><span>검역소</span><b>${esc((t.ports || []).join(', ') || '—')}</b></div>`}</div>`;
+      const whyLine = `<p>사유 갈래: ${Object.entries(why).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="pill">${esc(k)} ${v}</span>`).join(' ')}</p>`;
+      const table = src === 'tw'
+        ? `<div class="tw"><table class="plain hm-prod"><thead><tr><th>발표일</th><th>품명 · 상표</th><th>사유</th><th>검출 내용</th><th>제조·수출사</th><th>HS</th></tr></thead><tbody>${t.recs.map((x) => `<tr><td class="mono">${esc(x.date)}</td><td>${esc(x.product)}${x.brand ? `<div class="sub">${esc(x.brand)}</div>` : ''}${x.weight ? `<div class="sub">${esc(x.weight)}</div>` : ''}</td><td class="sub">${esc(x.reason)}<div><span class="pill">${esc(glWhy(x.reason).join('·'))}</span></div></td><td class="sub">${esc(x.detail)}</td><td class="sub">${esc(x.maker)}</td><td class="mono sub">${esc(x.code)}</td></tr>`).join('')}</tbody></table></div>`
+        : `<div class="tw"><table class="plain hm-prod"><thead><tr><th>공표일</th><th>품명</th><th>위반 내용</th><th>원인 · 조치</th><th>제조자</th></tr></thead><tbody>${t.recs.map((x) => `<tr><td class="mono">${esc(x.date)}</td><td>${esc(x.product)}<div class="sub">${esc(x.origin)}</div></td><td class="sub">${esc(x.reason)}<div class="muted">${esc(x.law)}</div><div><span class="pill">${esc(glWhy([x.reason, x.law].join(' ')).join('·'))}</span></div></td><td class="sub">${esc(x.cause)}${x.action ? `<div class="muted">${esc(x.action)}</div>` : ''}</td><td class="sub">${esc(x.maker)}${x.shipper && x.shipper !== x.maker ? `<div class="muted">선적 ${esc(x.shipper)}</div>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+      const links = src === 'tw' ? `${ext(GL_WEB.tw, 'BOFT 수출입 업체 조회 (통일번호로 실적 구간 확인)')} · ${ext(google, '웹 검색')}` : ext(google, '웹 검색');
+      return `<div class="hm-detail">${kpi}${whyLine}${table}<p class="sub">${links}${t.n > t.recs.length ? ` · 최근 ${t.recs.length}건만 보여 줍니다` : ''}</p>
+        <p class="sub">${src === 'tw' ? '대만 TFDA가 공개한 수입 검사 부적합 기록입니다. 같은 수입사가 들여온 다른 물건은 검사를 통과했을 수 있고, 이 목록에는 나오지 않습니다.' : '후생노동성이 공개한 수입 식품 위반 사례입니다. 수입자 이름이 빈 건은 이 목록에 묶이지 않습니다.'}</p></div>`;
+    }
+    if (src === 'hk') {
+      return `<div class="hm-detail"><div class="hm-kpis hm-reg"><div><span>등록번호</span><b class="mono">${esc(t.id || '—')}</b></div><div><span>전화</span><b>${esc(t.phone || '—')}</b></div><div><span>수입 분류</span><b>${fmt(t.classes.length)}개</b></div><div><span>유통 분류</span><b>${fmt(t.dist || 0)}개</b></div></div>
+        ${t.nameAlt ? `<p>중문 상호: <b>${esc(t.nameAlt)}</b></p>` : ''}
+        <p class="sub">${esc(t.address || '')}${t.addressAlt ? `<br>${esc(t.addressAlt)}` : ''}</p>
+        <div class="hm-l">등록한 수입 분류</div><p>${t.classes.map((c) => `<span class="pill${t.codes.includes(c) ? ' new' : ''}">${esc(c)} ${esc(hkLabel(c))}</span>`).join(' ')}</p>
+        <p class="sub">${t.address ? ext('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(t.address), '지도에서 주소 보기') + ' · ' : ''}${ext(google, '웹 검색')} · 홍콩 식품 수입·유통업자 등록부(식품안전조례 제612장)입니다. 실제 수입 품목·물량은 공개되지 않으니, 분류가 넓고 많을수록 종합 수입상일 가능성이 큽니다.</p></div>`;
+    }
+    const det = (cur.det || {})[t.name], d = det && det.data;
+    const prods = d ? d.products : t.recs, lto = d ? d.lto : (t.lto || []);
+    const ltoTable = lto.length ? `<div class="hm-l">영업 허가(LTO) ${fmt(lto.length)}건</div><div class="tw"><table class="plain hm-prod"><thead><tr><th>상호</th><th>주 활동 · 추가 활동</th><th>주소 · 지역</th><th>상태 · 유효기간</th></tr></thead><tbody>${lto.map((l) => `<tr><td>${esc(l.name)}${l.owner && l.owner !== l.name ? `<div class="sub">${esc(l.owner)}</div>` : ''}<div class="mono sub">${esc(l.no)}</div></td><td class="sub">${esc(l.activity)}${l.more && l.more !== 'N/A' ? `<div class="muted">${esc(l.more)}</div>` : ''}</td><td class="sub">${esc(l.address)}<div class="muted">${esc(l.region)}</div></td><td class="sub">${esc(l.status)}<div class="muted">${esc(l.until)}</div></td></tr>`).join('')}</tbody></table></div>` : '';
+    const prodTable = `<div class="hm-l">등록 제품 ${fmt(d ? d.productCount : t.n)}개${d ? '' : ' (검색어로 찾은 것)'}</div><div class="tw"><table class="plain hm-prod"><thead><tr><th>제품</th><th>브랜드</th><th>등록번호</th><th>등록일 · 유효기간</th></tr></thead><tbody>${prods.map((x) => `<tr><td class="sub">${esc(x.product)}</td><td class="sub">${esc(x.brand)}</td><td class="mono sub">${esc(x.reg)}</td><td class="sub">${esc(x.date)}<div class="muted">${esc(x.until)}</div></td></tr>`).join('')}</tbody></table></div>`;
+    const state = !det || det.loading ? '<p class="sub"><span class="spin"></span> 회사 이름으로 FDA 조회를 다시 불러오는 중… (영업 허가·전체 등록 제품)</p>' : det.err ? `<p class="sub"><b>더 불러오지 못했습니다</b> ${esc(det.err)}</p>` : '';
+    return `<div class="hm-detail">${state}${d && d.brands.length ? `<p>브랜드: ${d.brands.map((b) => `<span class="pill">${esc(b)}</span>`).join(' ')}</p>` : ''}${ltoTable}${prodTable}
+      <p class="sub">${ext(GL_WEB.ph, 'FDA 조회 화면')} · ${ext(google, '웹 검색')} · 영업 허가의 주 활동이 Importer·Distributor면 수입·유통사, Manufacturer면 현지 제조사입니다. 수입품은 보통 등록 회사가 수입사입니다.</p></div>`;
+  }
+  async function glSearch() {
+    const h = hmState(), src = h.src, cur = h[src];
+    const p = {action: 'gl', src, kw: cur.kw};
+    if (src === 'tw' || src === 'hk') {
+      const extra = cur.custom.split(/[\s,;]+/).map((c) => (src === 'hk' ? c.trim().toUpperCase() : c.replace(/\D/g, ''))).filter((c) => (src === 'hk' ? /^C\d{1,2}[A-H]?$/.test(c) : c.length >= 2 && c.length <= 11));
+      p[src === 'hk' ? 'classes' : 'codes'] = [...new Set([...cur.codes, ...extra])].join(',');
+    }
+    if (src === 'tw' || src === 'jp') p.origin = cur.origin;
+    if (src !== 'hk') p.q = cur.q;
+    if (src === 'ph' && !cur.q.trim()) return toast('찾을 제품 단어를 넣어 주세요 (예: pancake mix, kimchi)', true);
+    if (src === 'hk' && !p.classes && !cur.kw.trim()) return toast('홍콩 등록 수입업자는 수천 곳이라, 수입 분류를 고르거나 회사명 단어를 넣어 주세요', true);
+    h.loading = true; cur.err = ''; renderDiscover();
+    try {
+      cur.res = await apiGet(p);
+      cur.sel = new Set(); cur.open = null; cur.det = {};
+      if (cur.res.meta && S.data.api) S.data.api.glMeta = Object.assign({}, S.data.api.glMeta, {[src]: cur.res.meta});
+    } catch (e) { cur.err = e.message || String(e); cur.res = null; }
+    h.loading = false;
+    if (S.page === 'discover') renderDiscover();
+  }
+  async function glRefresh() {
+    const h = hmState(), src = h.src;
+    h.refreshing = true; renderDiscover();
+    try {
+      const r = await apiPost({action: 'glRefresh', src}, '잠시 뒤 검색해 자료가 받아졌는지 확인해 주세요.');
+      S.data.api.glMeta = Object.assign({}, S.data.api.glMeta, {[src]: r.meta});
+      toast(`${HM_SRC[src].ko} 자료를 새로 받았습니다 · ${fmt(r.meta.rows)}${src === 'hk' ? '곳' : '건'}`);
+    } catch (e) { toast(e.message || String(e), true); }
+    h.refreshing = false;
+    if (S.page === 'discover') renderDiscover();
+  }
+  async function glDetail(cur, t) {
+    if (cur.det[t.name] && !cur.det[t.name].err) return;
+    cur.det[t.name] = {loading: true};
+    try { cur.det[t.name] = {data: await apiGet({action: 'phCompany', name: t.name})}; } catch (e) { cur.det[t.name] = {err: e.message || String(e)}; }
+  }
+  // 후보 탭·바이어 탭에 넣을 내용: 근거(건수·사유·등록 분류·제품)를 note 로, 조회 기간을 period 로
+  function glPicked(src, cur, r) {
+    const meta = r.meta || {}, today = new Date().toISOString().slice(0, 10);
+    const per = src === 'hk' ? `${String(meta.fetchedAt || today).slice(0, 10)} 기준` : src === 'ph' ? `${today} 조회` : meta.from ? `${meta.from} ~ ${meta.to}` : '';
+    const org = r.origin ? ((GL_ORIGINS[src] || []).find(([v]) => v === r.origin) || [0, r.origin])[1] : '';
+    return r.traders.filter((t) => cur.sel.has(t.name)).map((t) => {
+      const note = src === 'hk' ? [t.nameAlt, t.id ? '등록번호 ' + t.id : '', t.phone ? '전화 ' + t.phone : '', '수입 분류 ' + t.classes.slice(0, 10).join(' ')].filter(Boolean).join(' · ')
+        : src === 'ph' ? [`FDA 등록 제품 ${t.n}개 (${t.terms.join(', ')})`, t.brands.length ? '브랜드 ' + t.brands.slice(0, 4).join(', ') : '', t.postcode ? 'LTO ' + t.postcode : ''].filter(Boolean).join(' · ')
+        : [`${src === 'tw' ? '부적합' : '위반'} ${t.n}건 (최근 ${t.last})`, '사유 ' + glWhyList(t.recs).join('·'), t.id ? '통일번호 ' + t.id : '', '품명 ' + t.products.slice(0, 3).join(', ')].filter(Boolean).join(' · ');
+      return {name: t.name, address: t.address || '', postcode: '', months: '', period: per, origin: org, note,
+        codes: src === 'hk' ? t.codes.slice(0, 4).map((c) => c + ' ' + hkLabel(c)) : src === 'tw' ? t.codes.slice(0, 4).map(codeFmt) : src === 'ph' ? t.terms : t.products.slice(0, 3)};
+    });
   }
 
   /* ---------- 팔로우업 ---------- */
@@ -1444,11 +1641,20 @@
       case 'ch-retry': delete S.ukReg[chKeyOf(el.dataset.co, el.dataset.person)]; ukRegLoad(el.dataset.co, el.dataset.person); break;
       case 'ch-pin': store.set('lkp-ch:' + P.companyKey(el.dataset.co), el.dataset.no || ''); ukRegLoad(el.dataset.co, el.dataset.person); chRepaint(); break;
       case 'hm-uy-refresh': hmUyRefresh(); break;
-      case 'hm-detail': if (S.data.api && S.data.api.detail === undefined && hmState().src !== 'co') { toast('Apps Script를 새 버전으로 올리면 회사 상세가 켜집니다', true); break; } hmDetail(Number(el.dataset.i)); break;
-      case 'hm-kw': { const cur = hmCur(); cur.kw = el.dataset.v === 'asia' ? HM_ASIA : ''; $('#hm-kw').value = cur.kw; break; }
+      case 'hm-gl-refresh': glRefresh(); break;
+      case 'hm-q': { const cur = hmCur(); cur.q = el.dataset.v === 'def' ? HM_SRC[hmState().src].q : ''; $('#hm-q').value = cur.q; break; }
+      case 'hm-detail': if (S.data.api && S.data.api.detail === undefined && hmState().src !== 'co' && !HM_SRC[hmState().src].gl) { toast('Apps Script를 새 버전으로 올리면 회사 상세가 켜집니다', true); break; } hmDetail(Number(el.dataset.i)); break;
+      case 'hm-kw': { const cur = hmCur(), hk = hmState().src === 'hk'; cur.kw = el.dataset.v === 'kr' ? GL_KR : el.dataset.v === 'asia' ? (hk ? HK_ASIA : HM_ASIA) : ''; $('#hm-kw').value = cur.kw; break; }
       case 'hm-all': { const cur = hmCur(); if (!cur.view) break; (cur.view || []).forEach((t) => { if (t.status === 'new') cur.sel.add(t.name); }); renderDiscover(); break; }
       case 'hm-add': hmAdd(el.dataset.target, hmPicked()); break;
-      case 'hm-move': { const c = (S.data.candidates || [])[Number(el.dataset.i)]; if (c) hmAdd('buyers', [{name: c.name, address: c.address, postcode: c.postcode, months: c.months, codes: c.codes.split(/\s*\/\s*/), period: c.period, origin: (c.source.match(/원산지 (.+)$/) || [])[1] || ''}], candSrc(c)); break; }
+      case 'hm-move': {
+        const c = (S.data.candidates || [])[Number(el.dataset.i)];
+        if (!c) break;
+        const cs = candSrc(c), gl = HM_SRC[cs].gl; // 대만·일본·홍콩·필리핀은 후보 탭 '출처' 칸의 근거(건수·사유 등)를 회사 소개로 옮깁니다
+        hmAdd('buyers', [{name: c.name, address: c.address, postcode: c.postcode, months: c.months, codes: c.codes.split(/\s*\/\s*/), period: c.period,
+          origin: gl ? '' : (c.source.match(/원산지 (.+)$/) || [])[1] || '', note: gl ? c.source.split(' · ').slice(1).filter((x) => !/^원산지 /.test(x)).join(' · ') : ''}], cs);
+        break;
+      }
       case 'fu-bulk': openCompose('bulk', null, 'fu', Number(el.dataset.step)); break;
       case 'fu-one': openCompose('one', el.dataset.id, 'fu'); break;
       case 'cm-close': closeCompose(false); break;
