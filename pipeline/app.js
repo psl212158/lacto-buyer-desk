@@ -373,30 +373,43 @@
   // 서버(Apps Script)가 공개 자료를 대신 읽습니다(HMRC API는 브라우저 직접 호출을 막고, CID는 웹 보고서). 찾은 회사는 시트의 후보 탭·바이어 탭에 추가합니다.
   const HM_ASIA = 'asia, oriental, orient, korea, japan, china, chinese, thai, viet, wing yip, loon fung, see woo, tazaki, sushi, noodle, kimchi, seoul, tokyo, far east, philippine, indo';
   const HM_STATUS = {new: ['new', '새 회사'], candidate: ['', '후보 탭에 있음'], buyer: ['ok', '바이어 시트에 있음']};
+
+  /* 국기: 윈도우는 국기 이모지(🇬🇧)를 'GB' 글자로 보여 주므로 작은 SVG 로 그립니다 (30×20, 단순화) */
+  const flagSvg = (label, body) => `<svg class="flag" viewBox="0 0 30 20" width="21" height="14" role="img" aria-label="${label}"><title>${label}</title>${body}</svg>`;
+  const FLAG = {
+    gb: flagSvg('영국', '<rect width="30" height="20" fill="#012169"/><path d="M0 0L30 20M30 0L0 20" stroke="#fff" stroke-width="4"/><path d="M0 0L30 20M30 0L0 20" stroke="#C8102E" stroke-width="1.6"/><path d="M15 0V20M0 10H30" stroke="#fff" stroke-width="6"/><path d="M15 0V20M0 10H30" stroke="#C8102E" stroke-width="3.4"/>'),
+    ca: flagSvg('캐나다', '<rect width="30" height="20" fill="#fff"/><rect width="7.5" height="20" fill="#D80621"/><rect x="22.5" width="7.5" height="20" fill="#D80621"/><path d="M15 3.2l1.1 2.2 1.3-.6-.5 3 1.9-2 .4 1.1 2-.4-.7 2.1.9.4-3 2.4.3 1.1-3.1-.4V16h-.6v-3.9l-3.1.4.3-1.1-3-2.4.9-.4-.7-2.1 2 .4.4-1.1 1.9 2-.5-3 1.3.6z" fill="#D80621"/>'),
+    co: flagSvg('콜롬비아', '<rect width="30" height="20" fill="#CE1126"/><rect width="30" height="15" fill="#003893"/><rect width="30" height="10" fill="#FCD116"/>'),
+    uy: flagSvg('우루과이', '<rect width="30" height="20" fill="#fff"/><path d="M0 3.3h30M0 7.8h30M0 12.2h30M0 16.7h30" stroke="#0038A8" stroke-width="2.2"/><rect width="11" height="11" fill="#fff"/><circle cx="5.5" cy="5.5" r="3.3" fill="#FCD116" stroke="#7B3F00" stroke-width=".3"/>'),
+    tw: flagSvg('대만', '<rect width="30" height="20" fill="#FE0000"/><rect width="15" height="10" fill="#000095"/><circle cx="7.5" cy="5" r="2.6" fill="#fff"/>'),
+    jp: flagSvg('일본', '<rect width="30" height="20" fill="#fff" stroke="#d0d4dc" stroke-width=".6"/><circle cx="15" cy="10" r="6" fill="#BC002D"/>'),
+    hk: flagSvg('홍콩', '<rect width="30" height="20" fill="#DE2910"/><g fill="#fff">' + [0, 72, 144, 216, 288].map((a) => `<ellipse cx="15" cy="6.6" rx="1.6" ry="3.4" transform="rotate(${a} 15 10)"/>`).join('') + '</g>'),
+    ph: flagSvg('필리핀', '<rect width="30" height="10" fill="#0038A8"/><rect y="10" width="30" height="10" fill="#CE1126"/><path d="M0 0L17.3 10L0 20z" fill="#fff"/><circle cx="5.8" cy="10" r="2.2" fill="#FCD116"/>')
+  };
   const HM_SRC = {
-    uk: {key: 'hmrc', api: 'hmrc', flag: '🇬🇧', ko: '영국', name: 'HMRC', title: '영국 수입사 찾기', note: 'HMRC 통관 자료 · 매달 갱신(약 2개월 늦음) · 그 품목을 EU 밖에서 수입한 영국 회사 (회사명·주소·수입한 달 수, 원산지·금액·담당자는 없음)',
+    uk: {key: 'hmrc', api: 'hmrc', flag: FLAG.gb, ko: '영국', name: 'HMRC', title: '영국 수입사 찾기', note: 'HMRC 통관 자료 · 매달 갱신(약 2개월 늦음) · 그 품목을 EU 밖에서 수입한 영국 회사 (회사명·주소·수입한 달 수, 원산지·금액·담당자는 없음)',
       codes: [['19012000', '1901.20 제과용 믹스'], ['190190', '1901.90 기타 가루 조제품'], ['210690', '2106.90 기타 조제 식료품'], ['1902', '1902 면류'], ['2103', '2103 소스·조미료']], def: ['19012000', '190190'], kw: HM_ASIA,
       custom: '직접 입력 (예: 19019099, 1905)', foot: 'HMRC 공개 API · 인증·비용 없음 · 결과는 30분 동안 저장해 다시 빠르게 보여 줍니다'},
-    ca: {key: 'cid', api: 'cid', flag: '🇨🇦', ko: '캐나다', name: 'CID', title: '캐나다 수입사 찾기', note: '캐나다 산업부(ISED) 수입사 DB · 1년 단위(최신 2024년) · 품목별 주요 수입사(수입액 상위 80%) 이름·도시·우편번호, 원산지 나라로 거르기 가능 (회사별 금액·담당자는 없음)',
+    ca: {key: 'cid', api: 'cid', flag: FLAG.ca, ko: '캐나다', name: 'CID', title: '캐나다 수입사 찾기', note: '캐나다 산업부(ISED) 수입사 DB · 1년 단위(최신 2024년) · 품목별 주요 수입사(수입액 상위 80%) 이름·도시·우편번호, 원산지 나라로 거르기 가능 (회사별 금액·담당자는 없음)',
       codes: [['190120', '1901.20 제과용 믹스'], ['190190', '1901.90 기타 가루 조제품'], ['210690', '2106.90 기타 조제 식료품'], ['190230', '1902.30 기타 면류'], ['210390', '2103.90 기타 소스']], def: ['190120', '190190'], kw: '',
       custom: '직접 입력 HS 6자리 (예: 190590)', foot: 'ISED 공개 보고서 · 인증·비용 없음 · 결과는 6시간 동안 저장합니다'},
-    co: {key: 'dian', api: 'dian', flag: '🇨🇴', ko: '콜롬비아', name: 'DIAN', title: '콜롬비아 수입사 찾기', note: '콜롬비아 국세·관세청(DIAN) 수입사 디렉터리 · 매달 갱신(그해 누계) · 회사별 상위 5개 수입 품목에 그 코드가 있는 회사 · 회사별 전체 수입액(US$)·신고 건수 포함 · 개인 사업자는 제외',
+    co: {key: 'dian', api: 'dian', flag: FLAG.co, ko: '콜롬비아', name: 'DIAN', title: '콜롬비아 수입사 찾기', note: '콜롬비아 국세·관세청(DIAN) 수입사 디렉터리 · 매달 갱신(그해 누계) · 회사별 상위 5개 수입 품목에 그 코드가 있는 회사 · 회사별 전체 수입액(US$)·신고 건수 포함 · 개인 사업자는 제외',
       codes: [['1901', '1901 가루 조제품·믹스 전체'], ['190120', '1901.20 제과용 믹스'], ['190190', '1901.90 기타 가루 조제품'], ['2106', '2106 기타 조제 식료품'], ['1902', '1902 면류'], ['2103', '2103 소스·조미료']], def: ['1901'], kw: '',
       custom: '직접 입력 4~10자리 (예: 1905, 2104)', foot: 'DIAN 공개 파일 · 인증·비용 없음 · 원자료는 숨김 탭에 저장해 두고 검색합니다'},
-    uy: {key: 'uy', api: 'uy', flag: '🇺🇾', ko: '우루과이', name: 'DUA', title: '우루과이 수입사 찾기', note: '우루과이 관세청 수입 신고(DUA) 건별 자료 · 매달 갱신 · 회사별·품목(NCM)별·원산지별 신고 금액(US$)과 순중량까지 공개 (GitHub에서 받아 시트 숨김 탭에 저장)',
+    uy: {key: 'uy', api: 'uy', flag: FLAG.uy, ko: '우루과이', name: 'DUA', title: '우루과이 수입사 찾기', note: '우루과이 관세청 수입 신고(DUA) 건별 자료 · 매달 갱신 · 회사별·품목(NCM)별·원산지별 신고 금액(US$)과 순중량까지 공개 (GitHub에서 받아 시트 숨김 탭에 저장)',
       codes: [['1901', '1901 가루 조제품·믹스 전체'], ['190120', '1901.20 제과용 믹스'], ['190190', '1901.90 기타 가루 조제품'], ['2106', '2106 기타 조제 식료품'], ['1902', '1902 면류'], ['2103', '2103 소스·조미료']], def: ['1901'], kw: '',
       custom: '직접 입력 4~10자리 (예: 1905, 2104)', foot: '우루과이 관세청 공개 자료(법 19.438 제43조) · 인증·비용 없음 · 원자료는 숨김 탭에 저장해 두고 검색합니다'},
     // 아래 넷은 통관 실적이 아닌 다른 공개 자료라 '근거(ev)'를 함께 보여 줍니다: try 수입 시도 · cap 수입 자격 · reg 판매 허가
-    tw: {key: 'tw', api: 'gl', gl: true, ev: 'try', flag: '🇹🇼', ko: '대만', name: 'TFDA', title: '대만 수입사 찾기', note: '대만 식약서(TFDA) 수입 식품 검사 부적합 공개 자료 · 수시 갱신(2023년부터 누적) · 그 물건을 실제로 들여오려다 검사에서 걸린 수입사의 회사명·통일번호·주소·품목·사유',
+    tw: {key: 'tw', api: 'gl', gl: true, ev: 'try', flag: FLAG.tw, ko: '대만', name: 'TFDA', title: '대만 수입사 찾기', note: '대만 식약서(TFDA) 수입 식품 검사 부적합 공개 자료 · 수시 갱신(2023년부터 누적) · 그 물건을 실제로 들여오려다 검사에서 걸린 수입사의 회사명·통일번호·주소·품목·사유',
       codes: [['1901', '1901 가루 조제품·믹스'], ['1902', '1902 면류'], ['1905', '1905 과자·빵'], ['2103', '2103 소스·조미료'], ['2106', '2106 기타 조제 식료품']], def: [], kw: '', q: '', origin: 'KR',
       custom: '직접 입력 HS (예: 0902, 2005)', qLabel: '제품명·사유에 들어간 단어', qPh: '중국어로 (예: 粉, 麵, 醬, 泡菜, 年糕)', foot: 'TFDA 공개 자료(데이터 52번) · 인증·비용 없음 · 대만 서버가 구글 서버를 막아 GitHub가 매주 월요일 대신 받아 숨김 탭에 넣습니다'},
-    jp: {key: 'jp', api: 'gl', gl: true, ev: 'try', flag: '🇯🇵', ko: '일본', name: 'MHLW', title: '일본 수입사 찾기', note: '후생노동성 수입 식품 위반 사례 · 매주 갱신(올해·작년 회계연도 엑셀) · 검역소 검사에서 걸린 물건의 수입자·품명·위반 내용',
+    jp: {key: 'jp', api: 'gl', gl: true, ev: 'try', flag: FLAG.jp, ko: '일본', name: 'MHLW', title: '일본 수입사 찾기', note: '후생노동성 수입 식품 위반 사례 · 매주 갱신(올해·작년 회계연도 엑셀) · 검역소 검사에서 걸린 물건의 수입자·품명·위반 내용',
       codes: [], def: [], kw: '', q: '', origin: 'KR',
       qLabel: '품명·위반 내용에 들어간 단어', qPh: '일본어로 (예: 粉, 麺, トッポッキ, キムチ, 冷凍)', foot: '후생노동성 공개 엑셀 · 인증·비용 없음 · 숨김 탭에 저장해 두고 7일마다 새로 받습니다'},
-    hk: {key: 'hk', api: 'gl', gl: true, ev: 'cap', flag: '🇭🇰', ko: '홍콩', name: 'FEHD', title: '홍콩 수입업자 찾기', note: '홍콩 식품환경위생서(FEHD/CFS) 식품 수입·유통업자 등록부 · 수시 갱신 · 등록한 수입 분류(예: C1C 밀가루·전분·믹스)로 거르고, 회사명·주소·전화까지 공개',
+    hk: {key: 'hk', api: 'gl', gl: true, ev: 'cap', flag: FLAG.hk, ko: '홍콩', name: 'FEHD', title: '홍콩 수입업자 찾기', note: '홍콩 식품환경위생서(FEHD/CFS) 식품 수입·유통업자 등록부 · 수시 갱신 · 등록한 수입 분류(예: C1C 밀가루·전분·믹스)로 거르고, 회사명·주소·전화까지 공개',
       codes: [['C1C', 'C1C 밀가루·전분·믹스'], ['C1B', 'C1B 면류'], ['C12B', 'C12B 혼합 식품(수프·간편식)'], ['C12C', 'C12C 디저트·베이커리'], ['C13A', 'C13A 소스·장류'], ['C13B', 'C13B 소금·조미료']], def: ['C1C'], kw: 'korea, korean, 韓, 首爾, seoul, kimchi, 泡菜, k-food', q: '',
       custom: '분류 직접 입력 (예: C12E, C10)', foot: 'CFS 공개 JSON · 인증·비용 없음 · 숨김 탭에 저장해 두고 7일마다 새로 받습니다'},
-    ph: {key: 'ph', api: 'gl', gl: true, ev: 'reg', flag: '🇵🇭', ko: '필리핀', name: 'FDA', title: '필리핀 수입·유통사 찾기', note: '필리핀 FDA 식품 제품 등록·영업 허가(LTO) · FDA가 대시보드 서버를 막아, 내 브라우저(북마클릿)로 FDA 조회 결과를 모아 붙여넣습니다 · 제품명·한국 브랜드로 찾으면 그 제품을 등록한 회사(수입품이면 현지 수입·유통사)와 영업 허가(수입·유통 여부, 주소)',
+    ph: {key: 'ph', api: 'gl', gl: true, ev: 'reg', flag: FLAG.ph, ko: '필리핀', name: 'FDA', title: '필리핀 수입·유통사 찾기', note: '필리핀 FDA 식품 제품 등록·영업 허가(LTO) · FDA가 대시보드 서버를 막아, 내 브라우저(북마클릿)로 FDA 조회 결과를 모아 붙여넣습니다 · 제품명·한국 브랜드로 찾으면 그 제품을 등록한 회사(수입품이면 현지 수입·유통사)와 영업 허가(수입·유통 여부, 주소)',
       codes: [], def: [], kw: '', q: 'pancake mix, batter mix, tempura, frying mix, breading mix, korean, kimchi, gochujang, tteokbokki, ottogi, beksul, bibigo, sempio, nongshim, samyang',
       qLabel: '찾을 제품·브랜드 단어 (영어, 쉼표로 구분, 최대 15개)', qPh: '예: pancake mix, kimchi, ottogi', foot: 'FDA 공개 조회(verification.fda.gov.ph) · 브라우저로 모은 자료는 숨김 탭에 두고 7일 동안 씁니다'}
   };
@@ -816,25 +829,29 @@
   /* ---------- SIAL Paris 2026 바이어 (전시회 미팅 카탈로그 → 락토코리아 적합도 평가) ----------
      시트 탭 'SIAL Paris 2026 Top Buyer'(Top Buyer·VIP 리스트)와 'SIAL Paris 2026 Buyer'(카탈로그에서 새로 발굴)를 읽습니다.
      행이 많아 첫 응답에는 머리글·행 수만 오고, 이 페이지를 열 때 action=sial 로 탭 전체를 받습니다. 읽기 전용입니다. */
-  const SIAL_TABS = [{k: 'top', ko: 'Top Buyer', name: 'SIAL Paris 2026 Top Buyer', test: (n) => /top\s*buyer/i.test(n)},
+  const SIAL_PRIO = 'SIAL Paris 2026 우선순위';
+  const SIAL_TABS = [{k: 'prio', ko: '우선순위 (재점검)', name: SIAL_PRIO, test: (n) => /우선순위/.test(n) && !/받는 중/.test(n)}, {k: 'top', ko: 'Top Buyer', name: 'SIAL Paris 2026 Top Buyer', test: (n) => /top\s*buyer/i.test(n) && !/받는 중/.test(n)},
     {k: 'buyer', ko: 'Buyer', name: 'SIAL Paris 2026 Buyer', test: (n) => /buyer\s*$/i.test(n) && !/top/i.test(n)}];
   S.sial = {};
-  S.sf = {tab: 'top', q: '', grade: '', region: '', status: '', n: 100};
+  S.sf = {tab: '', q: '', grade: '', region: '', status: '', n: 100, sel: new Set(), sheet: '', busy: false, imp: null};
+  const SIAL_RANK = {S: 0, A: 1, B: 2, C: 3, '참고': 4, '국내': 5, '제외': 6};
   const sialSheet = (k) => (S.data.sialSheets || []).find((x) => SIAL_TABS.find((t) => t.k === k).test(x.name));
   const sKey = (v) => String(v == null ? '' : v).replace(/\s+/g, '').toLowerCase();
   const sCut = (v, n) => (v && v.length > n ? v.slice(0, n) + '…' : v || '');
   function sialRows(values) {
     const head = (values[0] || []).map(sKey);
-    const at = (...ns) => { for (const n of ns) { const k = sKey(n), i = head.findIndex((h) => h === k || h.startsWith(k)); if (i >= 0) return i; } return -1; };
-    const c = {no: at('No'), grade: at('등급'), score: at('총점', '점수'), type: at('참가자 유형'), company: at('회사명', '회사'), name: at('담당자', '바이어 명'), title: at('직함', '직책'), role: at('구매 역할'),
-      country: at('국가'), city: at('도시'), region: at('권역'), sector: at('업종 대분류', '업종'), sub: at('업종 세부'), items: at('관심 품목'), theme: at('테마 관심사'), intro: at('회사 소개'),
-      why: at('적합 근거'), status: at('미팅 요청 상태', '미팅'), memo: at('메모'), url: at('Vimeet 프로필 URL', 'Vimeet', '프로필 URL'),
-      s1: at('품목점수'), s2: at('업종점수'), s3: at('테마점수'), s4: at('권역점수'), s5: at('키워드점수')};
+    const at = (...ns) => { for (const n of ns) { const i = head.indexOf(sKey(n)); if (i >= 0) return i; } for (const n of ns) { const k = sKey(n), i = head.findIndex((h) => h.startsWith(k)); if (i >= 0) return i; } return -1; };
+    const c = {no: at('No', '순위'), grade: at('우선순위', '등급'), score: at('총점', '점수'), type: at('참가자 유형'), company: at('회사명', '회사'), name: at('담당자', '바이어 명'), title: at('직함', '직책'), role: at('구매 역할'),
+      country: at('국가'), city: at('도시'), region: at('권역'), sector: at('업종 대분류', 'B2B 구분', '업종'), sub: at('업종 세부'), items: at('관심 품목'), theme: at('테마 관심사'), intro: at('회사 소개'),
+      why: at('적합 근거', '판정 근거'), pitch: at('제안 포인트'), signal: at('플랫폼 신호'), status: at('미팅 요청 상태', '미팅'), memo: at('메모'), url: at('Vimeet 프로필 URL', 'Vimeet', '프로필 URL'),
+      s1: at('품목점수'), s2: at('업종점수'), s3: at('테마점수'), s4: at('권역점수'), s5: at('키워드점수'),
+      p1: at('HORECA'), p2: at('K-FOOD'), p3: at('가루·믹스'), p4: at('반가공(가점)'), p5: at('할랄 매칭(가점)'), p6: at('권역(가점)'), p7: at('플랫폼(가점)')};
     const g = (r, k) => (c[k] < 0 ? '' : String(r[c[k]] == null ? '' : r[c[k]]).trim());
     return values.slice(1).map((r, i) => ({row: i + 2, no: g(r, 'no'), grade: g(r, 'grade').toUpperCase(), score: Number(g(r, 'score')) || 0, type: g(r, 'type'), company: g(r, 'company'), name: g(r, 'name'),
       title: g(r, 'title'), role: g(r, 'role'), country: g(r, 'country'), city: g(r, 'city'), region: g(r, 'region'), sector: g(r, 'sector'), sub: g(r, 'sub'), items: g(r, 'items'), theme: g(r, 'theme'),
-      intro: g(r, 'intro'), why: g(r, 'why'), status: g(r, 'status'), memo: g(r, 'memo'), url: /^https?:\/\//.test(g(r, 'url')) ? g(r, 'url') : '',
-      parts: [['품목', g(r, 's1')], ['업종', g(r, 's2')], ['테마', g(r, 's3')], ['권역', g(r, 's4')], ['키워드', g(r, 's5')]].filter(([, v]) => v !== '')}))
+      intro: g(r, 'intro'), why: g(r, 'why'), pitch: g(r, 'pitch'), signal: g(r, 'signal').replace(/^-$/, ''), status: g(r, 'status'), memo: g(r, 'memo'), url: /^https?:\/\//.test(g(r, 'url')) ? g(r, 'url') : '',
+      parts: [['품목', g(r, 's1')], ['업종', g(r, 's2')], ['테마', g(r, 's3')], ['권역', g(r, 's4')], ['키워드', g(r, 's5')],
+        ['HORECA', g(r, 'p1')], ['K-FOOD', g(r, 'p2')], ['가루·믹스', g(r, 'p3')], ['반가공', g(r, 'p4')], ['할랄', g(r, 'p5')], ['권역', g(r, 'p6')], ['플랫폼', g(r, 'p7')]].filter(([, v]) => v !== '' && v !== '-')}))
       .filter((x) => x.company || x.name);
   }
   async function sialLoad(sh) {
@@ -847,43 +864,138 @@
   }
   function renderSial() {
     setPage('sial');
-    const d = S.data, f = S.sf, sh = sialSheet(f.tab), st = sh ? S.sial[sh.name] : null, T = SIAL_TABS.find((t) => t.k === f.tab);
+    const d = S.data, f = S.sf;
+    if (!f.tab) f.tab = sialSheet('prio') || !sialSheet('top') ? 'prio' : 'top';
+    const sh = sialSheet(f.tab), st = sh ? S.sial[sh.name] : null, T = SIAL_TABS.find((t) => t.k === f.tab);
     const tabs = SIAL_TABS.map((t) => { const x = sialSheet(t.k); return `<button class="btn btn-sm${f.tab === t.k ? ' btn-primary' : ''}" type="button" data-act="sial-tab" data-k="${t.k}">${t.ko}${x ? ` · ${fmt(x.rows)}명` : ''}</button>`; }).join('');
     let body = '';
     if (!(d.api && d.api.sial)) body = '<div class="empty"><b>Apps Script를 새 버전으로 올리면 켜집니다</b></div>';
-    else if (!sh) body = `<div class="empty"><b>시트에 “${esc(T.name)}” 탭이 아직 없습니다</b><span>${f.tab === 'top' ? '엑셀을 시트로 가져온 뒤 탭 이름을 이렇게 바꾸면 여기에 나타납니다.' : 'SIAL 카탈로그에서 지침에 따라 발굴한 바이어가 이 탭에 쌓이면 여기에 나타납니다.'}</span></div>`;
+    else if (!sh) body = `<div class="empty"><b>시트에 “${esc(T.name)}” 탭이 아직 없습니다</b><span>${f.tab === 'prio' ? '위 ‘엑셀 넣기’에서 바이어 우선순위 엑셀(.xlsx)을 고르면 이 탭이 만들어집니다.' : f.tab === 'top' ? '엑셀을 시트로 가져온 뒤 탭 이름을 이렇게 바꾸면 여기에 나타납니다.' : 'SIAL 카탈로그에서 지침에 따라 발굴한 바이어가 이 탭에 쌓이면 여기에 나타납니다.'}</span></div>`;
     else if (!st || st.loading) { body = '<div class="empty"><span><span class="spin"></span> 시트에서 불러오는 중…</span></div>'; sialLoad(sh); }
     else if (st.err) body = `<div class="empty"><b>불러오지 못했습니다</b><span>${esc(st.err)}</span><button class="btn btn-sm" type="button" data-act="sial-retry">다시 시도</button></div>`;
     else {
       const all = st.rows, cnt = (fn) => all.filter(fn).length, uniq = (k) => [...new Set(all.map((r) => r[k]).filter(Boolean))].sort();
-      const kpi = [['전체', all.length], ['A등급', cnt((r) => r.grade === 'A')], ['B등급', cnt((r) => r.grade === 'B')], ['C등급', cnt((r) => r.grade === 'C')],
+      const prio = all.some((r) => r.grade === 'S' || r.grade === '제외');
+      const kpi = prio ? [['전체', all.length], ['S', cnt((r) => r.grade === 'S')], ['A', cnt((r) => r.grade === 'A')], ['B', cnt((r) => r.grade === 'B')], ['C', cnt((r) => r.grade === 'C')], ['제외', cnt((r) => r.grade === '제외')], ['바이어 시트에 있음', cnt((r) => sialInSheet(r.company, r.name))]]
+        : [['전체', all.length], ['A등급', cnt((r) => r.grade === 'A')], ['B등급', cnt((r) => r.grade === 'B')], ['C등급', cnt((r) => r.grade === 'C')],
         ['미팅 요청함', cnt((r) => r.status && !/미요청/.test(r.status))], ['나라', uniq('country').length]];
       const sel = (id, label, vals, cur) => `<label class="hm-f"><span class="hm-l">${label}</span><select id="${id}"><option value="">전체</option>${vals.map((v) => `<option${v === cur ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>`;
       body = `<div class="hm-kpis sial-kpi">${kpi.map(([k, v]) => `<div><span>${k}</span><b>${fmt(v)}</b></div>`).join('')}</div>
         <div class="hm-form sial-f"><label class="hm-f"><span class="hm-l">검색 <span class="muted">· 회사·담당자·나라·품목·업종</span></span><input id="sial-q" class="hm-in" type="search" value="${esc(f.q)}" placeholder="예: Korean, United Kingdom, frozen"></label>
-          ${sel('sial-g', '등급', uniq('grade'), f.grade)}${sel('sial-r', '권역', uniq('region'), f.region)}${sel('sial-s', '미팅 요청 상태', uniq('status'), f.status)}</div>
+          ${sel('sial-g', prio ? '우선순위' : '등급', uniq('grade').sort((a, b) => (SIAL_RANK[a] ?? 9) - (SIAL_RANK[b] ?? 9)), f.grade)}${sel('sial-r', '권역', uniq('region'), f.region)}${sel('sial-s', '미팅 요청 상태', uniq('status'), f.status)}</div>
         <div id="sial-res">${sialResult(sh, st)}</div>`;
     }
-    $('#main').innerHTML = `<section class="page-head"><div><h1>SIAL Paris 2026 바이어</h1><p class="lede">SIAL Paris 미팅 요청 카탈로그(Vimeet)의 바이어를 락토코리아 적합도 점수로 평가한 목록입니다. <b>Top Buyer</b>는 Top Buyer·VIP 리스트, <b>Buyer</b>는 카탈로그에서 지침에 따라 새로 발굴한 바이어입니다. 콜드메일 파이프라인과는 따로 봅니다.</p></div></section>
+    const imp = f.imp || {}, canImp = !!(d.api && d.api.sialImport);
+    const impBox = `<div class="ph-bm tw-boft sial-imp"><div class="hm-l">엑셀 넣기 <span class="muted">· 바이어 우선순위 엑셀(.xlsx)의 ‘우선순위 리스트’ 시트를 시트의 ‘${SIAL_PRIO}’ 탭으로 통째로 넣습니다 (다시 넣으면 새 내용으로 바뀜)</span></div>
+      <div class="ph-paste"><label class="btn btn-sm btn-primary${canImp && !imp.busy ? '' : ' disabled'}"><input type="file" id="sial-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden${canImp && !imp.busy ? '' : ' disabled'}>${imp.busy ? '<span class="spin"></span> 넣는 중' : '엑셀 고르기'}</label><span class="sub" id="sial-imp-st">${esc(imp.msg || (canImp ? '파일은 이 화면에서 읽고, 표의 값만 시트로 보냅니다' : 'Apps Script를 새 버전(17)으로 올리면 켜집니다'))}</span></div></div>`;
+    $('#main').innerHTML = `<section class="page-head"><div><h1>SIAL Paris 2026 바이어</h1><p class="lede">SIAL Paris 미팅 요청 카탈로그(Vimeet)의 바이어를 락토코리아 적합도로 평가한 목록입니다. <b>우선순위 (재점검)</b>은 Grocery·B2B·HORECA·K-FOOD 기준으로 다시 매긴 Top Buyer·VIP 전체(S·A·B·C·제외)입니다. 고른 바이어는 <b>바이어 탭에 넣어</b> 콜드메일 파이프라인으로 이어 갑니다.</p></div></section>
+      ${impBox}
       <div class="hero-act sial-tabs">${tabs}${sh && d.spreadsheet.url ? `<a class="btn btn-sm" href="${esc(d.spreadsheet.url)}#gid=${sh.gid}" target="_blank" rel="noopener noreferrer">시트 탭 열기 ↗</a>` : ''}</div>${body}`;
     const paint = () => { const el = $('#sial-res'); if (el) el.innerHTML = sialResult(sh, S.sial[sh.name]); };
     const on = (id, ev, k) => { const el = $('#' + id); if (el) el.addEventListener(ev, () => { f[k] = el.value; f.n = 100; paint(); }); };
     on('sial-q', 'input', 'q'); on('sial-g', 'change', 'grade'); on('sial-r', 'change', 'region'); on('sial-s', 'change', 'status');
+    const fi = $('#sial-file'); if (fi) fi.addEventListener('change', (e) => { const x = e.target.files && e.target.files[0]; e.target.value = ''; sialImportFile(x); });
+  }
+  // SIAL 표의 고르기 칸·바이어 탭 고르기 (표는 다시 그려지므로 문서에 한 번만 겁니다)
+  document.addEventListener('change', (e) => {
+    const el = e.target, f = S.sf;
+    if (el.id === 'sial-sheet') { f.sheet = el.value; return; }
+    if (!el.matches || !el.matches('[data-sial-pick]')) return;
+    const k = Number(el.value); el.checked ? f.sel.add(k) : f.sel.delete(k);
+    const c = $('#sial-n'); if (c) c.textContent = fmt(f.sel.size);
+    const b = $('#sial-add'); if (b) b.disabled = !f.sel.size || f.busy;
+  });
+  // 바이어 시트(파이프라인)에 이미 있는 회사인지
+  // 바이어 시트(파이프라인)에 이미 있는 사람인지: 같은 회사 + 같은 이름 (같은 회사의 다른 담당자는 따로 넣을 수 있음). 담당자가 없으면 회사만 봅니다
+  const sialInSheet = (company, person) => { const k = P.companyKey(company); return !!k && (S.data.rows || []).some((r) => P.companyKey(r.company) === k && (!person || !r.name || sameName(r.name, person))); };
+  // 제안 포인트 → 바이어 탭 '추천 제안 제품' (pipeline.js productKeys 가 읽는 말)
+  function sialRecommend(pitch) {
+    const t = String(pitch || ''), out = [];
+    if (/tempura|튀김/i.test(t)) out.push('튀김가루');
+    if (/chicken|치킨/i.test(t)) out.push('치킨튀김가루');
+    if (/pancake|부침/i.test(t)) out.push('부침가루');
+    if (/kimchi/i.test(t)) out.push('김치전믹스');
+    return out.join(' · ');
+  }
+  async function sialImportFile(file) {
+    const f = S.sf;
+    if (!file) return;
+    if (!(S.data.api && S.data.api.sialImport)) return toast('Apps Script를 새 버전(17)으로 올리면 엑셀 넣기가 켜집니다', true);
+    if (!/\.xlsx$/i.test(file.name)) return toast('엑셀 파일(.xlsx)을 골라 주세요 (.xls 는 엑셀에서 .xlsx 로 다시 저장)', true);
+    const st = (msg) => { f.imp.msg = msg; const el = $('#sial-imp-st'); if (el) el.textContent = msg; };
+    f.imp = {busy: true, msg: '엑셀 읽는 중…'}; renderSial();
+    try {
+      const sheets = await xlsxSheets(file);
+      const hasHead = (x) => (x.rows[0] || []).some((h) => /^회사명/.test(String(h).trim())) && (x.rows[0] || []).some((h) => /^(우선순위|등급)$/.test(String(h).trim()));
+      const ws = sheets.find((x) => /우선순위\s*리스트/.test(x.name) && hasHead(x)) || sheets.find(hasHead);
+      if (!ws) throw new Error('회사명·우선순위(또는 등급) 머리글이 있는 시트를 찾지 못했습니다. 바이어 우선순위 엑셀인지 확인해 주세요.');
+      let head = ws.rows[0].map((h) => String(h || '').trim());
+      while (head.length && !head[head.length - 1]) head.pop();
+      const ci = head.findIndex((h) => /^회사명/.test(h));
+      const rows = ws.rows.slice(1).map((r) => head.map((_, i) => String(r[i] == null ? '' : r[i]).trim())).filter((r) => r[ci]);
+      if (!rows.length) throw new Error('‘' + ws.name + '’ 시트에 바이어 행이 없습니다.');
+      const PART = 250, n = Math.ceil(rows.length / PART);
+      let r = null;
+      for (let i = 0; i < n; i++) {
+        st(`시트에 넣는 중… ${fmt(Math.min((i + 1) * PART, rows.length))} / ${fmt(rows.length)}명`);
+        r = await apiPost({action: 'sialImport', name: SIAL_PRIO, head, rows: rows.slice(i * PART, (i + 1) * PART), part: i, last: i === n - 1}, `시트에 ‘${SIAL_PRIO}’ 탭이 생겼는지 확인해 주세요.`);
+      }
+      f.imp = {busy: false, msg: `넣었습니다 · ‘${ws.name}’ 시트 ${fmt(r.rows)}명 → ‘${SIAL_PRIO}’ 탭`};
+      delete S.sial[SIAL_PRIO]; f.tab = 'prio'; f.sel = new Set();
+      toast(`SIAL 우선순위 ${fmt(r.rows)}명을 시트에 넣었습니다`);
+      await reload(true, true);
+      return;
+    } catch (e) {
+      f.imp = {busy: false, msg: '넣지 못했습니다: ' + (e.message || String(e))};
+      toast(e.message || String(e), true);
+    }
+    if (S.page === 'sial') renderSial();
+  }
+  async function sialAddBuyers() {
+    const f = S.sf, sh = sialSheet(f.tab), st = sh && S.sial[sh.name];
+    if (!st || !st.rows || !f.sel.size) return;
+    if (!(S.data.api && S.data.api.sialAdd)) return toast('Apps Script를 새 버전(17)으로 올리면 바이어 탭에 넣기가 켜집니다', true);
+    const sheet = f.sheet || ((S.data.sheets || [])[0] || {}).name;
+    if (!sheet) return toast('바이어 탭이 없습니다', true);
+    const pick = st.rows.filter((r) => f.sel.has(r.row));
+    const items = pick.map((r) => ({name: r.company, person: r.name, title: r.title, country: r.country, recommend: sialRecommend(r.pitch),
+      note: [`우선순위 ${r.grade}${r.score ? ' (' + r.score + '점)' : ''}`, r.pitch && '제안: ' + r.pitch, r.why && '근거: ' + sCut(r.why, 220), r.signal && '플랫폼: ' + r.signal, [r.type, r.sector, r.sub].filter(Boolean).join(' · '), [r.city, r.region].filter(Boolean).join(' · '), r.url].filter(Boolean).join(' · ')}));
+    f.busy = true; renderSial();
+    try {
+      let added = 0, dup = [];
+      for (let i = 0; i < items.length; i += 100) {
+        const res = await apiPost({action: 'addCompanies', source: 'sial', target: 'buyers', sheet, items: items.slice(i, i + 100)}, '바이어 탭에 들어갔는지 시트에서 확인해 주세요.');
+        added += res.added || 0; dup = dup.concat((res.results || []).filter((x) => !x.ok).map((x) => x.name + ' (' + (x.message || '') + ')'));
+      }
+      f.sel = new Set();
+      toast(`${sheet} 탭에 ${fmt(added)}명을 넣었습니다${dup.length ? ` · 이미 있어 건너뜀 ${fmt(dup.length)}곳` : ''}`, false);
+      f.busy = false;
+      await reload(true, true);
+      return;
+    } catch (e) { toast(e.message || String(e), true); }
+    f.busy = false;
+    if (S.page === 'sial') renderSial();
   }
   function sialResult(sh, st) {
     const f = S.sf, q = f.q.trim().toLowerCase();
     const list = st.rows.filter((r) => (!f.grade || r.grade === f.grade) && (!f.region || r.region === f.region) && (!f.status || r.status === f.status) &&
       (!q || [r.company, r.name, r.title, r.country, r.city, r.items, r.sector, r.sub, r.theme].join(' ').toLowerCase().includes(q)))
-      .sort((a, b) => b.score - a.score || a.company.localeCompare(b.company));
-    const rows = list.slice(0, f.n).map((r) => `<tr><td>${gradeBadge(/^[ABC]$/.test(r.grade) ? r.grade : '')}</td><td class="n">${r.score || '—'}</td>
+      .sort((a, b) => ((SIAL_RANK[a.grade] ?? 9) - (SIAL_RANK[b.grade] ?? 9)) || b.score - a.score || a.company.localeCompare(b.company));
+    const prio = st.rows.some((r) => r.grade === 'S' || r.grade === '제외'), canAdd = !!(S.data.api && S.data.api.sialAdd);
+    const gb = (g) => (/^[SABC]$/.test(g) ? gradeBadge(g) : g ? `<span class="pill">${esc(g)}</span>` : gradeBadge(''));
+    const rows = list.slice(0, f.n).map((r) => { const inS = prio && sialInSheet(r.company, r.name); return `<tr>${prio ? `<td><input type="checkbox" data-sial-pick value="${r.row}"${f.sel.has(r.row) ? ' checked' : ''}${inS || !canAdd ? ' disabled' : ''} aria-label="고르기"></td>` : ''}<td>${gb(r.grade)}</td><td class="n">${r.score || '—'}</td>
       <td>${r.url ? `<a class="link" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(r.company)}</b> ↗</a>` : `<b>${esc(r.company)}</b>`}<div class="sub">${esc([r.type, r.sector].filter(Boolean).join(' · '))}</div></td>
       <td>${esc(r.name || '—')}<div class="sub">${esc([r.title, r.role].filter(Boolean).join(' · '))}</div></td>
       <td>${esc(r.country || '—')}<div class="sub">${esc([r.city, r.region].filter(Boolean).join(' · '))}</div></td>
       <td class="sub">${esc(sCut(r.items, 90))}</td>
-      <td><span class="pill${r.status && !/미요청/.test(r.status) ? ' ok' : ''}">${esc(r.status || '—')}</span></td>
-      <td>${r.why || r.intro || r.memo || r.parts.length ? `<details class="more-d"><summary>근거</summary><div class="sial-why">${r.why ? `<p><b>적합 근거</b> ${esc(r.why)}</p>` : ''}${r.parts.length ? `<p><b>점수</b> ${r.parts.map(([k, v]) => esc(k + ' ' + v)).join(' · ')}</p>` : ''}${r.sub ? `<p><b>업종 세부</b> ${esc(r.sub)}</p>` : ''}${r.intro ? `<p><b>회사 소개</b> ${esc(r.intro)}</p>` : ''}${r.memo ? `<p><b>메모</b> ${esc(r.memo)}</p>` : ''}</div></details>` : ''}</td></tr>`).join('');
-    return `<section class="blk"><div class="blk-h"><h2>${esc(sh.name)} <span class="muted">${fmt(list.length)}명${list.length !== st.rows.length ? ' / 전체 ' + fmt(st.rows.length) : ''} · 총점 높은 순</span></h2><p>${st.at ? esc(st.at) + ' 시트 기준 · ' : ''}회사명을 누르면 Vimeet 프로필이 열립니다(출전사 로그인 필요).</p></div>
-      ${list.length ? `<div class="tw"><table class="plain hm-t sial-t"><thead><tr><th>등급</th><th style="text-align:right">총점</th><th>회사</th><th>담당자</th><th>나라</th><th>관심 품목</th><th>미팅 요청</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty"><b>조건에 맞는 바이어가 없습니다</b><span>검색어나 거르기 조건을 줄여 보세요.</span></div>'}
+      <td>${inS ? '<span class="pill ok">바이어 시트에 있음</span>' : prio ? (r.pitch ? `<span class="sub">${esc(sCut(r.pitch, 70))}</span>` : '—') : `<span class="pill${r.status && !/미요청/.test(r.status) ? ' ok' : ''}">${esc(r.status || '—')}</span>`}</td>
+      <td>${r.why || r.intro || r.memo || r.parts.length ? `<details class="more-d"><summary>근거</summary><div class="sial-why">${r.why ? `<p><b>적합 근거</b> ${esc(r.why)}</p>` : ''}${r.pitch ? `<p><b>제안 포인트</b> ${esc(r.pitch)}</p>` : ''}${r.signal ? `<p><b>플랫폼 신호</b> ${esc(r.signal)}</p>` : ''}${r.parts.length ? `<p><b>점수</b> ${r.parts.map(([k, v]) => esc(k + ' ' + v)).join(' · ')}</p>` : ''}${r.sub ? `<p><b>업종 세부</b> ${esc(r.sub)}</p>` : ''}${r.intro ? `<p><b>회사 소개</b> ${esc(r.intro)}</p>` : ''}${r.memo ? `<p><b>메모</b> ${esc(r.memo)}</p>` : ''}</div></details>` : ''}</td></tr>`; }).join('');
+    const sheetOpts = (S.data.sheets || []).map((x) => `<option value="${esc(x.name)}"${x.name === f.sheet ? ' selected' : ''}>${esc(x.label)}</option>`).join('');
+    const bar = prio ? `<div class="hero-act sial-add"><button class="btn btn-sm" type="button" data-act="sial-pick" data-v="SA"${canAdd ? '' : ' disabled'}>S·A 모두 고르기</button><button class="btn btn-sm" type="button" data-act="sial-pick" data-v="SAB"${canAdd ? '' : ' disabled'}>S·A·B 모두 고르기</button><button class="btn btn-sm" type="button" data-act="sial-pick" data-v=""${canAdd ? '' : ' disabled'}>고르기 비우기</button>
+      <label class="sub">넣을 바이어 탭 <select id="sial-sheet">${sheetOpts}</select></label><button class="btn btn-sm btn-primary" type="button" id="sial-add" data-act="sial-add"${f.sel.size && !f.busy && canAdd ? '' : ' disabled'}>${f.busy ? '<span class="spin"></span> 넣는 중' : `고른 <b id="sial-n">${fmt(f.sel.size)}</b>명 바이어 탭에 넣기`}</button>
+      <span class="sub">${canAdd ? '회사명·바이어 명·직책·국가·추천 제품과, 회사 소개에 우선순위·제안·근거·Vimeet 주소가 들어갑니다. 이미 바이어 시트에 있는 사람(같은 회사·같은 이름)은 건너뜁니다.' : 'Apps Script를 새 버전(17)으로 올리면 켜집니다'}</span></div>` : '';
+    return `<section class="blk"><div class="blk-h"><h2>${esc(sh.name)} <span class="muted">${fmt(list.length)}명${list.length !== st.rows.length ? ' / 전체 ' + fmt(st.rows.length) : ''} · ${prio ? '우선순위·점수 순' : '총점 높은 순'}</span></h2><p>${st.at ? esc(st.at) + ' 시트 기준 · ' : ''}회사명을 누르면 Vimeet 프로필이 열립니다(출전사 로그인 필요).</p></div>
+      ${bar}${list.length ? `<div class="tw"><table class="plain hm-t sial-t"><thead><tr>${prio ? '<th></th>' : ''}<th>${prio ? '우선순위' : '등급'}</th><th style="text-align:right">${prio ? '점수' : '총점'}</th><th>회사</th><th>담당자</th><th>나라</th><th>관심 품목</th><th>${prio ? '제안 포인트' : '미팅 요청'}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty"><b>조건에 맞는 바이어가 없습니다</b><span>검색어나 거르기 조건을 줄여 보세요.</span></div>'}
       ${list.length > f.n ? `<div class="hero-act" style="padding:10px 18px 14px"><button class="btn btn-sm" type="button" data-act="sial-more">${fmt(Math.min(100, list.length - f.n))}명 더 보기 (${fmt(f.n)} / ${fmt(list.length)})</button></div>` : ''}</section>`;
   }
 
@@ -1126,7 +1238,7 @@
     const evLine = `<div class="hm-ev"><span class="pill ${ev[0]}">${ev[1]}</span><span class="sub">${ev[2]}</span></div>`;
     const bm = src !== 'ph' ? '' : `<div class="ph-bm"><div class="hm-l">FDA 자료 모아 오기 <span class="muted">· 필리핀 FDA가 대시보드 서버를 막아(403) 내 브라우저에서 모읍니다 · 한 번에 약 30초</span></div>
       <ol class="ph-steps">
-        <li><a class="btn btn-sm ph-bm-btn" href="${esc(phBmHref(cur.q))}" data-act="ph-bm" draggable="true" title="북마크바로 끌어다 놓으세요">🇵🇭 FDA 모아 오기</a> 버튼을 <b>북마크바로 끌어다 놓습니다</b> <span class="muted">(처음 한 번 · 북마크바가 안 보이면 Ctrl+Shift+B, 맥은 ⌘+Shift+B)</span></li>
+        <li><a class="btn btn-sm ph-bm-btn" href="${esc(phBmHref(cur.q))}" data-act="ph-bm" draggable="true" title="북마크바로 끌어다 놓으세요">${FLAG.ph} FDA 모아 오기</a> 버튼을 <b>북마크바로 끌어다 놓습니다</b> <span class="muted">(처음 한 번 · 북마크바가 안 보이면 Ctrl+Shift+B, 맥은 ⌘+Shift+B)</span></li>
         <li><a class="link" href="${GL_WEB.ph}" target="_blank" rel="noopener noreferrer">FDA 조회 화면 ↗</a>을 열고, 북마크바의 <b>FDA 모아 오기</b>를 누릅니다. 검색어(아래 칸의 단어)를 확인하면 하나씩 모읍니다.</li>
         <li>다 모이면 <b>복사하기</b> → 이 화면으로 돌아와 아래 칸에 붙여넣습니다. 바로 시트에 저장되고 검색 결과가 나옵니다.</li>
       </ol>
@@ -1310,33 +1422,72 @@
     out.push(f);
     return out;
   }
-  async function boftStream(file) {
-    const sig = new Uint8Array(await file.slice(0, 4).arrayBuffer());
-    if (!(sig[0] === 0x50 && sig[1] === 0x4b)) return {stream: file.stream(), size: file.size};
+  // zip: 끝의 EOCD → 중앙 디렉터리에서 항목 목록 (4GB 이상 zip64 는 안 됨)
+  async function zipEntries(file) {
     const tailLen = Math.min(file.size, 65557), tail = new DataView(await file.slice(file.size - tailLen).arrayBuffer());
     let e = -1;
     for (let i = tail.byteLength - 22; i >= 0; i--) if (tail.getUint32(i, true) === 0x06054b50) { e = i; break; }
     if (e < 0) throw new Error('zip 파일이 끝까지 받아지지 않았습니다. 다시 받아 주세요.');
     const cdSize = tail.getUint32(e + 12, true), cdOff = tail.getUint32(e + 16, true);
-    if (cdOff === 0xffffffff) throw new Error('이 zip 형식(4GB 이상용)은 풀지 못합니다. 압축을 풀어 csv 파일을 넣어 주세요.');
-    const cd = new DataView(await file.slice(cdOff, cdOff + cdSize).arrayBuffer()), dec = new TextDecoder();
-    let p = 0, ent = null;
+    if (cdOff === 0xffffffff) throw new Error('이 zip 형식(4GB 이상용)은 풀지 못합니다. 압축을 풀어 넣어 주세요.');
+    const cd = new DataView(await file.slice(cdOff, cdOff + cdSize).arrayBuffer()), dec = new TextDecoder(), out = [];
+    let p = 0;
     while (p + 46 <= cd.byteLength && cd.getUint32(p, true) === 0x02014b50) {
       const nl = cd.getUint16(p + 28, true), xl = cd.getUint16(p + 30, true), cl = cd.getUint16(p + 32, true);
-      const name = dec.decode(new Uint8Array(cd.buffer, cd.byteOffset + p + 46, nl));
-      if (!ent && /\.csv$/i.test(name)) ent = {name, method: cd.getUint16(p + 10, true), comp: cd.getUint32(p + 20, true), size: cd.getUint32(p + 24, true), off: cd.getUint32(p + 42, true)};
+      out.push({name: dec.decode(new Uint8Array(cd.buffer, cd.byteOffset + p + 46, nl)), method: cd.getUint16(p + 10, true), comp: cd.getUint32(p + 20, true), size: cd.getUint32(p + 24, true), off: cd.getUint32(p + 42, true)});
       p += 46 + nl + xl + cl;
     }
-    if (!ent) throw new Error('zip 안에 csv 파일이 없습니다. BOFT 수출입업체 파일(companyData.zip)인지 확인해 주세요.');
+    return out;
+  }
+  async function zipStream(file, ent) {
     const lh = new DataView(await file.slice(ent.off, ent.off + 30).arrayBuffer());
     if (lh.getUint32(0, true) !== 0x04034b50) throw new Error('zip 파일이 깨졌습니다. 다시 받아 주세요.');
     const start = ent.off + 30 + lh.getUint16(26, true) + lh.getUint16(28, true);
-    let stream = file.slice(start, start + ent.comp).stream();
-    if (ent.method === 8) {
-      if (typeof DecompressionStream === 'undefined') throw new Error('이 브라우저는 zip을 풀지 못합니다. 파일을 더블클릭해 압축을 푼 뒤 companyData.csv 를 넣어 주세요 (크롬·엣지 최신판은 바로 됩니다).');
-      stream = stream.pipeThrough(new DecompressionStream('deflate-raw'));
-    } else if (ent.method !== 0) throw new Error('지원하지 않는 압축 방식입니다. 압축을 풀어 csv 파일을 넣어 주세요.');
-    return {stream, size: ent.size || ent.comp};
+    const stream = file.slice(start, start + ent.comp).stream();
+    if (ent.method === 0) return stream;
+    if (ent.method !== 8) throw new Error('지원하지 않는 압축 방식입니다. 압축을 풀어 넣어 주세요.');
+    if (typeof DecompressionStream === 'undefined') throw new Error('이 브라우저는 압축 파일을 풀지 못합니다. 크롬·엣지 최신판에서 열어 주세요 (BOFT 는 압축을 풀어 csv 를 넣어도 됩니다).');
+    return stream.pipeThrough(new DecompressionStream('deflate-raw'));
+  }
+  async function boftStream(file) {
+    const sig = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+    if (!(sig[0] === 0x50 && sig[1] === 0x4b)) return {stream: file.stream(), size: file.size};
+    const ent = (await zipEntries(file)).find((x) => /\.csv$/i.test(x.name));
+    if (!ent) throw new Error('zip 안에 csv 파일이 없습니다. BOFT 수출입업체 파일(companyData.zip)인지 확인해 주세요.');
+    return {stream: await zipStream(file, ent), size: ent.size || ent.comp};
+  }
+  /* 엑셀(.xlsx) 읽기: zip 안의 workbook.xml·sharedStrings.xml·시트 xml 을 DOMParser 로 읽어 시트별 행 배열(글자)로.
+     수식 칸은 엑셀이 저장해 둔 값(<v>)을 씁니다. 날짜 서식은 숫자 그대로 둡니다. */
+  async function xlsxSheets(file) {
+    const ents = await zipEntries(file), by = new Map(ents.map((e) => [e.name, e]));
+    const xml = async (n) => { const e = by.get(n); return e ? new DOMParser().parseFromString(await new Response(await zipStream(file, e)).text(), 'application/xml') : null; };
+    const all = (node, tag) => [...node.getElementsByTagNameNS('*', tag)];
+    const wb = await xml('xl/workbook.xml');
+    if (!wb) throw new Error('엑셀(.xlsx) 파일이 아닙니다.');
+    const rels = await xml('xl/_rels/workbook.xml.rels'), tgt = {};
+    if (rels) all(rels, 'Relationship').forEach((r) => { tgt[r.getAttribute('Id')] = r.getAttribute('Target'); });
+    const sst = await xml('xl/sharedStrings.xml'), strs = sst ? all(sst, 'si').map((si) => all(si, 't').filter((t) => t.parentNode.localName !== 'rPh').map((t) => t.textContent).join('')) : [];
+    const colOf = (ref) => { let n = 0; for (const ch of String(ref).replace(/\d+$/, '')) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
+    const out = [];
+    for (const sh of all(wb, 'sheet')) {
+      const rid = [...sh.attributes].find((a) => a.localName === 'id' && a.prefix);
+      const t = rid && tgt[rid.value];
+      if (!t) continue;
+      const doc = await xml(t.startsWith('/') ? t.slice(1) : 'xl/' + t.replace(/^\.\//, ''));
+      if (!doc) continue;
+      const rows = [];
+      all(doc, 'row').forEach((row, ri) => {
+        const rn = Number(row.getAttribute('r')) || ri + 1, cells = [];
+        all(row, 'c').forEach((c, ci) => {
+          const ty = c.getAttribute('t'), v = all(c, 'v')[0], ref = c.getAttribute('r');
+          const val = ty === 's' ? strs[Number(v && v.textContent)] || '' : ty === 'inlineStr' ? all(c, 't').map((x) => x.textContent).join('') : ty === 'b' ? (v && v.textContent === '1' ? 'TRUE' : 'FALSE') : ty === 'e' ? '' : v ? v.textContent : '';
+          cells[ref ? colOf(ref) : ci] = val;
+        });
+        rows[rn - 1] = Array.from(cells, (x) => (x == null ? '' : String(x)));
+      });
+      out.push({name: sh.getAttribute('name') || '', rows: Array.from(rows, (r) => r || [])});
+    }
+    return out;
   }
   // ids 에 든 통일번호의 행만 BOFT_COLS 순서로 돌려줍니다. onProg(읽은 비율, 찾은 수)
   async function boftPick(file, ids, onProg) {
@@ -1906,7 +2057,14 @@
       case 'ap-use': { const k = el.dataset.k, st = S.ap[k], p = st && (st.rev || {})[el.dataset.id]; if (p) { st.form = {title: p.title || '', email: p.email || '', linkedin: p.linkedin || '', status: p.emailStatus || ''}; chRepaint(); } break; }
       case 'ap-add': apAdd(el); break;
       case 'ap-key': apSaveKey(el); break;
-      case 'sial-tab': S.sf.tab = el.dataset.k === 'buyer' ? 'buyer' : 'top'; S.sf.n = 100; renderSial(); break;
+      case 'sial-tab': S.sf.tab = SIAL_TABS.some((t) => t.k === el.dataset.k) ? el.dataset.k : 'prio'; S.sf.n = 100; S.sf.sel = new Set(); renderSial(); break;
+      case 'sial-add': sialAddBuyers(); break;
+      case 'sial-pick': {
+        const sh = sialSheet(S.sf.tab), st = sh && S.sial[sh.name], v = el.dataset.v || '';
+        S.sf.sel = new Set(v && st && st.rows ? st.rows.filter((r) => v.includes(r.grade) && r.grade.length === 1 && !sialInSheet(r.company, r.name)).map((r) => r.row) : []);
+        if (v) { S.sf.grade = ''; }
+        renderSial(); break;
+      }
       case 'sial-more': { S.sf.n += 100; const sh = sialSheet(S.sf.tab), el2 = $('#sial-res'); if (sh && el2) el2.innerHTML = sialResult(sh, S.sial[sh.name]); break; }
       case 'sial-retry': { const sh = sialSheet(S.sf.tab); if (sh) delete S.sial[sh.name]; renderSial(); break; }
       case 'ch-retry': delete S.ukReg[chKeyOf(el.dataset.co, el.dataset.person)]; ukRegLoad(el.dataset.co, el.dataset.person); break;
