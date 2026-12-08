@@ -193,6 +193,20 @@
     return a.slice(0, at).split('+')[0].replace(/\./g, '') + '@' + a.slice(at + 1);
   }
 
+  const atMs = (at) => Date.parse(str(at).replace(' ', 'T') + ':00+09:00');
+  function fuPick(sent, thread) {
+    const list = (sent || []).map((x) => Object.assign({t: atMs(x.at)}, x)).filter((x) => !isNaN(x.t)).sort((a, b) => a.t - b.t);
+    if (!list.length) return [];
+    const t0 = list[0].t, out = [];
+    let last = t0;
+    for (const x of list.slice(1)) {
+      if (x.thread !== thread && x.t - t0 < 72 * 3600e3) continue;
+      if (x.t - last < 24 * 3600e3) continue;
+      out.push(x); last = x.t;
+    }
+    return out;
+  }
+
   // '발송 완료'는 Gmail 보낸편지함 기준입니다. 시트의 Email Sent 문구는 Gmail에 실제 발송이 있을 때만 씁니다.
   // Gmail 회신·반송은 시트에 아직 없으면 판정용 이력(r.hist)에 덧붙입니다. 시트 값(r.history)은 그대로 둡니다.
   function applyGmail(r, gm) {
@@ -210,8 +224,9 @@
       h = sm ? h.replace(RX.sent, tag) : h && h !== '없음' ? tag + ' / ' + h : tag;
       r.sentSrc = 'gmail';
       if (first.to && first.to.toLowerCase() !== r.email.toLowerCase()) r.addrDiff = first.to;
-      // 같은 스레드에서 원래 메일 뒤에 내가 보낸 메일 = 팔로우업 (시트에 아직 없으면 판정용 이력에 덧붙임)
-      const fus = e.sent.filter((x, i) => i > 0 && x.thread && x.thread === first.thread);
+      // 팔로우업 = 원래 스레드에서 내가 다시 보낸 메일, 또는 다른 스레드라도 콜드메일 72시간 뒤 같은 주소로 보낸 메일
+      // (24시간 안에 여러 통이면 한 번). 시트에 아직 없으면 판정용 이력에 덧붙입니다. Code.gs fuPick_ 와 같은 기준.
+      const fus = fuPick(e.sent, first.thread);
       r.gmFu = fus.length;
       [1, 2].forEach((n) => {
         const x = fus[n - 1];
@@ -852,7 +867,7 @@
 
   const api = {
     SALES, SALES_BY, PHASES, ACTIONS, ACTION_BY, PRODUCTS, PRODUCT_BY, PERSON, MAIL, LI, MANAGED, MANUAL_CHECKS, COLD_MAIL, REPLY_SALES,
-    PRIORITY, PRIORITY_BY, STAGES, isValid, priorityOf, stagesOf, addrKey, applyGmail,
+    PRIORITY, PRIORITY_BY, STAGES, isValid, priorityOf, stagesOf, addrKey, applyGmail, fuPick,
     build, classify, followup, mapHeader, shortLabel, normalizeResponse, readMemo, productKeys, companyKey, linkedinKey,
     personKey, mailKey, checklist, linkedinNote, category, domainMatches, lawHint,
     todayKST, addBiz, bizDays, dayDiff, md2, isEmail

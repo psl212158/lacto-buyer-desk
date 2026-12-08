@@ -1597,8 +1597,8 @@
     ];
     const who = (r) => `<div class="fu-main"><div class="fu-top">${tierChip(r.prio)}${nameLink(r)}</div><span class="sub">${esc(r.company)} · ${esc(r.country)}</span></div>`;
     const fuRow = (r) => `<div class="fu-row">${who(r)}
-      <div class="mono">발송 ${esc(r.c.sent.date.slice(5).replace('-', '/'))} ${esc(r.c.sent.time)} · 영업일 ${r.c.fu ? r.c.fu.bizSince : '—'}일 경과<br><span class="muted">${r.c.fu ? r.c.fu.step + '차 · ' + (r.c.fu.win && r.c.fu.win.src === 'sheet' ? '시트에 적힌 날짜' : '발송일 + 영업일 계산') : ''}</span></div>
-      <div class="fu-act">${dueBadge(r.c.fu)}${r.canFollow ? `<button class="btn btn-sm btn-primary" type="button" data-act="fu-one" data-id="${esc(r.id)}">${r.fuStep}차 보내기</button>` : ''}</div></div>`;
+      <div class="mono">콜드메일 ${esc(r.c.sent.date.slice(5).replace('-', '/'))} ${esc(r.c.sent.time)}${r.c.fu && r.c.fu.f1 ? ' · 1차 팔로우업 ' + esc(r.c.fu.f1.slice(5).replace('-', '/')) : ''} · 영업일 ${r.c.fu ? r.c.fu.bizSince : '—'}일 경과<br><span class="muted">${r.c.fu ? r.c.fu.step + '차 · ' + (r.c.fu.win && r.c.fu.win.src === 'sheet' ? '시트에 적힌 날짜' : '발송일 + 영업일 계산') : ''}</span></div>
+      <div class="fu-act">${dueBadge(r.c.fu)}${r.canFollow ? `<button class="btn btn-sm btn-primary" type="button" data-act="fu-one" data-id="${esc(r.id)}" data-tip="콜드메일은 이미 보냈습니다. 원래 메일 스레드에 ${r.fuStep}차 팔로우업을 답장으로 보냅니다.">${r.fuStep}차 팔로우업 보내기</button>` : ''}</div></div>`;
     const secs = groups.map(([key, title, tone, desc]) => {
       const list = sentRows.filter((r) => r.c.fu && r.c.fu.state === key && !P.REPLY_SALES.includes(r.c.sales)).sort((a, b) => (a.c.fu.win && b.c.fu.win ? (a.c.fu.win.from < b.c.fu.win.from ? -1 : 1) : 0));
       return list.length ? `<section class="sec t-${tone}"><header><h3>${title}</h3><span class="count">${list.length}</span><p>${desc}</p></header>${list.map(fuRow).join('')}</section>` : '';
@@ -1607,13 +1607,13 @@
     const after = answered.length ? `<section class="sec t-bad"><header><h3>회신·반송·수신 거부</h3><span class="count">${answered.length}</span></header>${answered.map((r) => `<div class="fu-row">${who(r)}<div class="sub">${esc(r.c.note)}</div><div><span class="pill">${esc(P.SALES_BY[r.c.sales].ko)}</span></div></div>`).join('')}</section>` : '';
     const liWait = d.rows.filter((r) => r.c.li === 'pending' || r.c.li === 'connected');
     const li = liWait.length ? `<section class="sec t-new"><header><h3>LinkedIn 1촌</h3><span class="count">${liWait.length}</span><p>신청 대기·연결</p></header>${liWait.map((r) => `<div class="fu-row">${who(r)}<div></div><div><span class="pill ${P.LI[r.c.li].tone}">${esc(P.LI[r.c.li].ko)}</span></div></div>`).join('')}</section>` : '';
-    $('#main').innerHTML = `<section class="page-head"><div><h1>팔로우업</h1><p class="lede">콜드메일 <b>${fmt(k.sent)}</b>건 중 지금 팔로우업할 바이어 <b>${fmt(k.fuDue)}</b>명, 기간 전 <b>${fmt(k.fuWait)}</b>명, 회신 <b>${fmt(k.replied)}</b>명.</p></div></section>
+    $('#main').innerHTML = `<section class="page-head"><div><h1>팔로우업</h1><p class="lede">콜드메일 <b>${fmt(k.sent)}</b>건 중 지금 팔로우업할 바이어 <b>${fmt(k.fuDue)}</b>명, 기간 전 <b>${fmt(k.fuWait)}</b>명, 회신 <b>${fmt(k.replied)}</b>명.</p></div>${gmailSyncHtml()}</section>
       ${fuBarHtml()}<div class="two"><div class="stack">${after}${secs || '<div class="empty"><b>발송 기록이 있는 바이어가 아직 없습니다</b><span>Gmail 보낸편지함에서 콜드메일 발송이 확인되면 여기에 나타납니다.</span></div>'}${li}</div>
       <aside class="stack"><section class="sec"><header><h3>팔로우업 기준 (지침 10-2)</h3></header><ul class="sec-list">
         <li>발송 후 5~7영업일 미회신 → 1차 팔로우업 검토</li><li>1차 후 7~10영업일 미회신 → 2차 팔로우업 검토</li><li>2차 후에도 미회신 → 영업 보류, 추후 재검토</li>
         <li>회신 → 내용 분석, 후속 답변 초안</li><li>반송 → 추가 발송 중단, 담당자·이메일 재검증</li><li>수신 거부 → 즉시 중단, Do Not Contact 등록</li>
         <li class="muted">LinkedIn과 Gmail로 같은 바이어에게 짧은 기간에 반복 연락하지 않습니다.</li></ul>
-        <p class="sec-desc" style="padding-bottom:12px">시트에 “1차 팔로우업 12/08~12/10”처럼 날짜가 적혀 있으면 그 날짜를 쓰고, 없으면 발송일에서 영업일을 셉니다(주말만 제외, 공휴일 미반영). 1차 팔로우업을 보낸 뒤 “1차 팔로우업 발송 YYYY-MM-DD”를 적으면 2차 기간을 계산합니다.</p></section></aside></div>`;
+        <p class="sec-desc" style="padding-bottom:12px">시트에 “1차 팔로우업 12/08~12/10”처럼 날짜가 적혀 있으면 그 날짜를 쓰고, 없으면 발송일에서 영업일을 셉니다(주말만 제외, 공휴일 미반영). 1차 팔로우업을 보낸 뒤 “1차 팔로우업 발송 YYYY-MM-DD”를 적으면 2차 기간을 계산합니다. Gmail에서 직접 보낸 팔로우업(원래 메일에 답장, 또는 콜드메일 3일 뒤 같은 주소로 보낸 새 메일)과 바이어가 새 메일로 보낸 회신도 자동으로 셉니다. 화면이 열려 있으면 10분마다 Gmail을 다시 읽습니다.</p></section></aside></div>`;
     window.scrollTo(0, 0);
   }
 
@@ -1710,6 +1710,14 @@
     if (r.prio !== 'p1' && r.prio !== 'p2') return '대시보드 발송은 1·2순위(유효 바이어 A·B)만 합니다.';
     return '';
   }
+  // Gmail 대조 시각 + 다시 읽기. 화면이 열려 있으면 10분마다 Gmail을 새로 읽습니다(AUTO_SYNC_MS).
+  function gmailSyncHtml() {
+    const d = S.data;
+    if (!d.gmailOk) return '';
+    const at = d.gmail.checkedAt || '—', ago = S.loadedAt ? Math.max(0, Math.round((Date.now() - S.loadedAt) / 60e3)) : 0;
+    return `<div class="gm-sync"><span class="sub">Gmail 보낸편지함·회신 대조 <span class="mono">${esc(at)}</span>${d.gmail.cached ? ' (5분 안 저장본)' : ''} · ${ago ? ago + '분 전' : '방금'} · 10분마다 자동</span>
+      <button class="btn btn-sm" type="button" data-act="reload">Gmail 다시 읽기</button></div>`;
+  }
   function fuBlocked(r) {
     const d = S.data, fu = r.c.fu;
     if (!d.gmailOk) return 'Gmail 미연동 상태라 대시보드에서 보낼 수 없습니다.';
@@ -1734,8 +1742,8 @@
       <div class="sb-t"><h2 id="h-fusend">팔로우업 발송</h2>
         <p>지금 보낼 수 있는 바이어 <b>${fmt(ready.length)}</b>명 (1차 ${fmt(n1)} · 2차 ${fmt(n2)}) · 원래 콜드메일 스레드에 답장으로 보내고 시트 발송 이력에 자동 기록합니다.</p>${old}</div>
       <div class="sb-a">${q != null ? `<span class="due" data-tip="Gmail 하루 발송 한도. 받는 사람과 참조(CC)를 모두 셉니다.">오늘 남은 한도 ${fmt(q)}</span>` : ''}
-        <button class="btn${n1 ? ' btn-primary' : ''}" data-act="fu-bulk" data-step="1"${n1 ? '' : ' disabled'}>1차 보내기 ${fmt(n1)}</button>
-        <button class="btn${n2 ? ' btn-primary' : ''}" data-act="fu-bulk" data-step="2"${n2 ? '' : ' disabled'}>2차 보내기 ${fmt(n2)}</button></div></div></section>`;
+        <button class="btn${n1 ? ' btn-primary' : ''}" data-act="fu-bulk" data-step="1"${n1 ? '' : ' disabled'}>1차 팔로우업 ${fmt(n1)}명</button>
+        <button class="btn${n2 ? ' btn-primary' : ''}" data-act="fu-bulk" data-step="2"${n2 ? '' : ' disabled'}>2차 팔로우업 ${fmt(n2)}명</button></div></div></section>`;
   }
   function sendBlkHtml() {
     const d = S.data, k = d.summary.kpi;
@@ -2108,9 +2116,15 @@
     tip.style.top = Math.max(8, e.clientY - h - 12) + 'px';
   });
   document.addEventListener('scroll', () => { tip.hidden = true; }, true);
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && S.creds && Date.now() - S.loadedAt > 10 * 60e3) reload(true);
-  });
+  // 상시 Gmail 대조: 화면이 보이는 동안 10분마다, 다른 창에서 돌아왔을 때 10분이 지났으면 Gmail을 새로 읽습니다(저장본 아님).
+  // 메일 쓰기 창이 열려 있으면 건너뜁니다.
+  const AUTO_SYNC_MS = 10 * 60e3;
+  const autoSync = () => {
+    if (document.visibilityState !== 'visible' || !S.creds || S.loading || S.cm || document.querySelector('dialog[open]')) return;
+    if (Date.now() - S.loadedAt >= AUTO_SYNC_MS) reload(true, true);
+  };
+  document.addEventListener('visibilitychange', autoSync);
+  setInterval(autoSync, 60e3);
   window.addEventListener('hashchange', route);
 
   /* ---------- 불러오기·로그인 ---------- */
@@ -2130,12 +2144,16 @@
     if (!S.creds || S.loading) return;
     S.loading = true;
     const btn = $('#reload-btn'); btn.disabled = true;
+    document.querySelectorAll('.gm-sync button').forEach((b) => { b.disabled = true; b.innerHTML = '<span class="spin"></span> 읽는 중'; });
     try {
       S.data = await fetchData(S.creds.ep, S.creds.code, fresh); S.loadedAt = Date.now();
       renderAll();
       if (!quiet) toast('시트와 Gmail을 새로 불러왔습니다');
     } catch (e) { toast(e.message || String(e), true); }
-    finally { S.loading = false; btn.disabled = false; }
+    finally {
+      S.loading = false; btn.disabled = false;
+      document.querySelectorAll('.gm-sync button').forEach((b) => { b.disabled = false; b.textContent = 'Gmail 다시 읽기'; });
+    }
   }
   function showUi(on) { $('#login').hidden = on; $('#main').hidden = !on; $('#foot').hidden = !on; $('#hdr-actions').hidden = !on; $('#pnav').hidden = !on; if (!on) $('#banner').hidden = true; }
   function showLogin(msg) {
