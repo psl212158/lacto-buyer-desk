@@ -325,6 +325,7 @@
         name, masked: /비공개|열람\s*시\s*확인/.test(name), first: name.replace(/\(.*?\)/g, '').trim().split(/\s+/)[0] || '',
         title: get(r, 'title'), handles: get(r, 'products'),
         email, emailOk: isEmail(email), freeMail: isEmail(email) && FREE_MAIL.test(email),
+        apolloId: (/apollo:([A-Za-z0-9_-]{8,40})/.exec(email) || [])[1] || '',
         linkedin: get(r, 'linkedin'), liKey: li.key, liId: li.id,
         countryRaw: get(r, 'country'), country: cty.country || '미기재', region: cty.region,
         history: get(r, 'history'), grade: /^[ABC]$/.test(grade) ? grade : '', gradeRaw: get(r, 'grade'),
