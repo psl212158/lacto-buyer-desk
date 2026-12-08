@@ -137,6 +137,24 @@ main{padding-block:30px 48px;display:grid;grid-template-columns:minmax(0,1fr);ga
 .blk-h h2{font-size:17px;font-weight:700}
 .blk-h p{font-size:12.5px;color:var(--ink-3)}
 
+/* 핵심 지표 타일 */
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:-12px}
+@media (max-width:1000px){ .kpis{grid-template-columns:repeat(3,minmax(0,1fr))} }
+@media (max-width:560px){ .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px} .kpi:last-child{grid-column:span 2} .kpi{padding:12px 14px} }
+.kpi{display:flex;flex-direction:column;min-width:0;padding:14px 16px 14px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--sh-1);color:inherit;text-decoration:none;transition:border-color .15s,box-shadow .15s,transform .15s}
+a.kpi:hover{border-color:color-mix(in srgb,var(--accent) 35%,var(--line));box-shadow:var(--sh-2)}
+.kpi-h{display:flex;align-items:center;gap:9px;font-size:12.5px;font-weight:600;color:var(--ink-2);white-space:nowrap}
+.kpi-ic{flex:none;width:28px;height:28px;border-radius:var(--r-sm);display:grid;place-items:center;background:var(--surface-2);color:var(--ink-2)}
+.kpi-ic svg{width:15px;height:15px}
+.kpi-go{margin-left:auto;font-size:18px;line-height:1;color:var(--ink-3);transition:transform .15s,color .15s}
+a.kpi:hover .kpi-go{color:var(--accent);transform:translateX(2px)}
+.kpi-v{margin-top:12px;font-size:26px;font-weight:750;line-height:1.15;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.kpi-v small{margin-left:3px;font-size:13px;font-weight:500;letter-spacing:0;color:var(--ink-3)}
+.kpi-s{margin-top:3px;font-size:12px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.kpi.t-accent .kpi-ic{background:var(--accent-soft);color:var(--accent)}
+.kpi.t-bad .kpi-ic{background:var(--bad-soft);color:var(--bad)}
+.kpi.t-bad .kpi-v{color:var(--bad)}
+
 /* 발굴 사이클 (단계별 바이어 수) */
 .cyc{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--sh-1)}
 @media (max-width:1100px){ .cyc{grid-template-columns:repeat(5,minmax(0,1fr))} }
@@ -180,7 +198,7 @@ button.cy-hold:hover{background:var(--surface-2)}
 .mxc.on{box-shadow:0 0 0 2px var(--accent),0 0 0 5px color-mix(in srgb,var(--accent) 18%,transparent)}
 .mx .zero{color:var(--ink-3);opacity:.6}
 .mx td.tot{font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;border-left:1px solid var(--line-2)}
-.mx-foot{font-size:12px;color:var(--ink-3)}
+.mx-foot{margin-top:10px;font-size:12px;color:var(--ink-3)}
 
 /* 목록 도구 */
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -249,6 +267,11 @@ details.grp:not([open]) .grp-h{border-bottom:0}
 .grp-h + .brow{border-top:0}
 .brow:hover{background:var(--sunk)}
 .brow:hover strong{color:var(--accent)}
+.who-w{display:flex;align-items:center;gap:12px;min-width:0}
+.av{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--surface-2);color:var(--ink-2);font-size:12px;font-weight:700;letter-spacing:.02em;box-shadow:inset 0 0 0 1px var(--line-2)}
+.av-co{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line);border:0;position:relative}
+.av-co::after{content:"";width:12px;height:12px;border:1.5px dashed var(--ink-3);border-radius:3px}
+.brow:hover .av{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 40%,transparent);color:var(--accent)}
 .who{display:flex;flex-direction:column;gap:1px;min-width:0}
 .who strong{font-weight:650;font-size:14.5px;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:color .12s}
 .who .sub,.who .co-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -261,6 +284,7 @@ details.grp:not([open]) .grp-h{border-bottom:0}
 .brow:hover .chev{color:var(--accent);transform:translateX(2px)}
 @media (max-width:900px){
   .brow{grid-template-columns:minmax(0,1fr) auto;gap:10px 12px}
+  .av{display:none}
   .brow .prog{grid-column:1 / -1}
   .brow .chev{display:none}
   .fit{align-items:flex-end}

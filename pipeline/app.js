@@ -96,8 +96,9 @@
     const busiest = s.stages.slice(1).filter((x) => x.now).sort((a, b) => b.now - a.now)[0];
     const vOther = k.valid - s.matrix[0].n - s.matrix[1].n; // 유효하지만 C등급·미평가·거래 의사 없음 등
     $('#main').innerHTML = `<section class="page-head"><div><h1>바이어 발굴 현황</h1>
-        <p class="lede">등록 <b>${fmt(k.people)}</b>명(<b>${fmt(k.companies)}</b>개사) 중 Apollo·LinkedIn 상호 검증과 업무용 이메일까지 확보한 유효 바이어는 <b>${fmt(k.valid)}</b>명입니다(1순위 <b>${fmt(s.matrix[0].n)}</b> · 2순위 <b>${fmt(s.matrix[1].n)}</b>${vOther > 0 ? ` · 미평가·보류 <b>${fmt(vOther)}</b>` : ''}). 콜드메일 <b>${fmt(k.sent)}</b>건 발송, 회신 <b>${fmt(k.replied)}</b>건.${busiest ? ` 할 일이 가장 많이 쌓인 단계는 <b>${CIRC[busiest.n - 1]} ${esc(busiest.ko)} ${fmt(busiest.now)}명</b>입니다.` : ''}</p></div>
+        <p class="lede">등록한 바이어가 발굴 8단계 중 어디에 있는지 한눈에 봅니다.${busiest ? ` 지금 할 일이 가장 많이 쌓인 단계는 <b>${CIRC[busiest.n - 1]} ${esc(busiest.ko)} ${fmt(busiest.now)}명</b>입니다.` : ''}</p></div>
         <div class="head-meta"><span>시트 기준 <span class="mono">${esc(d.fetchedAt || '—')}</span></span>${d.gmailOk ? `<span>Gmail 대조 <span class="mono">${esc(d.gmail.checkedAt || '—')}</span></span>` : ''}<span>오늘 <span class="mono">${esc(d.today)}</span> (KST)</span></div></section>
+      ${kpiHtml(vOther)}
       <section class="blk" aria-labelledby="h-cyc"><div class="blk-h"><h2 id="h-cyc">발굴 사이클</h2><p>큰 숫자 = 지금 그 단계에 있는 바이어 · 누르면 아래 목록이 그 단계로 걸러집니다</p></div><div id="cyc"></div></section>
       <section class="blk" aria-labelledby="h-mx"><div class="blk-h"><h2 id="h-mx">우선순위 × 추천 품목</h2><p>유효 바이어(상호 검증 + 이메일) → 등급 순 · 칸을 누르면 목록이 걸러집니다</p></div><div id="mx"></div></section>
       ${sendBlkHtml()}
@@ -108,6 +109,36 @@
     if (from === 'buyer' && S.homeY != null) { const y = S.homeY; requestAnimationFrame(() => window.scrollTo(0, y)); }
     else if (from !== 'home') window.scrollTo(0, 0);
   }
+  // 첫 화면 핵심 지표 타일 (아이콘은 선 굵기 1.75 의 24px 격자)
+  const ICON = {
+    users: '<path d="M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1"/><circle cx="9.5" cy="7.5" r="3.5"/><path d="M21 19v-1a4 4 0 0 0-3-3.87M15.5 4.13a3.5 3.5 0 0 1 0 6.74"/>',
+    check: '<path d="M12 3 5 6v5c0 4.4 3 8.3 7 9.5 4-1.2 7-5.1 7-9.5V6l-7-3Z"/><path d="m9 12 2 2 4-4"/>',
+    send: '<path d="M21 3 10 14"/><path d="m21 3-7 18-4-7-7-4 18-7Z"/>',
+    reply: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5A5.5 5.5 0 0 1 20 14.5v0A5.5 5.5 0 0 1 14.5 20H11"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'
+  };
+  const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
+  function kpiHtml(vOther) {
+    const s = S.data.summary, k = s.kpi;
+    const tiles = [
+      {ic: 'users', l: '등록 바이어', v: k.people, u: '명', s: `${fmt(k.companies)}개사 · ${fmt(k.countries)}개 나라`},
+      {ic: 'check', l: '유효 바이어', v: k.valid, u: '명', s: `1순위 ${fmt(s.matrix[0].n)} · 2순위 ${fmt(s.matrix[1].n)}${vOther > 0 ? ` · 기타 ${fmt(vOther)}` : ''}`, t: 'accent', tip: 'Apollo·LinkedIn 상호 검증 + 업무용 이메일 Verified'},
+      {ic: 'send', l: '콜드메일 발송', v: k.sent, u: '건', s: k.drafted ? `발송 대기 ${fmt(k.drafted)}명` : '발송 대기 없음', tip: S.data.gmailOk ? 'Gmail 보낸편지함 기준' : '시트 기록 기준(Gmail 미연동)'},
+      {ic: 'reply', l: '회신', v: k.replied, u: '건', s: k.sent ? `회신율 ${pct(k.replied, k.sent)}%${k.bounced ? ` · 반송 ${fmt(k.bounced)}` : ''}` : '발송 전'},
+      {ic: 'clock', l: '팔로우업', v: k.fuDue, u: '명', s: `지금 보낼 차례 · 대기 ${fmt(k.fuWait)}명`, t: k.fuDue ? 'bad' : '', href: '#/followup'}
+    ];
+    return `<section class="kpis" aria-label="핵심 지표">${tiles.map((x) => {
+      const tag = x.href ? 'a' : 'div';
+      return `<${tag} class="kpi${x.t ? ' t-' + x.t : ''}"${x.href ? ` href="${x.href}"` : ''}${x.tip ? ` data-tip="${esc(x.tip)}"` : ''}><span class="kpi-h"><span class="kpi-ic">${icon(x.ic)}</span>${esc(x.l)}${x.href ? '<span class="kpi-go" aria-hidden="true">›</span>' : ''}</span>
+        <span class="kpi-v">${fmt(x.v)}<small>${x.u}</small></span><span class="kpi-s">${x.s}</span></${tag}>`;
+    }).join('')}</section>`;
+  }
+  const initials = (r) => {
+    if (!String(r.name || '').trim()) return '';
+    const w = String(r.name).replace(/\(.*?\)/g, ' ').split(/[\s.]+/).filter((x) => /^[A-Za-z가-힣]/.test(x));
+    return ((w[0] || '')[0] || '').toUpperCase() + ((w.length > 1 ? w[w.length - 1][0] : '') || '').toUpperCase();
+  };
+
   function refreshHome() {
     if (S.page !== 'home') return;
     $('#cyc').innerHTML = cycleHtml();
@@ -211,7 +242,7 @@
     if (hd) hd.addEventListener('toggle', () => { S.more.holdOpen = hd.open; });
   }
   const rowHtml = (r) => `<a class="brow" href="${buyerHref(r.id)}" data-act="go">
-      <div class="who">${r.name ? `<strong>${esc(r.name)}</strong><span class="sub">${esc(r.title || '직책 미기재')}</span>` : '<strong class="muted">담당자 찾기 전</strong><span class="sub">회사만 등록 · 발굴 탭에서 담당자 찾기</span>'}<span class="co-l">${esc(r.company)} · ${esc(r.country)}</span></div>
+      <div class="who-w"><span class="av${r.name ? '' : ' av-co'}" aria-hidden="true">${esc(initials(r))}</span><div class="who">${r.name ? `<strong>${esc(r.name)}</strong><span class="sub">${esc(r.title || '직책 미기재')}</span>` : '<strong class="muted">담당자 찾기 전</strong><span class="sub">회사만 등록 · 발굴 탭에서 담당자 찾기</span>'}<span class="co-l">${esc(r.company)} · ${esc(r.country)}</span></div></div>
       <div class="fit"><span class="fit-g">${gradeBadge(r.grade)}${r.score != null ? `<span class="mono muted">${r.score}점</span>` : ''}</span><span class="tagrow">${prodTags(r)}</span></div>
       <div class="prog">${track(r)}${curText(r)}</div><span class="chev" aria-hidden="true">›</span></a>`;
 
