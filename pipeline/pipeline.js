@@ -507,6 +507,7 @@
       : c.pk === 'mismatch' ? st('fail', 'Mismatch — 현재 업무 불일치')
       : c.pk === 'left' ? st('fail', 'Left Company — 퇴사·이직')
       : c.pk === 'pending_more' ? st('now', 'Pending(추가 확인) — 정보 상충')
+      : !String(r.name || '').trim() ? st('now', '담당자 찾기 전 — 회사만 등록')
       : st('now', (c.pk === 'none' ? '확인 전' : r.person) + (r.liKey ? '' : ' · LinkedIn URL 없음'));
     o.grade = ab ? st('done', g + '등급' + scoreTxt) : g === 'C' ? st('fail', 'C등급' + scoreTxt + ' — 적합성 낮음') : st('now', '미평가');
 

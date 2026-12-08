@@ -33,7 +33,7 @@
   const tierChip = (k) => `<span class="tier t-${k}">${esc(P.PRIORITY_BY[k].ko)}</span>`;
   const prodTags = (r) => (r.prod.length ? r.prod.map((p) => (p === 'hold' ? '<span class="reqc">제품 보류</span>' : `<span class="tagc${p === 'kimchi' ? ' k' : ''}">${esc(P.PRODUCT_BY[p].ko)}</span>`)).join('') : '<span class="reqc">품목 미지정</span>');
   const buyerHref = (id) => '#/b/' + encodeURIComponent(id);
-  const nameLink = (r) => `<a class="link" href="${buyerHref(r.id)}" data-act="go">${esc(r.name)}</a>`;
+  const nameLink = (r) => `<a class="link" href="${buyerHref(r.id)}" data-act="go">${esc(r.name || r.company + ' (담당자 찾기 전)')}</a>`;
   const rowLink = (r) => (S.data.spreadsheet.url && r.gid != null ? `${S.data.spreadsheet.url}#gid=${r.gid}&range=A${r.row}` : '');
   const liLink = (r, label) => (r.liKey ? `<a class="btn btn-sm" href="${esc(r.linkedin)}" target="_blank" rel="noopener noreferrer">${label || 'LinkedIn'} ↗</a>` : '');
   const copyline = (v) => `<span class="copyline"><span class="val">${esc(v)}</span><button class="copy" data-act="copy" data-text="${esc(v)}">복사</button></span>`;
@@ -70,7 +70,7 @@
     $('#tip').hidden = true;
     if (page === 'b' && arg) return renderBuyer(decodeURIComponent(arg));
     if (page === 'followup') return renderFollowup();
-    if (page === 'discover') return renderDiscover();
+    if (page === 'discover') return renderDiscover(arg || 'new');
     if (page === 'sial') return renderSial();
     if (page === 'check') return renderCheck(arg || 'audit');
     return renderHome();
@@ -81,7 +81,7 @@
     const d = S.data, k = d.summary.kpi, issues = d.audit.reduce((s, a) => s + a.items.length, 0);
     const nav = [['home', '#/', '파이프라인', ''],
       ['followup', '#/followup', '팔로우업', k.fuDue ? `<span class="count bad">${fmt(k.fuDue)}</span>` : k.fuWait ? `<span class="count">${fmt(k.fuWait)}</span>` : ''],
-      ['discover', '#/discover', '발굴', d.candidates && d.candidates.length ? `<span class="count">${fmt(d.candidates.filter((c) => !/옮김|이미/.test(c.status)).length)}</span>` : ''],
+      ['discover', '#/discover', '발굴', (() => { const n = discoveredRows().length + (d.candidates || []).filter((c) => !/옮김|이미/.test(c.status)).length; return n ? `<span class="count">${fmt(n)}</span>` : ''; })()],
       ['sial', '#/sial', 'SIAL 2026', (d.sialSheets || []).length ? `<span class="count">${fmt(d.sialSheets.reduce((a, x) => a + (x.rows || 0), 0))}</span>` : ''],
       ['check', '#/check', '점검·보고', issues ? `<span class="count warn">${fmt(issues)}</span>` : '']];
     $('#pnav').innerHTML = nav.map(([key, href, label, badge]) => `<a href="${href}"${p === key || (p === 'buyer' && key === 'home') ? ' aria-current="page"' : ''}>${label}${badge}</a>`).join('');
@@ -211,7 +211,7 @@
     if (hd) hd.addEventListener('toggle', () => { S.more.holdOpen = hd.open; });
   }
   const rowHtml = (r) => `<a class="brow" href="${buyerHref(r.id)}" data-act="go">
-      <div class="who"><strong>${esc(r.name)}</strong><span class="sub">${esc(r.title || '직책 미기재')}</span><span class="co-l">${esc(r.company)} · ${esc(r.country)}</span></div>
+      <div class="who">${r.name ? `<strong>${esc(r.name)}</strong><span class="sub">${esc(r.title || '직책 미기재')}</span>` : '<strong class="muted">담당자 찾기 전</strong><span class="sub">회사만 등록 · 발굴 탭에서 담당자 찾기</span>'}<span class="co-l">${esc(r.company)} · ${esc(r.country)}</span></div>
       <div class="fit"><span class="fit-g">${gradeBadge(r.grade)}${r.score != null ? `<span class="mono muted">${r.score}점</span>` : ''}</span><span class="tagrow">${prodTags(r)}</span></div>
       <div class="prog">${track(r)}${curText(r)}</div><span class="chev" aria-hidden="true">›</span></a>`;
 
@@ -231,10 +231,10 @@
         ${prev ? `<a class="btn btn-sm" href="${buyerHref(prev)}">‹ 이전</a>` : ''}<span class="mono muted">${i + 1} / ${ids.length}</span>${next ? `<a class="btn btn-sm" href="${buyerHref(next)}">다음 ›</a>` : ''}</nav>
       <section class="hero" aria-labelledby="b-name">
         <div class="hero-top">${tierChip(r.prio)}<b>${esc(p.title)}</b><span class="sub">${r.valid ? 'Apollo·LinkedIn 상호 검증 + 업무용 이메일 확보' : esc(p.desc)}</span></div>
-        <h1 id="b-name">${esc(r.name)}</h1>
+        <h1 id="b-name">${esc(r.name || r.company)}</h1>
         <p class="hero-sub">${esc([r.title, r.company, r.countryRaw].filter(Boolean).join(' · '))}</p>
         <div class="tagrow">${gradeBadge(r.grade)}<span class="mono" style="font-size:13px">${r.grade ? r.grade + '등급' : '미평가'}${r.score != null ? ' · ' + r.score + '점' : ''}</span>${prodTags(r)}<span class="reqc">${esc(r.label)} · No.${esc(r.no)}</span></div>
-        <div class="hero-act">${r.emailOk ? `<button class="btn btn-sm" data-act="copy" data-text="${esc(r.email)}">이메일 복사</button>` : ''}${liLink(r, 'LinkedIn 프로필')}${link ? `<a class="btn btn-sm" href="${esc(link)}" target="_blank" rel="noopener noreferrer">시트 행 열기 ↗</a>` : ''}</div>
+        <div class="hero-act">${r.emailOk ? `<button class="btn btn-sm" data-act="copy" data-text="${esc(r.email)}">이메일 복사</button>` : ''}${r.name ? '' : `<a class="btn btn-sm" href="${liSearch(r.company)}" target="_blank" rel="noopener noreferrer">LinkedIn 회사 찾기 ↗</a>`}${liLink(r, 'LinkedIn 프로필')}${link ? `<a class="btn btn-sm" href="${esc(link)}" target="_blank" rel="noopener noreferrer">시트 행 열기 ↗</a>` : ''}</div>
         <div class="hero-trk">${track(r, true)}</div>
       </section>
       <div class="bd">
@@ -480,8 +480,47 @@
   const coRegNote = (cur, t) => { const g = (cur.reg || {})[t.nit]; return g && !g.none ? ` · 법정대표 ${g.rep || '—'} (등기 ${g.active ? '영업 중' : g.state}${g.renewYear ? ', ' + g.renewYear + ' 갱신' : ''})` : ''; };
   const webSearch = (person, company) => 'https://www.google.com/search?q=' + encodeURIComponent(person + ' ' + (coName(company) || company));
 
-  function renderDiscover() {
+  // 회사만 적힌 바이어 행(담당자 찾기 전): Apollo 회사 검색·수입 자료로 넣은 회사. 회사 소개 문구로 출처를 읽습니다.
+  const DISC_SRC = [['apollo', 'Apollo', /apollo/i], ['sial', 'SIAL', /SIAL/], ['hmrc', 'HMRC (영국)', /HMRC|UK Trade/i], ['cid', 'CID (캐나다)', /ISED|CID/], ['dian', 'DIAN (콜롬비아)', /DIAN/],
+    ['uy', 'DUA (우루과이)', /DUA|우루과이/], ['tw', 'TFDA (대만)', /TFDA/], ['jp', 'MHLW (일본)', /후생노동성|MHLW/], ['hk', 'FEHD (홍콩)', /FEHD/], ['ph', 'FDA (필리핀)', /필리핀.*FDA|FDA 등록/]];
+  const discSrc = (r) => (DISC_SRC.find((x) => x[2].test(r.intro || '')) || ['etc', '기타'])[0];
+  const discoveredRows = () => (S.data ? S.data.rows.filter((r) => r.company && !String(r.name || '').trim()) : []);
+  const discDomain = (r) => { const m = /\[출처:[^\]]*?\b((?:[a-z0-9-]+\.)+[a-z]{2,})\b/i.exec(r.intro || ''); return m ? m[1].toLowerCase() : ''; };
+  const discDate = (r) => { const m = /\[출처:[^\]]*?(\d{4}-\d{2}-\d{2})/.exec(r.intro || ''); return m ? m[1] : ''; };
+  const discIntro = (r) => String(r.intro || '').replace(/\s*\[출처:[^\]]*\]\s*/g, ' ').trim();
+
+  function discNewHtml() {
+    const d = S.data, all = discoveredRows(), f = S.dsrc || '';
+    const n = {}; all.forEach((r) => { const k = discSrc(r); n[k] = (n[k] || 0) + 1; });
+    const list = all.filter((r) => !f || discSrc(r) === f).sort((a, b) => (discDate(b) || '').localeCompare(discDate(a) || '') || a.label.localeCompare(b.label) || Number(b.no) - Number(a.no));
+    const chips = [['', '전체', all.length]].concat(DISC_SRC.concat([['etc', '기타']]).filter(([k]) => n[k]).map(([k, l]) => [k, l, n[k]]))
+      .map(([k, l, c]) => `<button type="button" data-act="disc-src" data-k="${k}" aria-pressed="${k === f}"${k === f ? ' class="on"' : ''}>${esc(l)} <span class="muted">${fmt(c)}</span></button>`).join('');
+    const bySheet = {}; all.forEach((r) => { bySheet[r.label] = (bySheet[r.label] || 0) + 1; });
+    const rows = list.map((r) => {
+      const dom = discDomain(r), dt = discDate(r), link = rowLink(r), src = DISC_SRC.find((x) => x[0] === discSrc(r));
+      return `<tr><td><a class="link" href="${buyerHref(r.id)}" data-act="go"><b>${esc(r.company)}</b></a><div class="sub">${esc(discIntro(r)) || '<span class="muted">소개 없음</span>'}</div></td>
+        <td class="sub">${esc(r.country || '—')}</td><td>${prodTags(r)}</td>
+        <td class="sub">${esc(r.label)}<br><span class="muted">No.${esc(r.no)}</span></td>
+        <td class="sub"><span class="pill">${esc(src ? src[1] : '기타')}</span>${dt ? `<br><span class="muted">${esc(dt)}</span>` : ''}</td>
+        <td class="hm-act">${dom ? `<a class="link" href="https://${esc(dom)}" target="_blank" rel="noopener noreferrer">${esc(dom)} ↗</a>` : ''}<a class="link" href="${liSearch(r.company)}" target="_blank" rel="noopener noreferrer" data-tip="LinkedIn에서 회사명으로 회사를 찾습니다. 회사 페이지의 ‘직원’ 탭에서 구매·수입 담당자를 고르세요.">LinkedIn 회사 찾기 ↗</a>${link ? `<a class="link" href="${esc(link)}" target="_blank" rel="noopener noreferrer">시트 행 ↗</a>` : ''}</td></tr>`;
+    }).join('');
+    return `<section class="blk" aria-labelledby="h-disc"><div class="blk-h"><h2 id="h-disc">새로 발굴한 회사 <span class="muted">${fmt(all.length)}곳 · 담당자 찾기 전</span></h2><p>${Object.entries(bySheet).map(([l, c]) => `${esc(l)} ${fmt(c)}`).join(' · ') || '바이어 탭에 회사만 적힌 행이 없습니다.'}</p></div>
+      ${all.length ? `<div class="disc-f"><span class="hm-l">출처</span><div class="segsm" role="group" aria-label="출처">${chips}</div></div>
+      <div class="tw"><table class="plain hm-t"><thead><tr><th>회사 · 소개</th><th>나라</th><th>추천 제품</th><th>바이어 탭</th><th>출처</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+      : '<div class="empty"><b>담당자를 찾아야 할 회사가 없습니다</b><span>“공개 자료로 수입사 찾기”나 Apollo 회사 검색으로 찾은 회사를 바이어 탭에 넣으면 여기에 모입니다.</span></div>'}
+      <p class="sub" style="padding:0 18px 14px">바이어 탭에 회사명만 있고 바이어 명(담당자)이 빈 행입니다. 파이프라인 첫 화면 ① 발굴·등록 단계에도 함께 셉니다. LinkedIn 회사 페이지 ‘직원’ 탭이나 Apollo에서 구매·수입 담당자를 찾아 시트에 이름·직책·LinkedIn을 적으면 ② 재직 검증 단계로 넘어갑니다.</p></section>`;
+  }
+
+  function renderDiscover(sub) {
     setPage('discover');
+    const DSUBS = [['new', '새로 발굴한 회사', discoveredRows().length], ['search', '공개 자료로 수입사 찾기', 0], ['cand', '후보 탭', (S.data.candidates || []).filter((c) => !/옮김|이미/.test(c.status)).length]];
+    if (sub) S.dsub = sub;
+    if (!DSUBS.some(([k]) => k === S.dsub)) S.dsub = 'new';
+    const dsub = S.dsub;
+    const dnav = `<nav class="segsm dsub" aria-label="발굴">${DSUBS.map(([k, l, c]) => `<a href="#/discover${k === 'new' ? '' : '/' + k}"${k === dsub ? ' aria-current="page"' : ''}>${l}${c ? ` <span class="count">${fmt(c)}</span>` : ''}</a>`).join('')}</nav>`;
+    const LEDE = {new: 'Apollo 회사 검색이나 공개 수입 자료로 찾아 바이어 탭에 넣은 회사 중, 아직 담당자를 찾지 않은 회사입니다. 여기서 회사 사이트·LinkedIn을 열어 구매 담당자를 찾습니다.',
+      search: '각 나라 정부가 공개한 통관·수입사 자료(HS 코드)로 수입사를 찾고, 고른 회사를 후보 탭이나 바이어 탭에 바로 넣습니다.',
+      cand: '검색 결과에서 “후보 탭에 추가”한 회사입니다. 담당자를 찾을 회사를 바이어 탭으로 옮기면 “새로 발굴한 회사”에 나타납니다.'};
     const d = S.data, h = hmState(), cfg = HM_SRC[h.src], cur = h[h.src] || {}, on = !!(d.api && d.api[cfg.api]), dis = on ? '' : ' disabled', uk = h.src === 'uk', uy = h.src === 'uy', co = h.src === 'co' || uy;
     const old = on ? '' : `<div class="banner b-warn" role="status"><b>${cfg.ko} 검색 꺼짐</b><span>지금 연결된 Apps Script는 이 검색을 지원하지 않는 예전 버전입니다. Code.gs·Dashboard를 새로 붙여 넣고 다시 배포하면 켜집니다. 아래 후보 목록은 시트에서 그대로 읽습니다.</span></div>`;
     const sheetOpts = d.sheets.map((x) => `<option value="${esc(x.name)}"${x.name === h.sheet ? ' selected' : ''}>${esc(x.label)}</option>`).join('');
@@ -548,7 +587,8 @@
       }).join('')}</tbody></table></div>` : ''}
       <p class="sub" style="padding:0 18px 14px">바이어 탭으로 옮기면 회사명·회사 소개(자료 근거)·국가가 채워진 새 행이 생기고, 파이프라인 첫 화면 ① 발굴 단계에 나타납니다. 담당자(바이어 명·직책·LinkedIn)는 찾은 뒤 시트에 적어 주세요.</p></section>`;
 
-    $('#main').innerHTML = `<section class="page-head"><div><h1>발굴</h1><p class="lede">각 나라 정부가 공개한 통관·수입사 자료로 수입사를 찾고, 고른 회사를 바이어 시트에 바로 넣습니다. 넣은 회사는 이 대시보드의 발굴 사이클에 바로 나타납니다.</p></div></section>${old}${form}${res}${candHtml}`;
+    const body = dsub === 'new' ? discNewHtml() : dsub === 'cand' ? candHtml : `${old}${form}${res}`;
+    $('#main').innerHTML = `<section class="page-head"><div><h1>발굴</h1><p class="lede">${LEDE[dsub]}</p></div></section>${dnav}${body}`;
     const bind = (id, ev, fn) => { const el = $('#' + id); if (el) el.addEventListener(ev, fn); };
     bind('hm-custom', 'input', (e) => { cur.custom = e.target.value; });
     bind('hm-kw', 'input', (e) => { cur.kw = e.target.value; });
@@ -2056,6 +2096,7 @@
       case 'compose-bulk': openCompose('bulk'); break;
       case 'compose-one': openCompose('one', el.dataset.id); break;
       case 'hm-search': hmSearch(); break;
+      case 'disc-src': { S.dsrc = el.dataset.k || ''; renderDiscover(); break; }
       case 'hm-src': { const h = hmState(); h.src = HM_SRC[el.dataset.k] ? el.dataset.k : 'uk'; renderDiscover(); break; }
       case 'hm-dian-refresh': hmDianRefresh(); break;
       case 'ch-key': chSaveKey(el); break;
