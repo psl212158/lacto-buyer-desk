@@ -40,9 +40,9 @@
     done: {ko: '완료', g: '✓', tone: 'ok'}, now: {ko: '지금 할 일', g: '', tone: 'new'}, wait: {ko: '대기', g: '', tone: 'warn'},
     alt: {ko: '경로 전환', g: '↷', tone: 'warn'}, fail: {ko: '중단', g: '✕', tone: 'bad'}, skip: {ko: '해당 없음', g: '–', tone: ''}, todo: {ko: '아직', g: '', tone: ''}
   };
-  const LIST_LIMIT = 12;
+  const HOME_LIMIT = 5; // 첫 화면은 순위마다 5명만, 나머지는 순위별 목록 화면(#/list/<순위>)에서
   const EMPTY_F = {q: '', prio: '', product: '', stage: '', sheet: ''};
-  const S = {data: null, creds: null, loadedAt: 0, loading: false, page: '', f: Object.assign({}, EMPTY_F), more: {}, memoOpen: {}, homeY: null, lastIds: [], cm: null};
+  const S = {data: null, creds: null, loadedAt: 0, loading: false, page: '', f: Object.assign({}, EMPTY_F), more: {}, memoOpen: {}, back: null, plist: '', lastIds: [], cm: null};
 
   // 같은 우선순위 안에서는 급한 일(회신 → 팔로우업 → 발송 승인 → 열람 …) → 김치전믹스 추천 → 점수 순
   const AI = Object.fromEntries(P.ACTIONS.map((a, i) => [a.k, i]));
@@ -93,6 +93,7 @@
     if (page === 'followup') return renderFollowup();
     if (page === 'discover') return renderDiscover(arg === 'new' ? 'saved' : arg || 'company');
     if (page === 'sial') return renderSial();
+    if (page === 'list' && arg) return renderPrioList(arg);
     if (page === 'check') return renderCheck(arg || 'audit');
     return renderHome();
   }
@@ -105,7 +106,7 @@
       ['discover', '#/discover', '발굴', (() => { const n = discoveredRows().length + (d.candidates || []).filter((c) => !/옮김|이미/.test(c.status)).length; return n ? `<span class="count">${fmt(n)}</span>` : ''; })()],
       ['sial', '#/sial', 'SIAL 2026', (d.sialSheets || []).length ? `<span class="count">${fmt(d.sialSheets.reduce((a, x) => a + (x.rows || 0), 0))}</span>` : ''],
       ['check', '#/check', '점검·보고', issues ? `<span class="count warn">${fmt(issues)}</span>` : '']];
-    $('#pnav').innerHTML = nav.map(([key, href, label, badge]) => `<a href="${href}"${p === key || (p === 'buyer' && key === 'home') ? ' aria-current="page"' : ''}>${label}${badge}</a>`).join('');
+    $('#pnav').innerHTML = nav.map(([key, href, label, badge]) => `<a href="${href}"${p === key || ((p === 'buyer' || p === 'plist') && key === 'home') ? ' aria-current="page"' : ''}>${label}${badge}</a>`).join('');
     renderFoot();
     return prev;
   }
@@ -127,8 +128,32 @@
         ${toolbarHtml()}<div class="resbar"><div class="chips" id="fchips"></div>${legendHtml()}</div><div id="plist"></div></section>`;
     bindToolbar();
     refreshHome();
-    if (from === 'buyer' && S.homeY != null) { const y = S.homeY; requestAnimationFrame(() => window.scrollTo(0, y)); }
-    else if (from !== 'home') window.scrollTo(0, 0);
+    restoreY(from, 'home');
+  }
+  // 바이어 상세에서 돌아오면 목록을 보던 자리로, 다른 화면에서 오면 맨 위로
+  const curHash = () => (location.hash && location.hash !== '#' ? location.hash : '#/');
+  function restoreY(from, page) {
+    if (from === 'buyer' && S.back && S.back.hash === curHash()) { const y = S.back.y; requestAnimationFrame(() => window.scrollTo(0, y)); }
+    else if (from !== page) window.scrollTo(0, 0);
+  }
+
+  /* ---------- 순위별 바이어 목록 (#/list/<순위>) ---------- */
+  function renderPrioList(k) {
+    const p = P.PRIORITY_BY[k];
+    if (!p) { location.hash = '#/'; return; }
+    const prevList = S.plist;
+    S.plist = k;
+    const from = setPage('plist'), n = {};
+    S.data.rows.forEach((r) => { n[r.prio] = (n[r.prio] || 0) + 1; });
+    const tabs = P.PRIORITY.filter((x) => n[x.k]).map((x) => `<a href="#/list/${x.k}"${x.k === k ? ' aria-current="page"' : ''}>${esc(x.ko)} <span class="count">${fmt(n[x.k])}</span></a>`).join('');
+    $('#main').innerHTML = `<nav class="crumb" aria-label="이동"><a class="btn btn-sm" href="#/">← 파이프라인</a><span class="spacer"></span><div class="segsm" role="group" aria-label="순위">${tabs}</div></nav>
+      <section class="page-head"><div><h1 class="ph-tier">${tierChip(k)}${esc(p.title)}</h1><p class="lede">${esc(p.desc)}</p></div></section>
+      <section class="blk" id="list-blk" aria-labelledby="h-list"><div class="blk-h"><h2 id="h-list">${hIcon('list')}바이어 목록</h2><p>행을 누르면 바이어 상세 페이지로 갑니다</p></div>
+        ${toolbarHtml()}<div class="resbar"><div class="chips" id="fchips"></div>${legendHtml()}</div><div id="plist"></div></section>`;
+    bindToolbar();
+    syncToolbar();
+    renderList();
+    if (from === 'plist' && prevList !== k) window.scrollTo(0, 0); else restoreY(from, 'plist');
   }
   // 첫 화면 핵심 지표 타일 (아이콘은 선 굵기 1.75 의 24px 격자)
   const ICON = {
@@ -149,7 +174,8 @@
     link: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>',
     repeat: '<path d="m17 3 3 3-3 3"/><path d="M4 11V10a4 4 0 0 1 4-4h12"/><path d="m7 21-3-3 3-3"/><path d="M20 13v1a4 4 0 0 1-4 4H4"/>',
     chat: '<path d="M20 15a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9Z"/><path d="M8 9h8M8 13h5"/>',
-    pause: '<circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/>'
+    pause: '<circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/>',
+    linkedin: '<rect x="3" y="3" width="18" height="18" rx="3.5"/><path d="M8 10.5V17M8 7.25v.01M12 17v-6.5M12 13.5a2.75 2.75 0 0 1 5.5 0V17"/>'
   };
   // 발굴 사이클 8단계 순서대로의 아이콘
   const STAGE_IC = ['userPlus', 'check', 'star', 'mail', 'link', 'send', 'repeat', 'chat'];
@@ -177,6 +203,7 @@
   };
 
   function refreshHome() {
+    if (S.page === 'plist') { syncToolbar(); renderList(); return; }
     if (S.page !== 'home') return;
     $('#cyc').innerHTML = cycleHtml();
     $('#mx').innerHTML = matrixHtml();
@@ -245,8 +272,8 @@
   }
 
   function filtered() {
-    const f = S.f, q = f.q.toLowerCase();
-    return S.data.rows.filter((r) => (!f.prio || r.prio === f.prio) && (!f.sheet || r.sheet === f.sheet) &&
+    const f = S.f, q = f.q.toLowerCase(), solo = S.page === 'plist' ? S.plist : '';
+    return S.data.rows.filter((r) => (solo ? r.prio === solo : !f.prio || r.prio === f.prio) && (!f.sheet || r.sheet === f.sheet) &&
       (!f.product || (f.product === 'none' ? !r.prod.some((p) => p !== 'hold') : r.prod.includes(f.product))) &&
       (!f.stage || P.STAGES[r.cur].k === f.stage) &&
       (!q || [r.name, r.company, r.title, r.countryRaw, r.email, r.intro, r.handles, r.recommend].join(' ').toLowerCase().includes(q)));
@@ -258,19 +285,21 @@
     sheet: (v) => P.shortLabel(v)
   };
   function renderList() {
-    if (S.page !== 'home') return;
+    if (S.page !== 'home' && S.page !== 'plist') return;
+    const solo = S.page === 'plist' ? S.plist : '';
     const f = S.f, list = filtered().sort(rank);
     S.lastIds = list.map((r) => r.id);
-    const active = Object.keys(EMPTY_F).filter((k) => f[k]);
+    const active = Object.keys(EMPTY_F).filter((k) => f[k] && !(solo && k === 'prio'));
     $('#fchips').innerHTML = `<b>${fmt(list.length)}명</b>` + (active.length
       ? active.map((k) => `<button class="fchip" data-act="clear" data-k="${k}" aria-label="필터 해제: ${esc(FLABEL[k](f[k]))}">${esc(FLABEL[k](f[k]))}<b>×</b></button>`).join('') + (active.length > 1 ? '<button class="fchip" data-act="clear" data-k="*">모두 지우기<b>×</b></button>' : '')
       : '<span class="muted">필터 없음</span>');
-    const groups = P.PRIORITY.map((p) => {
+    const groups = P.PRIORITY.filter((p) => !solo || p.k === solo).map((p) => {
       const rows = list.filter((r) => r.prio === p.k);
       if (!rows.length) return '';
-      const open = !!S.more[p.k], shown = open ? rows : rows.slice(0, LIST_LIMIT);
+      const shown = solo ? rows : rows.slice(0, HOME_LIMIT);
       const head = `${tierChip(p.k)}<h3>${esc(p.title)}</h3><span class="n">${fmt(rows.length)}<small>명</small></span><p>${esc(p.desc)}</p>`;
-      const body = shown.map(rowHtml).join('') + (rows.length > LIST_LIMIT ? `<button class="more" data-act="more" data-k="${p.k}">${open ? '접기' : `${fmt(rows.length - LIST_LIMIT)}명 더 보기`}</button>` : '');
+      const body = shown.map(rowHtml).join('') + (!solo && rows.length > HOME_LIMIT ? `<a class="more" href="#/list/${p.k}">${esc(p.ko)} ${fmt(rows.length)}명 모두 보기<span aria-hidden="true"> →</span></a>` : '');
+      if (solo) return `<section class="grp t-${p.k}">${body}</section>`;
       if (p.k === 'hold' && f.prio !== 'hold') return `<details class="grp t-hold" data-grp="hold"${S.more.holdOpen ? ' open' : ''}><summary class="grp-h">${head}</summary>${body}</details>`;
       return `<section class="grp t-${p.k}"><header class="grp-h">${head}</header>${body}</section>`;
     }).join('');
@@ -295,7 +324,7 @@
     const i = ids.indexOf(id), prev = ids[i - 1], next = ids[i + 1];
     const p = P.PRIORITY_BY[r.prio], link = rowLink(r);
     $('#main').innerHTML = `
-      <nav class="crumb" aria-label="바이어 이동"><a class="btn btn-sm" href="#/">← 바이어 목록</a><span class="spacer"></span>
+      <nav class="crumb" aria-label="바이어 이동"><a class="btn btn-sm" href="${esc(S.back ? S.back.hash : '#/')}">← 바이어 목록</a><span class="spacer"></span>
         ${prev ? `<a class="btn btn-sm" href="${buyerHref(prev)}">‹ 이전</a>` : ''}<span class="mono muted">${i + 1} / ${ids.length}</span>${next ? `<a class="btn btn-sm" href="${buyerHref(next)}">다음 ›</a>` : ''}</nav>
       <section class="hero" aria-labelledby="b-name">
         <div class="hero-top">${tierChip(r.prio)}<b>${esc(p.title)}</b><span class="sub">${r.valid ? 'Apollo·LinkedIn 상호 검증 + 업무용 이메일 확보' : esc(p.desc)}</span></div>
@@ -581,6 +610,17 @@
     });
     return out;
   }
+  // 연락 현황 아이콘: LinkedIn 1촌 신청 · 콜드메일 발송 (했는지만, 시트·Gmail 기준 r.c)
+  const liAsked = (m) => !!m.c && ['pending', 'connected', 'declined'].includes(m.c.li);
+  const mailSent = (m) => !!(m.c && m.c.sent);
+  const LI_KO = {pending: '1촌 신청함 — 수락 대기', connected: '1촌 신청함 — 수락(연결됨)', declined: '1촌 신청함 — 거절'};
+  function reachIcons(people) {
+    const n = people.length;
+    if (!n) return '';
+    const one = (ic, done, tip) => `<span class="rc rc-${!done ? 'no' : done === n ? 'all' : 'part'}" data-tip="${esc(tip)}">${icon(ic)}${n > 1 ? `<b>${done}/${n}</b>` : `<b>${done ? '✓' : '–'}</b>`}</span>`;
+    const li = people.filter(liAsked), ml = people.filter(mailSent), conn = li.filter((m) => m.c.li === 'connected').length;
+    return `<span class="reach">${one('linkedin', li.length, n > 1 ? `LinkedIn 1촌 신청 ${li.length}/${n}명${conn ? ` · 연결됨 ${conn}명` : ''}` : liAsked(people[0]) ? LI_KO[people[0].c.li] : 'LinkedIn 1촌 신청 안 함')}${one('mail', ml.length, n > 1 ? `콜드메일 발송 ${ml.length}/${n}명` : mailSent(people[0]) ? `콜드메일 발송함 — ${people[0].c.sent.date}` : '콜드메일 발송 안 함')}</span>`;
+  }
   // 전화번호부 한 줄 (저장한 회사 · 바이어 상세 ‘회사 담당자’)
   function pbRow(m, curId) {
     const key = 'rv:' + m.id, busy = adBusy(key), cs = curStage(m);
@@ -588,7 +628,7 @@
       <div class="pb-n"><span class="pb-nm"><a class="link" href="${buyerHref(m.id)}"><b>${esc(adPlain(m.name))}</b></a>${m.masked ? ' <span class="muted" data-tip="Apollo 사람 검색으로 저장해 성 일부가 가려져 있습니다. 정보 열기를 하면 실제 이름·이메일로 바뀝니다.">성 일부 가림</span>' : ''}${m.id === curId ? ' <span class="pill">지금 보는 담당자</span>' : ''}</span>
         <span class="sub">${esc(m.title || '직책 미기재')} · ${CIRC[m.cur]} ${esc(P.STAGES[m.cur].ko)}${cs && cs.text ? ' — ' + esc(cs.text) : ''}</span></div>
       <div class="pb-c">${m.emailOk ? copyline(m.email) : `<span class="sub muted">${m.masked ? '이메일 미열람' : esc(m.email || '이메일 없음')}</span>`}</div>
-      <div class="pb-a">${m.liKey ? `<a class="link" href="${esc(m.linkedin)}" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>` : ''}${m.masked && m.apolloId ? `<button class="btn btn-sm btn-primary" type="button" data-act="pb-rv" data-id="${esc(m.id)}"${busy ? ' disabled' : ''} data-tip="Apollo에서 이메일·LinkedIn을 열고(1크레딧) 이 줄을 실제 정보로 바꿉니다">${busy ? '<span class="spin"></span>' : '정보 열기 · 1크레딧'}</button>` : ''}</div></li>`;
+      <div class="pb-a">${reachIcons([m])}${m.liKey ? `<a class="link" href="${esc(m.linkedin)}" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>` : ''}${m.masked && m.apolloId ? `<button class="btn btn-sm btn-primary" type="button" data-act="pb-rv" data-id="${esc(m.id)}"${busy ? ' disabled' : ''} data-tip="Apollo에서 이메일·LinkedIn을 열고(1크레딧) 이 줄을 실제 정보로 바꿉니다">${busy ? '<span class="spin"></span>' : '정보 열기 · 1크레딧'}</button>` : ''}</div></li>`;
   }
   const coFindBtns = (company, dom, primary) => `<div class="hero-act"><button class="btn btn-sm${primary ? ' btn-primary' : ''}" type="button" data-act="ad-for" data-co="${esc(company)}" data-dom="${esc(dom || '')}">Apollo에서 이 회사 담당자 찾기</button><a class="btn btn-sm" href="${liSearch(company)}" target="_blank" rel="noopener noreferrer">LinkedIn 회사 찾기 ↗</a>${dom ? `<a class="btn btn-sm" href="https://${esc(dom)}" target="_blank" rel="noopener noreferrer">${esc(dom)} ↗</a>` : ''}</div>`;
   function discSavedHtml() {
@@ -608,7 +648,7 @@
         <span class="av av-sq" aria-hidden="true">${esc((c.name.replace(/^the\s+/i, '')[0] || '?').toUpperCase())}</span>
         <span class="sv-t"><b>${esc(c.name)}</b><span class="sub">${esc(c.country || '—')} · ${c.sheets.map(esc).join(', ')}${c.dt ? ' · ' + esc(c.dt) : ''}</span></span>
         <span class="sv-p">${prodTags(c.base)}</span>
-        <span class="sv-m"><span class="pill">${esc(src ? src[1] : '기타')}</span>${c.people.length ? `<span class="pill new">담당자 ${fmt(c.people.length)}명</span>` : '<span class="pill warn">담당자 찾기 전</span>'}</span></summary>
+        <span class="sv-m">${reachIcons(c.people)}<span class="pill">${esc(src ? src[1] : '기타')}</span>${c.people.length ? `<span class="pill new">담당자 ${fmt(c.people.length)}명</span>` : '<span class="pill warn">담당자 찾기 전</span>'}</span></summary>
         <div class="sv-b">${intro ? `<p class="sub">${esc(intro)}</p>` : ''}
           ${c.people.length ? `<ul class="pb">${c.people.map((m) => pbRow(m, '')).join('')}</ul>` : '<p class="sub muted">아직 담당자가 없습니다. Apollo나 LinkedIn에서 구매·수입 담당자를 찾아 저장하면 여기에 모입니다.</p>'}
           ${coFindBtns(c.name, c.dom, !c.people.length)}
@@ -617,6 +657,7 @@
     return `<section class="blk" aria-labelledby="h-disc"><div class="blk-h"><h2 id="h-disc">저장한 회사 <span class="muted">${fmt(all.length)}곳 · 담당자 찾기 전 ${fmt(none)}곳</span></h2><p>발굴에서 ‘저장’한 회사와 그 회사 담당자입니다. 회사를 누르면 담당자 목록이 펼쳐집니다.</p></div>
       ${all.length ? `<div class="disc-f"><span class="hm-l">담당자</span><div class="segsm" role="group" aria-label="담당자">${whoChips}</div></div>
       <div class="disc-f"><span class="hm-l">출처</span><div class="segsm" role="group" aria-label="출처">${srcChips}</div><input id="dsv-q" class="hm-in" type="search" placeholder="회사·나라·담당자 이름" value="${esc(S.dq || '')}" aria-label="저장한 회사 찾기"></div>
+      <div class="lg rc-lg"><span class="rc rc-all">${icon('linkedin')}</span>LinkedIn 1촌 신청 <span class="rc rc-all">${icon('mail')}</span>콜드메일 발송 <span class="muted">· 초록 = 담당자 모두 · 주황 = 일부 · 회색 = 아직 안 함 (숫자 = 한 사람 수 / 담당자 수)</span></div>
       ${pagerHtml(sg, '곳')}<div class="svl">${items || '<div class="empty"><b>조건에 맞는 회사가 없습니다</b><span>걸러 보기를 풀어 보세요.</span></div>'}</div>
       ${pagerHtml(sg, '곳', true)}`
       : '<div class="empty"><b>아직 저장한 회사가 없습니다</b><span>‘바이어 발굴’·‘회사 발굴’·‘공개 자료로 수입사 찾기’에서 저장을 누르면 여기에 모입니다.</span></div>'}
@@ -2632,7 +2673,7 @@
     const el = e.target.closest('[data-act]');
     if (!el) return;
     const act = el.dataset.act;
-    if (act === 'go') { if (S.page === 'home') S.homeY = window.scrollY; return; } // 링크 기본 동작으로 이동
+    if (act === 'go') { if (S.page === 'home' || S.page === 'plist') S.back = {hash: curHash(), y: window.scrollY}; return; } // 링크 기본 동작으로 이동
     if (act === 'ph-bm') { e.preventDefault(); toast('이 버튼은 북마크바로 끌어다 놓은 뒤, 필리핀 FDA 조회 화면에서 누르세요', true); return; }
     if (el.tagName === 'A') return;
     switch (act) {
@@ -2646,7 +2687,6 @@
       case 'mx': { const on = S.f.prio === el.dataset.p && S.f.product === el.dataset.c; setFilter(on ? {prio: '', product: ''} : {prio: el.dataset.p, product: el.dataset.c}); break; }
       case 'product': S.f.product = el.dataset.v; refreshHome(); break;
       case 'clear': if (el.dataset.k === '*') S.f = Object.assign({}, EMPTY_F); else S.f[el.dataset.k] = ''; refreshHome(); break;
-      case 'more': S.more[el.dataset.k] = !S.more[el.dataset.k]; renderList(); break;
       case 'copy': copy(el.dataset.text); break;
       case 'copy-note': { const ta = $('#li-note'); copy(ta ? ta.value : P.linkedinNote(S.data.byId[el.dataset.id]), '1촌 신청 메시지를 복사했습니다'); break; }
       case 'copy-report': copy(reportText(), '보고 문구를 복사했습니다'); break;
