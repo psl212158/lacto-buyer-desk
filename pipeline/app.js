@@ -901,7 +901,9 @@
     const cond = [r.qEn || r.q, r.country, indL, r.size ? (AD_SIZES.find(([k]) => k === r.size) || ['', ''])[1] : ''].filter(Boolean).map(esc).join(' · ');
     return `<section class="adr" aria-labelledby="h-adr"><div class="adr-h"><h2 id="h-adr">${r.q ? `“${esc(r.q)}”` : '조건으로 찾기'}${r.qEn ? ` <span class="muted">→ ${esc(r.qEn)}</span>` : ''}</h2>
       <p class="sub">Hunter 전체 ${fmt(r.total)}곳 중 ${fmt(r.list.length)}곳 · ${cond} · 무료${r.ai ? ` · <span data-tip="단어 조건으로 0곳이라 같은 말을 문장으로 다시 찾았습니다: ${esc(r.ai)}">문장 검색(AI)으로 다시 찾음</span>` : ''} · 이메일 많은 순 · <b>저장</b>한 회사만 바이어 탭에 ‘담당자 찾기 전’으로 들어갑니다. <a class="link" href="${liCoSearch(r.qEn || r.q || r.country)}" target="_blank" rel="noopener noreferrer">LinkedIn에서 같은 검색 ↗</a></p>
-      ${r.total > r.list.length ? '<p class="sub muted">무료 플랜은 한 번에 100곳까지만 봅니다. 나라·업종·직원 수를 좁히면 다른 회사가 나옵니다.</p>' : ''}</div>
+      ${r.total > r.list.length ? '<p class="sub muted">무료 플랜은 한 번에 100곳까지만 봅니다. 나라·업종·직원 수를 좁히면 다른 회사가 나옵니다.</p>' : ''}
+      ${r.list.length && r.list.length < 10 && r.ind !== 'any' && !r.ai ? '<p class="sub muted">결과가 적으면 업종을 ‘업종 상관없음’으로 바꿔 보세요. 더 넓게 찾지만 식당·소매점이 섞일 수 있습니다.</p>' : ''}
+      ${r.list.length && !r.list.some((o) => o.industry || o.desc) ? '<p class="sub muted">Hunter 무료 플랜은 회사명·도메인·이메일 수만 줍니다. 업종·규모는 도메인 링크나 LinkedIn으로 확인하세요.</p>' : ''}</div>
       ${mine}
       ${cards || `<div class="empty"><b>찾은 회사가 없습니다</b><span>단어를 줄이거나(예: asian food) 업종을 “식품 업종 전체”로 넓혀 보세요.${r.aiNote ? ' ' + esc(r.aiNote) : ''}</span></div>`}</section>`;
   }
