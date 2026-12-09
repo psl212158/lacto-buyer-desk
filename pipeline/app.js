@@ -70,7 +70,7 @@
     $('#tip').hidden = true;
     if (page === 'b' && arg) return renderBuyer(decodeURIComponent(arg));
     if (page === 'followup') return renderFollowup();
-    if (page === 'discover') return renderDiscover(arg === 'new' ? 'saved' : arg || 'people');
+    if (page === 'discover') return renderDiscover(arg === 'new' ? 'saved' : arg || 'company');
     if (page === 'sial') return renderSial();
     if (page === 'check') return renderCheck(arg || 'audit');
     return renderHome();
@@ -604,7 +604,7 @@
   const adCountry = (place) => String(place || '').split(',').pop().trim();
   const adPlain = (n) => String(n || '').replace(/\s*\(.*?\)\s*/g, ' ').trim();
   function adState() {
-    if (!S.ad) S.ad = {mode: 'people', q: '', country: '', roles: 'buy', size: '', prod: '', domain: '', people: null, orgs: null, hu: null, eng: 'hunter', ind: 'importer', loading: false, err: '', errCode: '', busy: {}, reg: [], auto: false};
+    if (!S.ad) S.ad = {mode: 'company', q: '', country: '', roles: 'buy', size: '', prod: '', domain: '', people: null, orgs: null, hu: null, eng: 'hunter', ind: 'importer', loading: false, err: '', errCode: '', busy: {}, reg: [], auto: false};
     return S.ad;
   }
   // 시트에 이미 있는 회사·사람: 회사 키별 행, Apollo ID별 행
@@ -738,7 +738,7 @@
   function adFindFor(company, domain) {
     const a = adState();
     a.mode = 'people'; a.domain = domain || ''; a.q = domain ? '' : adPlain(company); a.people = null; a.err = ''; a.auto = true;
-    location.hash = '#/discover';
+    location.hash = '#/discover/people';
   }
 
   /* Apollo 웹에서 내보낸 CSV(People·Companies) 가져오기: 브라우저에서만 읽고, 저장을 누른 회사·담당자만 시트에 들어갑니다 */
@@ -784,7 +784,7 @@
     rd.onload = () => {
       try {
         const x = adCsvRead(rd.result), a = adState();
-        if (x.people.length) { a.mode = 'people'; a.people = {q: file.name, csv: true, page: 1, total: x.people.length, list: x.people, last: 0}; a.csvOrgs = x.orgs; location.hash = '#/discover'; }
+        if (x.people.length) { a.mode = 'people'; a.people = {q: file.name, csv: true, page: 1, total: x.people.length, list: x.people, last: 0}; a.csvOrgs = x.orgs; location.hash = '#/discover/people'; }
         else { a.mode = 'company'; a.orgs = {q: file.name, csv: true, page: 1, pages: 1, total: x.orgs.length, list: x.orgs}; location.hash = '#/discover/company'; }
         a.err = ''; toast(`CSV에서 회사 ${fmt(x.orgs.length)}곳${x.people.length ? ` · 담당자 ${fmt(x.people.length)}명` : ''}을 읽었습니다. 저장을 누른 것만 시트에 들어갑니다`);
         renderDiscover();
@@ -938,12 +938,12 @@
   function renderDiscover(sub) {
     setPage('discover');
     const cands0 = S.data.candidates || [], openCand = cands0.filter((c) => !/옮김|이미/.test(c.status)).length;
-    const DSUBS = [['people', '바이어 발굴', 0], ['company', '회사 발굴', 0], ['search', '공개 자료로 수입사 찾기', 0], ['saved', '저장한 회사', savedCompanies().length]].concat(cands0.length ? [['cand', '후보 탭', openCand]] : []);
+    const DSUBS = [['company', '회사 발굴', 0], ['people', '바이어 발굴 (Apollo)', 0], ['search', '공개 자료로 수입사 찾기', 0], ['saved', '저장한 회사', savedCompanies().length]].concat(cands0.length ? [['cand', '후보 탭', openCand]] : []);
     if (sub) S.dsub = sub;
-    if (!DSUBS.some(([k]) => k === S.dsub)) S.dsub = 'people';
+    if (!DSUBS.some(([k]) => k === S.dsub)) S.dsub = 'company';
     const dsub = S.dsub;
     if (dsub === 'people' || dsub === 'company') { const a0 = adState(); if (a0.mode !== dsub) { a0.mode = dsub; a0.err = ''; } }
-    const dnav = `<nav class="segsm dsub" aria-label="발굴">${DSUBS.map(([k, l, c]) => `<a href="#/discover${k === 'people' ? '' : '/' + k}"${k === dsub ? ' aria-current="page"' : ''}>${l}${c ? ` <span class="count">${fmt(c)}</span>` : ''}</a>`).join('')}</nav>`;
+    const dnav = `<nav class="segsm dsub" aria-label="발굴">${DSUBS.map(([k, l, c]) => `<a href="#/discover${k === 'company' ? '' : '/' + k}"${k === dsub ? ' aria-current="page"' : ''}>${l}${c ? ` <span class="count">${fmt(c)}</span>` : ''}</a>`).join('')}</nav>`;
     const LEDE = {people: '바이어 특징이나 품목으로 Apollo에서 담당자를 찾습니다. 결과는 회사별로 묶이고, 저장을 누른 회사·담당자만 바이어 탭과 ‘저장한 회사’에 들어갑니다.',
       company: '회사 특징 단어와 나라·업종으로 회사를 찾습니다(Hunter 무료, Apollo 1크레딧). 내 시트에 있는 회사도 함께 보여 주고, 저장한 회사는 ‘담당자 찾기 전’으로 들어갑니다. 품목을 실제로 수입하는지는 공개 자료 검색(HS 코드)으로 확인합니다.',
       search: '각 나라 정부가 공개한 통관·수입사 자료(HS 코드)로 수입사를 찾습니다. 저장을 누른 회사만 바이어 탭과 ‘저장한 회사’로 옮겨집니다.',
@@ -2578,7 +2578,7 @@
       case 'ad-rv': { const p = adState().reg[Number(el.dataset.i)]; if (p) adReveal(p, 'p:' + p.id + p.name); break; }
       case 'ad-find': { const o = adState().reg[Number(el.dataset.i)]; if (o && o.domain) adFindFor(o.name, o.domain); break; }
       case 'ad-for': adFindFor(el.dataset.co, el.dataset.dom); break;
-      case 'ad-to-people': { const a = adState(); a.mode = 'people'; a.err = ''; a.errCode = ''; a.auto = true; if (location.hash === '#/discover') renderDiscover('people'); else location.hash = '#/discover'; break; }
+      case 'ad-to-people': { const a = adState(); a.mode = 'people'; a.err = ''; a.errCode = ''; a.auto = true; if (location.hash === '#/discover/people') renderDiscover('people'); else location.hash = '#/discover/people'; break; }
       case 'pb-rv': { const m = S.data.byId[el.dataset.id]; if (m && m.apolloId) adReveal({id: m.apolloId, name: m.name, org: m.company, title: m.title, country: m.countryRaw, sheet: m.sheet}, 'rv:' + m.id); break; }
       case 'dsv-who': { S.dwho = el.dataset.k || ''; S.dlim = 30; renderDiscover(); break; }
       case 'dsv-more': { S.dlim = (S.dlim || 30) + 30; renderDiscover(); break; }
