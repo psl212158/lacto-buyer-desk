@@ -695,9 +695,10 @@
   // 시트에 이미 있는 회사·사람: 회사 키별 행, Apollo ID별 행
   function adIndex() {
     const by = new Map(), ids = new Map();
-    (S.data.rows || []).forEach((r) => { if (!by.has(r.ckey)) by.set(r.ckey, []); by.get(r.ckey).push(r); if (r.apolloId) ids.set(r.apolloId, r); });
+    const mails = new Map();
+    (S.data.rows || []).forEach((r) => { if (!by.has(r.ckey)) by.set(r.ckey, []); by.get(r.ckey).push(r); if (r.apolloId) ids.set(r.apolloId, r); if (r.emailOk) mails.set(r.email.toLowerCase(), r); });
     return {by, ids, co: (name) => by.get(adKey(name)) || [],
-      person: (p) => ids.get(p.id) || (by.get(adKey(p.org)) || []).find((r) => r.name && p.first && r.first.toLowerCase() === p.first.toLowerCase()) || null};
+      person: (p) => ids.get(p.id) || (p.email && mails.get(String(p.email).toLowerCase())) || (by.get(adKey(p.org)) || []).find((r) => r.name && p.first && r.first.toLowerCase() === p.first.toLowerCase()) || null};
   }
   const adReg = (o) => { const a = adState(); a.reg.push(o); return a.reg.length - 1; };
   const adBusy = (k) => !!adState().busy[k];
@@ -818,6 +819,34 @@
       return;
     }
     if (S.page === 'discover') renderDiscover(); else route();
+  }
+  // Hunter 회사 카드의 ‘담당자 이메일’(v22): 도메인 검색으로 구매·경영·영업 담당자 이메일을 최대 10개 엽니다. 찾았을 때만 1크레딧, 같은 달 같은 회사는 0
+  async function huMail(o, key) {
+    const a = adState();
+    if (a.busy[key]) return;
+    let left = a.huLeft;
+    if (left == null) { try { left = (await apiGet({action: 'hunterCredits'})).left; } catch (e) { left = null; } }
+    if (!confirm(`Hunter 크레딧을 최대 1개 씁니다.\n이메일을 찾았을 때만 차감하고, 이번 달에 이미 찾은 회사는 0입니다.\n\n${o.name} · ${o.domain}\n구매·경영·영업 담당자 이메일을 최대 10명까지 열까요?${left != null ? `\n\n지금 남은 Hunter 크레딧: ${left}` : ''}`)) return;
+    a.busy[key] = true; renderDiscover();
+    try {
+      const r = await apiPost({action: 'hunterDomain', domain: o.domain}, '크레딧 사용 여부는 Hunter에서 확인해 주세요.');
+      (a.huMail || (a.huMail = {}))[o.domain] = r;
+      if (r.left != null) a.huLeft = r.left;
+      toast(!r.people.length ? 'Hunter가 이 회사 담당자 이메일을 찾지 못했습니다 (크레딧 0)'
+        : r.cached ? `6시간 안에 연 회사라 크레딧을 쓰지 않았습니다 · 담당자 ${r.people.length}명`
+        : `담당자 ${r.people.length}명 이메일을 열었습니다 · 최대 1크레딧${r.left != null ? ` · 남은 크레딧 ${r.left}` : ''}`, !r.people.length);
+    } catch (e) { toast(e.message || String(e), true); }
+    delete a.busy[key];
+    if (S.page === 'discover') renderDiscover();
+  }
+  const HU_ST = {valid: '확인된 주소', accept_all: '받는 서버가 모두 받음', unknown: '확인 안 됨'};
+  function huPeopleHtml(o, m, ix) {
+    if (!m.people.length) return `<p class="hu-none">Hunter가 이 도메인에서 담당자 이메일을 찾지 못했습니다 (크레딧 0). LinkedIn이나 회사 웹사이트로 찾아보세요.</p>`;
+    const list = m.people.map((x) => adPersonLi({id: 'hu:' + x.email, name: x.name || x.email.split('@')[0], first: x.first, full: true, title: x.title, email: x.email, linkedin: x.linkedin, hasEmail: true,
+      emailStatus: x.status === 'valid' ? 'verified' : x.status ? 'unverified' : '', org: o.name, domain: o.domain, country: o.country,
+      place: [x.decision ? '결정권자' : '', x.deptKo ? x.deptKo + ' 부서' : '', `정확도 ${x.confidence}%`, HU_ST[x.status] || ''].filter(Boolean).join(' · '),
+      note: `Hunter 도메인 검색 · ${o.domain}`}, ix, true)).join('');
+    return `<ul class="pb">${list}</ul><p class="hu-foot">${m.all ? '구매·경영·영업 부서 이메일이 없어 부서 조건 없이 찾은 결과입니다. ' : ''}Hunter 전체 ${fmt(m.total)}명 중 ${fmt(m.people.length)}명 · 정확도는 Hunter가 추정한 값입니다. <b>담당자 저장</b>을 누른 사람만 시트에 들어갑니다.</p>`;
   }
   // 상세·저장한 회사에서 “Apollo에서 이 회사 담당자 찾기”
   function adFindFor(company, domain) {
@@ -976,13 +1005,16 @@
         note: [o.industry, o.headcount ? '직원 ' + o.headcount + '명' : '', o.city, o.keywords && o.keywords.length ? o.keywords.slice(0, 4).join(', ') : ''].filter(Boolean).join(' · ')};
       const ck = 'c:' + adKey(o.name), i = adReg(item), busy = adBusy(ck), f = adReg(o);
       const mail = e.total ? `<span class="pill ${e.personal ? 'new' : ''}" data-tip="Hunter가 이 도메인에서 찾은 이메일 수 (개인 ${fmt(e.personal || 0)} · 대표 ${fmt(e.generic || 0)}). 열람은 Hunter 도메인 검색(크레딧)으로 합니다">이메일 ${fmt(e.total)}개</span>` : '<span class="pill warn" data-tip="Hunter가 이 회사 이메일을 아직 못 찾았습니다. LinkedIn·웹사이트로 연락처를 찾아야 합니다">이메일 0</span>';
+      const m = (a.huMail || {})[o.domain], mk = 'm:' + o.domain, mBusy = adBusy(mk);
+      const mailBtn = !api.hunterDomain || !api.hunterKey || !e.total ? '' : m ? `<span class="pill ${m.people.length ? 'ok' : 'warn'}">${m.people.length ? `담당자 ${m.people.length}명` : '담당자 없음'}</span>`
+        : `<button class="btn btn-sm hu-mail" type="button" data-act="hu-mail" data-i="${f}"${mBusy ? ' disabled' : ''} data-tip="Hunter 도메인 검색으로 구매·경영·영업 담당자 이메일을 최대 10명까지 엽니다. 찾았을 때만 1크레딧, 이번 달에 이미 찾은 회사는 0크레딧">${mBusy ? '<span class="spin"></span>' : icon('mail')}<span>담당자 이메일</span></button>`;
       return `<article class="adc${rows.length ? ' saved' : ''}${e.total ? '' : ' dim'}"><div class="adc-h">
         <div class="adc-s">${rows.length ? adSavedPill(rows) : `<button class="btn btn-sm btn-primary" type="button" data-act="ad-co" data-i="${i}"${busy ? ' disabled' : ''}>${busy ? '<span class="spin"></span>' : '저장'}</button>`}</div>
         <div class="adc-t"><b>${esc(o.name)}</b><span class="sub">${[`<a class="link" href="https://${esc(o.domain)}" target="_blank" rel="noopener noreferrer">${esc(o.domain)} ↗</a>`, esc([o.city, o.country].filter(Boolean).join(', ')), o.headcount ? '직원 ' + esc(o.headcount) + '명' : '', esc(o.industry || '')].filter(Boolean).join(' · ')}</span>
           ${o.desc ? `<span class="adc-d">${esc(o.desc)}</span>` : ''}
           ${o.keywords && o.keywords.length ? `<span class="adc-kw">${o.keywords.slice(0, 5).map((k) => `<span class="tagc">${esc(k)}</span>`).join('')}</span>` : ''}</div>
-        <div class="adc-a">${mail}<a class="link" href="${liSearch(o.name)}" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>
-          ${api.apolloKey ? `<button class="btn btn-sm" type="button" data-act="ad-find" data-i="${f}" data-tip="이 회사 도메인 안에서 구매·수입 담당자를 Apollo로 찾습니다 (0크레딧)">담당자 찾기</button>` : ''}</div></div></article>`;
+        <div class="adc-a">${mail}${mailBtn}<a class="link" href="${liSearch(o.name)}" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>
+          ${api.apolloKey ? `<button class="btn btn-sm" type="button" data-act="ad-find" data-i="${f}" data-tip="이 회사 도메인 안에서 구매·수입 담당자를 Apollo로 찾습니다 (0크레딧)">담당자 찾기</button>` : ''}</div></div>${m ? huPeopleHtml(o, m, ix) : ''}</article>`;
     }).join('');
     const cond = [r.qEn || r.q, r.country, indL, r.size ? (AD_SIZES.find(([k]) => k === r.size) || ['', ''])[1] : ''].filter(Boolean).map(esc).join(' · ');
     return `<section class="adr" aria-labelledby="h-adr"><div class="adr-h"><h2 id="h-adr">${r.q ? `“${esc(r.q)}”` : '조건으로 찾기'}${r.qEn ? ` <span class="muted">→ ${esc(r.qEn)}</span>` : ''}</h2>
@@ -2741,6 +2773,7 @@
       case 'ad-co': { const it = adState().reg[Number(el.dataset.i)]; if (it) adSaveCo(it, 'c:' + adKey(it.name)); break; }
       case 'ad-p': { const p = adState().reg[Number(el.dataset.i)]; if (p) adSavePerson(p, null, 'p:' + p.id + p.name); break; }
       case 'ad-rv': { const p = adState().reg[Number(el.dataset.i)]; if (p) adReveal(p, 'p:' + p.id + p.name); break; }
+      case 'hu-mail': { const o = adState().reg[Number(el.dataset.i)]; if (o && o.domain) huMail(o, 'm:' + o.domain); break; }
       case 'ad-find': { const o = adState().reg[Number(el.dataset.i)]; if (o && o.domain) adFindFor(o.name, o.domain); break; }
       case 'ad-for': adFindFor(el.dataset.co, el.dataset.dom); break;
       case 'ad-to-people': { const a = adState(); a.mode = 'people'; a.err = ''; a.errCode = ''; a.auto = true; if (location.hash === '#/discover/people') renderDiscover('people'); else location.hash = '#/discover/people'; break; }

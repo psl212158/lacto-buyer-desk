@@ -574,6 +574,11 @@ details.gl-col:not([open]){display:block;background:var(--surface);padding:10px 
 .adc-a{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 .pb{list-style:none;margin:0;padding:0;display:grid}
 .adc .pb{border-top:1px solid var(--line-2)}
+.hu-mail{display:inline-flex;align-items:center;gap:6px;color:var(--accent,#1f6feb);border-color:color-mix(in srgb,currentColor 35%,transparent)}
+.hu-mail svg{width:15px;height:15px;flex:none}
+.hu-none,.hu-foot{margin:0;padding:9px 16px 11px 106px;font-size:12.5px;color:var(--muted);border-top:1px solid var(--line-2)}
+.hu-foot{border-top:0;padding-top:2px}
+@media (max-width:720px){.hu-none,.hu-foot{padding-left:16px}}
 .pb-r{display:grid;grid-template-columns:34px minmax(0,1.3fr) minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 16px 9px 106px;border-top:1px solid var(--line-2)}
 .pb > .pb-r:first-child{border-top:0}
 .pb-r .av{width:30px;height:30px;font-size:11.5px}
@@ -842,6 +847,6 @@ a.more:hover span{transform:translateX(3px)}
 
 <script src="config.js?v=fc8e5df"></script>
 <script src="pipeline.js?v=08b2385"></script>
-<script src="app.js?v=e127ffc"></script>
+<script src="app.js?v=b4e1427"></script>
 </body>
 </html>
