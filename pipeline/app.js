@@ -872,6 +872,7 @@
     try {
       const r = await apiPost({action: 'hunterDomain', domain: o.domain}, '크레딧 사용 여부는 Hunter에서 확인해 주세요.');
       (a.huMail || (a.huMail = {}))[o.domain] = r;
+      if (a.huHide) delete a.huHide[o.domain];
       (a.huCo || (a.huCo = {}))[o.domain] = {name: o.name, domain: o.domain, country: o.country, city: o.city, emails: o.emails};
       if (r.left != null) a.huLeft = r.left;
       toast(!r.people.length ? 'Hunter가 이 회사 담당자 이메일을 찾지 못했습니다 (크레딧 0)'
@@ -1066,8 +1067,10 @@
         note: [o.industry, o.headcount ? '직원 ' + o.headcount + '명' : '', o.city, o.keywords && o.keywords.length ? o.keywords.slice(0, 4).join(', ') : ''].filter(Boolean).join(' · ')};
       const ck = 'c:' + adKey(o.name), i = adReg(item), busy = adBusy(ck), f = adReg(o);
       const mail = e.total ? `<span class="pill ${e.personal ? 'new' : ''}" data-tip="Hunter가 이 도메인에서 찾은 이메일 수 (개인 ${fmt(e.personal || 0)} · 대표 ${fmt(e.generic || 0)}). 열람은 Hunter 도메인 검색(크레딧)으로 합니다">이메일 ${fmt(e.total)}개</span>` : '<span class="pill warn" data-tip="Hunter가 이 회사 이메일을 아직 못 찾았습니다. LinkedIn·웹사이트로 연락처를 찾아야 합니다">이메일 0</span>';
-      const m = (a.huMail || {})[o.domain], mk = 'm:' + o.domain, mBusy = adBusy(mk);
-      const mailBtn = !api.hunterDomain || !api.hunterKey || !e.total ? '' : m ? `<span class="pill ${m.people.length ? 'ok' : 'warn'}">${m.people.length ? `담당자 ${m.people.length}명` : '담당자 없음'}</span>`
+      const m = (a.huMail || {})[o.domain], mk = 'm:' + o.domain, mBusy = adBusy(mk), hid = !!(a.huHide || {})[o.domain];
+      // 연 담당자 목록 숨기기/펼치기: 숨기면 다른 회사처럼 한 줄 카드
+      const tog = m ? `<button class="btn btn-sm hu-tog" type="button" data-act="hu-tog" data-d="${esc(o.domain)}" aria-expanded="${!hid}">${hid ? '목록 펼치기 ▾' : '목록 숨기기 ▴'}</button>` : '';
+      const mailBtn = !api.hunterDomain || !api.hunterKey || !e.total ? '' : m ? `<span class="pill ${m.people.length ? 'ok' : 'warn'}">${m.people.length ? `담당자 ${m.people.length}명` : '담당자 없음'}</span>${tog}`
         : `<button class="btn btn-sm hu-mail" type="button" data-act="hu-mail" data-i="${f}"${mBusy ? ' disabled' : ''} data-tip="Hunter 도메인 검색으로 구매·경영·영업 담당자 이메일을 최대 10명까지 엽니다. 찾았을 때만 1크레딧, 이번 달에 이미 찾은 회사는 0크레딧">${mBusy ? '<span class="spin"></span>' : icon('mail')}<span>담당자 이메일</span></button>`;
       return `<article class="adc${rows.length ? ' saved' : ''}${e.total ? '' : ' dim'}"><div class="adc-h">
         <div class="adc-s">${rows.length ? adSavedPill(rows) : `<button class="btn btn-sm btn-primary" type="button" data-act="ad-co" data-i="${i}"${busy ? ' disabled' : ''}>${busy ? '<span class="spin"></span>' : '저장'}</button>`}</div>
@@ -1075,7 +1078,7 @@
           ${o.desc ? `<span class="adc-d">${esc(o.desc)}</span>` : ''}
           ${o.keywords && o.keywords.length ? `<span class="adc-kw">${o.keywords.slice(0, 5).map((k) => `<span class="tagc">${esc(k)}</span>`).join('')}</span>` : ''}</div>
         <div class="adc-a">${mail}${mailBtn}<a class="link" href="${liSearch(o.name)}" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>
-          ${api.apolloKey ? `<button class="btn btn-sm" type="button" data-act="ad-find" data-i="${f}" data-tip="이 회사 도메인 안에서 구매·수입 담당자를 Apollo로 찾습니다 (0크레딧)">담당자 찾기</button>` : ''}</div></div>${m ? huPeopleHtml(o, m, ix) : ''}</article>`;
+          ${api.apolloKey ? `<button class="btn btn-sm" type="button" data-act="ad-find" data-i="${f}" data-tip="이 회사 도메인 안에서 구매·수입 담당자를 Apollo로 찾습니다 (0크레딧)">담당자 찾기</button>` : ''}</div></div>${m && !hid ? huPeopleHtml(o, m, ix) : ''}</article>`;
     }).join('');
     const cond = [r.qEn || r.q, r.country, indL, r.size ? (AD_SIZES.find(([k]) => k === r.size) || ['', ''])[1] : ''].filter(Boolean).map(esc).join(' · ');
     return `<section class="adr" aria-labelledby="h-adr"><div class="adr-h"><h2 id="h-adr">${r.q ? `“${esc(r.q)}”` : '조건으로 찾기'}${r.qEn ? ` <span class="muted">→ ${esc(r.qEn)}</span>` : ''}</h2>
@@ -2844,6 +2847,7 @@
       case 'ad-co': { const it = adState().reg[Number(el.dataset.i)]; if (it) adSaveCo(it, 'c:' + adKey(it.name)); break; }
       case 'ad-p': { const p = adState().reg[Number(el.dataset.i)]; if (p) adSavePerson(p, null, 'p:' + p.id + p.name); break; }
       case 'ad-rv': { const p = adState().reg[Number(el.dataset.i)]; if (p) adReveal(p, 'p:' + p.id + p.name); break; }
+      case 'hu-tog': { const a = adState(), dm = el.dataset.d, hu = a.huHide || (a.huHide = {}); hu[dm] = !hu[dm]; renderDiscover(); break; }
       case 'hu-mail': { const o = adState().reg[Number(el.dataset.i)]; if (o && o.domain) huMail(o, 'm:' + o.domain); break; }
       case 'ad-find': { const o = adState().reg[Number(el.dataset.i)]; if (o && o.domain) adFindFor(o.name, o.domain); break; }
       case 'ad-for': adFindFor(el.dataset.co, el.dataset.dom); break;
