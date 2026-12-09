@@ -138,7 +138,8 @@
     reply: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5A5.5 5.5 0 0 1 20 14.5v0A5.5 5.5 0 0 1 14.5 20H11"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     building: '<path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M16 9h2a2 2 0 0 1 2 2v10"/><path d="M3 21h18"/><path d="M8 7h4M8 11h4M8 15h4"/>',
-    arrow: '<path d="M12 19V5"/><path d="m5 12 7-7 7 7"/>'
+    arrow: '<path d="M12 19V5"/><path d="m5 12 7-7 7 7"/>',
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>'
   };
   const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
   function kpiHtml(vOther) {
@@ -620,6 +621,8 @@
   const HU_INDS = [['importer', '식품 도매·수출입'], ['retail', '식품 소매·마트'], ['food', '식품 업종 전체'], ['any', '업종 상관없음']];
   const HU_EX = ['korean food, asian food', 'asian grocery', 'frozen food', 'japanese food', 'halal food'];
   const HU_WEB = 'https://hunter.io/discover';
+  const liPerson = (name, company) => 'https://www.linkedin.com/search/results/people/?keywords=' + encodeURIComponent([name, coName(company) || company].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim());
+  const ggPerson = (name, company) => 'https://www.google.com/search?q=' + encodeURIComponent(`"${String(name || '').trim()}" "${(coName(company) || String(company || '')).trim()}"`);
   const liCoSearch = (q) => 'https://www.linkedin.com/search/results/companies/?keywords=' + encodeURIComponent(String(q || '').replace(/\s*,\s*/g, ' ').trim());
   const adKey = (n) => P.companyKey(n) || String(n || '').toLowerCase().replace(/\s+/g, '');
   const adCountry = (place) => String(place || '').split(',').pop().trim();
@@ -832,7 +835,7 @@
       ${top ? '' : `<p class="ask-sub">${people ? '바이어 특징이나 품목을 적으면 Apollo에서 담당자를 찾아 <b>회사별로</b> 묶어 보여 줍니다. 찾기는 크레딧을 쓰지 않습니다.'
         : hunter ? '회사 특징 단어와 나라·업종으로 Hunter에서 회사를 찾습니다. <b>무료</b>이고 한 번에 최대 100곳입니다. 품목을 실제로 수입하는지는 ‘공개 자료로 수입사 찾기’(HS 코드)로 확인하세요.'
         : '회사 특징 단어로 Apollo 회사 목록을 찾습니다. 한 번 찾을 때(최대 25곳) <b>크레딧 1개</b>를 씁니다.'}</p>`}
-      ${eng}${keyBox}
+      ${people ? `<p class="ask-paid"><b>바이어 발굴은 Apollo 유료 플랜을 구매해야 사용할 수 있습니다.</b> 무료 플랜 계정의 API 키로는 담당자·회사 검색이 막혀 ‘플랜이 막혀 있음’ 안내만 나옵니다. 유료 플랜이 없으면 ‘회사 발굴’(Hunter 무료)과 ‘공개 자료로 수입사 찾기’를 쓰세요. <a class="link" href="https://www.apollo.io/pricing" target="_blank" rel="noopener noreferrer">Apollo 요금제 ↗</a></p>` : ''}${eng}${keyBox}
       <form class="ask-box" id="ad-form" autocomplete="off">
         <textarea id="ad-q" rows="${top ? 1 : 2}" placeholder="${people ? '예: 미국 아시아 식품 수입사 구매 담당자, korean grocery' : hunter ? '예: korean food, asian grocery (쉼표로 여러 단어, 비워 두면 나라·업종만으로 찾음)' : '예: asian grocery, food import (쉼표로 여러 단어)'}" aria-label="검색어"${dis}>${esc(a.q)}</textarea>
         ${people && a.domain ? `<div class="ask-dom">회사 도메인 <b>${esc(a.domain)}</b> 안에서만 <button type="button" class="link" data-act="ad-dom-x">조건 빼기 ✕</button></div>` : ''}
@@ -960,13 +963,13 @@
   function renderDiscover(sub) {
     setPage('discover');
     const cands0 = S.data.candidates || [], openCand = cands0.filter((c) => !/옮김|이미/.test(c.status)).length;
-    const DSUBS = [['company', '회사 발굴', 0], ['people', '바이어 발굴 (Apollo)', 0], ['search', '공개 자료로 수입사 찾기', 0], ['saved', '저장한 회사', savedCompanies().length]].concat(cands0.length ? [['cand', '후보 탭', openCand]] : []);
+    const DSUBS = [['company', '회사 발굴', 0], ['people', '바이어 발굴 (Apollo 유료)', 0], ['search', '공개 자료로 수입사 찾기', 0], ['saved', '저장한 회사', savedCompanies().length]].concat(cands0.length ? [['cand', '후보 탭', openCand]] : []);
     if (sub) S.dsub = sub;
     if (!DSUBS.some(([k]) => k === S.dsub)) S.dsub = 'company';
     const dsub = S.dsub;
     if (dsub === 'people' || dsub === 'company') { const a0 = adState(); if (a0.mode !== dsub) { a0.mode = dsub; a0.err = ''; } }
     const dnav = `<nav class="segsm dsub" aria-label="발굴">${DSUBS.map(([k, l, c]) => `<a href="#/discover${k === 'company' ? '' : '/' + k}"${k === dsub ? ' aria-current="page"' : ''}>${l}${c ? ` <span class="count">${fmt(c)}</span>` : ''}</a>`).join('')}</nav>`;
-    const LEDE = {people: '바이어 특징이나 품목으로 Apollo에서 담당자를 찾습니다. 결과는 회사별로 묶이고, 저장을 누른 회사·담당자만 바이어 탭과 ‘저장한 회사’에 들어갑니다.',
+    const LEDE = {people: '<b>Apollo 유료 플랜이 있어야 쓸 수 있습니다.</b> 바이어 특징이나 품목으로 Apollo에서 담당자를 찾습니다. 결과는 회사별로 묶이고, 저장을 누른 회사·담당자만 바이어 탭과 ‘저장한 회사’에 들어갑니다.',
       company: '회사 특징 단어와 나라·업종으로 회사를 찾습니다(Hunter 무료, Apollo 1크레딧). 내 시트에 있는 회사도 함께 보여 주고, 저장한 회사는 ‘담당자 찾기 전’으로 들어갑니다. 품목을 실제로 수입하는지는 공개 자료 검색(HS 코드)으로 확인합니다.',
       search: '각 나라 정부가 공개한 통관·수입사 자료(HS 코드)로 수입사를 찾습니다. 저장을 누른 회사만 바이어 탭과 ‘저장한 회사’로 옮겨집니다.',
       saved: '발굴에서 저장한 회사와 그 회사 담당자를 전화번호부처럼 묶어 보여 줍니다. 회사를 펼쳐 담당자를 확인하고, 없으면 바로 찾습니다.',
@@ -1488,18 +1491,18 @@
     const prio = st.rows.some((r) => r.grade === 'S' || r.grade === '제외'), canAdd = !!(S.data.api && S.data.api.sialAdd);
     const gb = (g) => (/^[SABC]$/.test(g) ? gradeBadge(g) : g ? `<span class="pill">${esc(g)}</span>` : gradeBadge(''));
     const rows = list.slice(0, f.n).map((r) => { const inS = prio && sialInSheet(r.company, r.name); return `<tr>${prio ? `<td><input type="checkbox" data-sial-pick value="${r.row}"${f.sel.has(r.row) ? ' checked' : ''}${inS || !canAdd ? ' disabled' : ''} aria-label="고르기"></td>` : ''}<td>${gb(r.grade)}</td><td class="n">${r.score || '—'}</td>
-      <td>${r.url ? `<a class="link" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(r.company)}</b> ↗</a>` : `<b>${esc(r.company)}</b>`}<div class="sub">${esc([r.type, r.sector].filter(Boolean).join(' · '))}</div></td>
-      <td>${esc(r.name || '—')}<div class="sub">${esc([r.title, r.role].filter(Boolean).join(' · '))}</div></td>
+      <td><a class="link" href="${liSearch(r.company)}" target="_blank" rel="noopener noreferrer" data-tip="LinkedIn에서 이 회사를 찾습니다"><b>${esc(r.company)}</b> ↗</a><div class="sub">${esc([r.type, r.sector].filter(Boolean).join(' · '))}</div></td>
+      <td>${r.name ? `<span class="sial-p"><a class="link" href="${liPerson(r.name, r.company)}" target="_blank" rel="noopener noreferrer" data-tip="LinkedIn에서 이 담당자를 찾습니다 (이름 + 회사명)">${esc(r.name)} ↗</a><a class="ic-btn" href="${ggPerson(r.name, r.company)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(r.name)} 담당자 검색" data-tip="담당자 검색: 구글에서 이름과 회사명을 함께 찾아 이메일·회사 소개 페이지·기사를 확인합니다">${icon('search')}</a></span>` : '—'}<div class="sub">${esc([r.title, r.role].filter(Boolean).join(' · '))}</div></td>
       <td>${esc(r.country || '—')}<div class="sub">${esc([r.city, r.region].filter(Boolean).join(' · '))}</div></td>
       <td class="sub">${esc(sCut(r.items, 90))}</td>
       <td>${inS ? '<span class="pill ok">바이어 시트에 있음</span>' : prio ? (r.pitch ? `<span class="sub">${esc(sCut(r.pitch, 70))}</span>` : '—') : `<span class="pill${r.status && !/미요청/.test(r.status) ? ' ok' : ''}">${esc(r.status || '—')}</span>`}</td>
-      <td>${r.why || r.intro || r.memo || r.parts.length ? `<details class="more-d"><summary>근거</summary><div class="sial-why">${r.why ? `<p><b>적합 근거</b> ${esc(r.why)}</p>` : ''}${r.pitch ? `<p><b>제안 포인트</b> ${esc(r.pitch)}</p>` : ''}${r.signal ? `<p><b>플랫폼 신호</b> ${esc(r.signal)}</p>` : ''}${r.parts.length ? `<p><b>점수</b> ${r.parts.map(([k, v]) => esc(k + ' ' + v)).join(' · ')}</p>` : ''}${r.sub ? `<p><b>업종 세부</b> ${esc(r.sub)}</p>` : ''}${r.intro ? `<p><b>회사 소개</b> ${esc(r.intro)}</p>` : ''}${r.memo ? `<p><b>메모</b> ${esc(r.memo)}</p>` : ''}</div></details>` : ''}</td></tr>`; }).join('');
+      <td class="sial-w">${r.why || r.intro || r.memo || r.parts.length || r.url ? `<details class="more-d"><summary>근거</summary><div class="sial-why">${r.url ? `<p><a class="link" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">SIAL Business Meeting(Vimeet) 프로필 ↗</a> <span class="muted">출전사 로그인 필요</span></p>` : ''}${r.why ? `<p><b>적합 근거</b> ${esc(r.why)}</p>` : ''}${r.pitch ? `<p><b>제안 포인트</b> ${esc(r.pitch)}</p>` : ''}${r.signal ? `<p><b>플랫폼 신호</b> ${esc(r.signal)}</p>` : ''}${r.parts.length ? `<p><b>점수</b> ${r.parts.map(([k, v]) => esc(k + ' ' + v)).join(' · ')}</p>` : ''}${r.sub ? `<p><b>업종 세부</b> ${esc(r.sub)}</p>` : ''}${r.intro ? `<p><b>회사 소개</b> ${esc(r.intro)}</p>` : ''}${r.memo ? `<p><b>메모</b> ${esc(r.memo)}</p>` : ''}</div></details>` : ''}</td></tr>`; }).join('');
     const sheetOpts = (S.data.sheets || []).map((x) => `<option value="${esc(x.name)}"${x.name === f.sheet ? ' selected' : ''}>${esc(x.label)}</option>`).join('');
     const bar = prio ? `<div class="hero-act sial-add"><button class="btn btn-sm" type="button" data-act="sial-pick" data-v="SA"${canAdd ? '' : ' disabled'}>S·A 모두 고르기</button><button class="btn btn-sm" type="button" data-act="sial-pick" data-v="SAB"${canAdd ? '' : ' disabled'}>S·A·B 모두 고르기</button><button class="btn btn-sm" type="button" data-act="sial-pick" data-v=""${canAdd ? '' : ' disabled'}>고르기 비우기</button>
       <label class="sub">넣을 바이어 탭 <select id="sial-sheet">${sheetOpts}</select></label><button class="btn btn-sm btn-primary" type="button" id="sial-add" data-act="sial-add"${f.sel.size && !f.busy && canAdd ? '' : ' disabled'}>${f.busy ? '<span class="spin"></span> 넣는 중' : `고른 <b id="sial-n">${fmt(f.sel.size)}</b>명 바이어 탭에 넣기`}</button>
       <span class="sub">${canAdd ? '회사명·바이어 명·직책·국가·추천 제품과, 회사 소개에 우선순위·제안·근거·Vimeet 주소가 들어갑니다. 이미 바이어 시트에 있는 사람(같은 회사·같은 이름)은 건너뜁니다.' : 'Apps Script를 새 버전(17)으로 올리면 켜집니다'}</span></div>` : '';
-    return `<section class="blk"><div class="blk-h"><h2>${esc(sh.name)} <span class="muted">${fmt(list.length)}명${list.length !== st.rows.length ? ' / 전체 ' + fmt(st.rows.length) : ''} · ${prio ? '우선순위·점수 순' : '총점 높은 순'}</span></h2><p>${st.at ? esc(st.at) + ' 시트 기준 · ' : ''}회사명을 누르면 Vimeet 프로필이 열립니다(출전사 로그인 필요).</p></div>
-      ${bar}${list.length ? `<div class="tw"><table class="plain hm-t sial-t"><thead><tr>${prio ? '<th></th>' : ''}<th>${prio ? '우선순위' : '등급'}</th><th style="text-align:right">${prio ? '점수' : '총점'}</th><th>회사</th><th>담당자</th><th>나라</th><th>관심 품목</th><th>${prio ? '제안 포인트' : '미팅 요청'}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty"><b>조건에 맞는 바이어가 없습니다</b><span>검색어나 거르기 조건을 줄여 보세요.</span></div>'}
+    return `<section class="blk"><div class="blk-h"><h2>${esc(sh.name)} <span class="muted">${fmt(list.length)}명${list.length !== st.rows.length ? ' / 전체 ' + fmt(st.rows.length) : ''} · ${prio ? '우선순위·점수 순' : '총점 높은 순'}</span></h2><p>${st.at ? esc(st.at) + ' 시트 기준 · ' : ''}회사명·담당자를 누르면 LinkedIn 검색이 열립니다 · 🔍 아이콘은 담당자 구글 검색 · Vimeet 프로필은 ‘근거’ 안에 있습니다.</p></div>
+      ${bar}${list.length ? `<div class="tw"><table class="plain hm-t sial-t"><thead><tr>${prio ? '<th></th>' : ''}<th>${prio ? '우선순위' : '등급'}</th><th style="text-align:right">${prio ? '점수' : '총점'}</th><th>회사</th><th>담당자</th><th>나라</th><th>관심 품목</th><th>${prio ? '제안 포인트' : '미팅 요청'}</th><th class="sial-w">근거</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty"><b>조건에 맞는 바이어가 없습니다</b><span>검색어나 거르기 조건을 줄여 보세요.</span></div>'}
       ${list.length > f.n ? `<div class="hero-act" style="padding:10px 18px 14px"><button class="btn btn-sm" type="button" data-act="sial-more">${fmt(Math.min(100, list.length - f.n))}명 더 보기 (${fmt(f.n)} / ${fmt(list.length)})</button></div>` : ''}</section>`;
   }
 
