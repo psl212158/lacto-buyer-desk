@@ -104,7 +104,7 @@
     const d = S.data, k = d.summary.kpi, issues = d.audit.reduce((s, a) => s + a.items.length, 0);
     const nav = [['home', '#/', '파이프라인', ''],
       ['followup', '#/followup', '팔로우업', k.fuDue ? `<span class="count bad">${fmt(k.fuDue)}</span>` : k.fuWait ? `<span class="count">${fmt(k.fuWait)}</span>` : ''],
-      ['discover', '#/discover', '발굴', (() => { const n = discoveredRows().length + (d.candidates || []).filter((c) => !/옮김|이미/.test(c.status)).length; return n ? `<span class="count">${fmt(n)}</span>` : ''; })()],
+      ['discover', '#/discover', '바이어 발굴', (() => { const n = discoveredRows().length + (d.candidates || []).filter((c) => !/옮김|이미/.test(c.status)).length; return n ? `<span class="count">${fmt(n)}</span>` : ''; })()],
       ['sial', '#/sial', 'SIAL 2026', (d.sialSheets || []).length ? `<span class="count">${fmt(d.sialSheets.reduce((a, x) => a + (x.rows || 0), 0))}</span>` : ''],
       ['check', '#/check', '점검·보고', issues ? `<span class="count warn">${fmt(issues)}</span>` : '']];
     $('#pnav').innerHTML = nav.map(([key, href, label, badge]) => `<a href="${href}"${p === key || ((p === 'buyer' || p === 'plist') && key === 'home') ? ' aria-current="page"' : ''}>${label}${badge}</a>`).join('');
