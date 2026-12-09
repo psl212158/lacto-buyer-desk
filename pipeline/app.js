@@ -681,6 +681,73 @@
     a.loading = false;
     if (S.page === 'discover') renderDiscover();
   }
+  /* Hunter 회사 정보(Company Enrichment): 카드의 개요·소개 탭을 처음 열 때 불러옵니다. 한 곳 0.2크레딧, 같은 달 같은 도메인은 무료.
+     이 브라우저에 30일 보관해 다시 열어도 크레딧을 쓰지 않습니다. */
+  const HU_CO_TTL = 30 * 864e5;
+  const huInfoMap = () => adState().huInfo || (adState().huInfo = {});
+  function huInfo(dom) {
+    const m = huInfoMap();
+    if (m[dom]) return m[dom];
+    try { const v = JSON.parse(store.get('lkp-huco:' + dom) || 'null'); if (v && Date.now() - v.ts < HU_CO_TTL) return (m[dom] = v.info); } catch (e) { /* 무시 */ }
+    return null;
+  }
+  // 받은 정보를 결과 카드 항목에 합칩니다: 카드 아래 줄·저장할 때 회사 소개에 그대로 들어갑니다
+  function huMerge(o, x) {
+    if (!x || x.none || x.loading || x.err) return o;
+    return Object.assign({}, o, {industry: o.industry || x.industry, headcount: o.headcount || x.employees, city: o.city || x.city, country: x.country || o.country,
+      founded: o.founded || x.founded, desc: o.desc || x.desc, keywords: o.keywords && o.keywords.length ? o.keywords : x.tags || []});
+  }
+  function huAsk(n) {
+    if (S.huCoOk) return true;
+    if (!confirm(`회사 정보는 Hunter 크레딧을 씁니다.\n한 곳 0.2크레딧(업종·나라·규모가 모두 나올 때만), 같은 달에 같은 회사를 다시 보면 무료입니다.\n무료 플랜은 한 달 50크레딧(약 250곳)입니다.${n > 1 ? `\n\n이번에 ${n}곳 → 최대 ${(n * 0.2).toFixed(1)}크레딧` : ''}\n\n계속할까요? (이번 접속 동안 다시 묻지 않습니다)`)) return false;
+    S.huCoOk = true; return true;
+  }
+  async function huCoLoad(doms, ask) {
+    const m = huInfoMap(), need = [...new Set(doms)].filter((d) => d && !huInfo(d) && !(m[d] && m[d].loading));
+    if (!need.length) return;
+    if (ask !== false && !huAsk(need.length)) return;
+    need.forEach((d) => { m[d] = {loading: true}; });
+    renderDiscover();
+    let used = 0, miss = 0;
+    const one = async (d) => {
+      try {
+        const r = await apiGet({action: 'hunterCompany', domain: d});
+        const info = Object.assign({}, r); delete info.ok;
+        m[d] = info; if (r.none) miss++;
+        if (typeof r.credits === 'number') used += r.credits;
+        store.set('lkp-huco:' + d, JSON.stringify({ts: Date.now(), info}));
+      } catch (e) { m[d] = {err: e.message || String(e)}; }
+    };
+    for (let i = 0; i < need.length; i += 3) { await Promise.all(need.slice(i, i + 3).map(one)); if (S.page === 'discover') renderDiscover(); }
+    if (need.length > 1) toast(`회사 정보 ${fmt(need.length - miss)}곳 불러옴${miss ? ` · ${fmt(miss)}곳은 Hunter에 정보 없음` : ''} · ${used ? used.toFixed(1) + '크레딧' : '크레딧 사용 없음'}`);
+  }
+  function huTab(dom, t) {
+    const a = adState(), tabs = a.huTab || (a.huTab = {});
+    tabs[dom] = tabs[dom] === t ? '' : t;
+    if (tabs[dom] && tabs[dom] !== 'link' && !huInfo(dom)) { huCoLoad([dom]); if (!S.huCoOk) tabs[dom] = ''; }
+    renderDiscover();
+  }
+  const dirSearch = (site, q) => 'https://www.google.com/search?q=' + encodeURIComponent(`site:${site} "${q}"`);
+  function huPanel(o, t) {
+    const x = huInfo(o.domain), lk = (href, l, tip) => `<a class="link" href="${esc(href)}" target="_blank" rel="noopener noreferrer"${tip ? ` data-tip="${esc(tip)}"` : ''}>${l} ↗</a>`;
+    if (t === 'link') {
+      const nm = o.name;
+      return `<div class="hu-pane hu-links">
+        <div><span class="hm-l">회사</span>${lk('https://' + o.domain, '웹사이트')}${lk(x && x.linkedin ? x.linkedin : liSearch(nm), x && x.linkedin ? 'LinkedIn 회사 페이지' : 'LinkedIn 회사 찾기')}${lk('https://www.google.com/search?q=' + encodeURIComponent(`"${nm}"`), '구글')}</div>
+        <div><span class="hm-l">B2B 디렉터리 <span class="muted">· 회사가 직접 등록한 정보(참고용)</span></span>${lk(dirSearch('europages.com', nm), 'Europages', 'Europages(유럽 B2B 디렉터리)에서 이 회사를 구글로 찾습니다. 취급 품목·연락처는 회사가 직접 적은 내용입니다.')}${lk(dirSearch('kompass.com', nm), 'Kompass', 'Kompass(세계 B2B 디렉터리)에서 이 회사를 구글로 찾습니다. 기본 정보는 무료, 담당자는 유료입니다.')}</div>
+        <div><span class="hm-l">수입 기록·법인 확인</span>${lk(dirSearch('importyeti.com', nm), 'ImportYeti (미국 선하증권)', '미국 세관 공개 선하증권으로 어느 나라·어떤 공급사에서 수입하는지 봅니다. 미국 수입사만 나옵니다.')}${lk('https://search.gleif.org/#/search/simpleSearch=' + encodeURIComponent(nm), 'GLEIF 법인 확인', '전 세계 법인식별코드(LEI) 등록부. 정식 법인명·주소·모회사를 확인합니다.')}${lk('https://opencorporates.com/companies?q=' + encodeURIComponent(nm), 'OpenCorporates', '여러 나라 법인 등기를 한곳에서 검색합니다.')}</div></div>`;
+    }
+    if (!x || x.loading) return `<div class="hu-pane"><span class="spin"></span> Hunter에서 회사 정보를 불러오는 중…</div>`;
+    if (x.err) return `<div class="hu-pane"><b>불러오지 못했습니다</b> <span class="sub">${esc(x.err)}</span></div>`;
+    if (x.none) return `<div class="hu-pane sub">Hunter에 이 회사(${esc(o.domain)}) 정보가 없습니다. ‘링크’ 탭의 웹사이트·LinkedIn·디렉터리로 확인하세요. (크레딧은 쓰지 않았습니다)</div>`;
+    if (t === 'about') return `<div class="hu-pane">${x.desc ? `<p class="hu-desc">${esc(x.desc)}</p>` : '<p class="sub muted">회사 소개가 없습니다.</p>'}
+      ${x.tags && x.tags.length ? `<div class="adc-kw">${x.tags.map((k) => `<span class="tagc">${esc(k)}</span>`).join('')}</div>` : ''}
+      <p class="sub muted">회사가 웹에 적은 소개·태그입니다. 실제로 어떤 품목을 수입하는지는 ‘공개 자료로 수입사 찾기’(HS 코드)나 링크 탭의 ImportYeti로 확인하세요.</p></div>`;
+    const kv = [['나라·도시', [x.city, x.state, x.country].filter(Boolean).join(', ')], ['직원 수', x.employees ? x.employees + '명' : x.employeesCount ? fmt(x.employeesCount) + '명' : ''], ['업종', [x.industry, x.sub && x.sub !== x.industry ? x.sub : ''].filter(Boolean).join(' · ')],
+      ['설립', x.founded ? x.founded + '년' : ''], ['회사 형태', x.type], ['추정 매출', x.revenue], ['대표 전화', x.phone], ['정식 법인명', x.legal && x.legal !== x.name ? x.legal : '']];
+    return `<div class="hu-pane"><div class="hm-kpis hu-kv">${kv.map(([k, v]) => `<div><span>${k}</span><b>${v ? esc(v) : '—'}</b></div>`).join('')}</div>
+      <p class="sub muted">Hunter 회사 정보 · 직원 수·매출은 추정값입니다${typeof x.credits === 'number' ? ` · 이 조회 ${x.credits ? x.credits + '크레딧' : '크레딧 사용 없음'}` : ''}</p></div>`;
+  }
   async function huSaveKey(el) {
     const box = el.closest('.ch-key'), inp = box && box.querySelector('.ch-keyin'), key = inp ? inp.value.trim() : '';
     if (!key) return toast('키를 붙여 넣어 주세요', true);
@@ -910,7 +977,8 @@
     const ix = adIndex(), hits = adSheetHits().slice(0, 12), indL = (HU_INDS.find(([k]) => k === r.ind) || ['', ''])[1];
     const mine = hits.length ? `<div class="hu-mine"><b>내 시트에 이미 있는 회사 ${fmt(hits.length)}곳</b> ${hits.map((c) => `<a class="tagc" href="${buyerHref(c.rows[0].id)}">${esc(c.name)}</a>`).join(' ')}</div>` : '';
     const hg = pageOf('hu', r.list.slice().sort((x, y) => ((y.emails || {}).total || 0) - ((x.emails || {}).total || 0)), r);
-    const cards = hg.items.map((o) => {
+    const cards = hg.items.map((o0) => {
+      const o = huMerge(o0, huInfo(o0.domain)), tab = (a.huTab || {})[o.domain] || '', x = huInfo(o.domain);
       const rows = ix.co(o.name), e = o.emails || {}, item = {src: 'hunter', name: o.name, domain: o.domain, country: o.country, emails: e.total || 0, recommend: a.prod ? P.PRODUCT_BY[a.prod].ko : '',
         note: [o.industry, o.headcount ? '직원 ' + o.headcount + '명' : '', o.city, o.keywords && o.keywords.length ? o.keywords.slice(0, 4).join(', ') : ''].filter(Boolean).join(' · ')};
       const ck = 'c:' + adKey(o.name), i = adReg(item), busy = adBusy(ck), f = adReg(o);
@@ -921,15 +989,19 @@
           ${o.desc ? `<span class="adc-d">${esc(o.desc)}</span>` : ''}
           ${o.keywords && o.keywords.length ? `<span class="adc-kw">${o.keywords.slice(0, 5).map((k) => `<span class="tagc">${esc(k)}</span>`).join('')}</span>` : ''}</div>
         <div class="adc-a">${mail}<a class="link" href="${liSearch(o.name)}" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>
-          ${api.apolloKey ? `<button class="btn btn-sm" type="button" data-act="ad-find" data-i="${f}" data-tip="이 회사 도메인 안에서 구매·수입 담당자를 Apollo로 찾습니다 (0크레딧)">담당자 찾기</button>` : ''}</div></div></article>`;
+          ${api.apolloKey ? `<button class="btn btn-sm" type="button" data-act="ad-find" data-i="${f}" data-tip="이 회사 도메인 안에서 구매·수입 담당자를 Apollo로 찾습니다 (0크레딧)">담당자 찾기</button>` : ''}</div></div>
+        <div class="hu-tabs" role="tablist" aria-label="${esc(o.name)} 정보">${[['info', '개요', '나라·직원 수·업종·설립'], ['about', '소개·품목', '회사 소개와 태그'], ['link', '링크', '웹사이트·LinkedIn·디렉터리·수입 기록']].map(([k, l, tip]) => `<button type="button" role="tab" class="hu-tab${tab === k ? ' on' : ''}" aria-selected="${tab === k}" data-act="hu-tab" data-d="${esc(o.domain)}" data-t="${k}" data-tip="${tip}${k !== 'link' && !x && api.hunterCo ? ' · 처음 열 때 0.2크레딧' : ''}">${l}</button>`).join('')}
+          ${x && x.loading ? '<span class="spin"></span>' : ''}</div>
+        ${tab && (tab === 'link' || api.hunterCo) ? huPanel(o, tab) : tab ? '<div class="hu-pane sub">Apps Script를 새 버전(21)으로 올리면 회사 정보가 켜집니다.</div>' : ''}</article>`;
     }).join('');
+    const pgDoms = hg.items.map((o) => o.domain).filter((d) => !huInfo(d));
     const cond = [r.qEn || r.q, r.country, indL, r.size ? (AD_SIZES.find(([k]) => k === r.size) || ['', ''])[1] : ''].filter(Boolean).map(esc).join(' · ');
     return `<section class="adr" aria-labelledby="h-adr"><div class="adr-h"><h2 id="h-adr">${r.q ? `“${esc(r.q)}”` : '조건으로 찾기'}${r.qEn ? ` <span class="muted">→ ${esc(r.qEn)}</span>` : ''}</h2>
       <p class="sub">Hunter 전체 ${fmt(r.total)}곳 중 ${fmt(r.list.length)}곳 · ${cond} · 무료${r.ai ? ` · <span data-tip="단어 조건으로 0곳이라 같은 말을 문장으로 다시 찾았습니다: ${esc(r.ai)}">문장 검색(AI)으로 다시 찾음</span>` : ''} · 이메일 많은 순 · <b>저장</b>한 회사만 바이어 탭에 ‘담당자 찾기 전’으로 들어갑니다. <a class="link" href="${liCoSearch(r.qEn || r.q || r.country)}" target="_blank" rel="noopener noreferrer">LinkedIn에서 같은 검색 ↗</a></p>
       ${r.total > r.list.length ? '<p class="sub muted">무료 플랜은 한 번에 100곳까지만 봅니다. 나라·업종·직원 수를 좁히면 다른 회사가 나옵니다.</p>' : ''}
       ${r.list.length && r.list.length < 10 && r.ind !== 'any' && !r.ai ? '<p class="sub muted">결과가 적으면 업종을 ‘업종 상관없음’으로 바꿔 보세요. 더 넓게 찾지만 식당·소매점이 섞일 수 있습니다.</p>' : ''}
       ${r.list.length && !r.list.some((o) => o.industry || o.desc) ? '<p class="sub muted">Hunter 무료 플랜은 회사명·도메인·이메일 수만 줍니다. 업종·규모는 도메인 링크나 LinkedIn으로 확인하세요.</p>' : ''}</div>
-      ${mine}${pagerHtml(hg, '곳')}
+      ${mine}${api.hunterCo && hg.items.length ? `<div class="hu-bulk"><button class="btn btn-sm" type="button" data-act="hu-info-all"${pgDoms.length ? '' : ' disabled'}>${pgDoms.length ? `이 페이지 ${fmt(pgDoms.length)}곳 회사 정보 보기 <span class="muted">· 최대 ${(pgDoms.length * 0.2).toFixed(1)}크레딧</span>` : '이 페이지 회사 정보를 모두 불러왔습니다'}</button><span class="sub muted">직원 수·업종·나라·소개가 카드에 붙습니다 · 같은 달에 다시 보면 무료</span></div>` : ''}${pagerHtml(hg, '곳')}
       ${cards ? cards + pagerHtml(hg, '곳', true) : `<div class="empty"><b>찾은 회사가 없습니다</b><span>단어를 줄이거나(예: asian food) 업종을 “식품 업종 전체”로 넓혀 보세요.${r.aiNote ? ' ' + esc(r.aiNote) : ''}</span></div>`}</section>`;
   }
   function adErrHtml() {
@@ -2609,6 +2681,8 @@
       case 'ad-dom-x': { adState().domain = ''; renderDiscover(); break; }
       case 'ad-eng': { const a = adState(); a.eng = el.dataset.k === 'apollo' ? 'apollo' : 'hunter'; a.err = ''; a.errCode = ''; renderDiscover(); break; }
       case 'hu-key': huSaveKey(el); break;
+      case 'hu-tab': huTab(el.dataset.d, el.dataset.t); break;
+      case 'hu-info-all': { const r = adState().hu; if (!r) break; const g = pageOf('hu', r.list.slice().sort((x, y) => ((y.emails || {}).total || 0) - ((x.emails || {}).total || 0)), r); huCoLoad(g.items.map((o) => o.domain)); break; }
       case 'ad-more': adSearch(true); break;
       case 'ad-co': { const it = adState().reg[Number(el.dataset.i)]; if (it) adSaveCo(it, 'c:' + adKey(it.name)); break; }
       case 'ad-p': { const p = adState().reg[Number(el.dataset.i)]; if (p) adSavePerson(p, null, 'p:' + p.id + p.name); break; }
