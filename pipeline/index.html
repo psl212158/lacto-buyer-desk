@@ -723,6 +723,38 @@ details.quiet[open] summary{margin-bottom:10px}
 .cm-res li:first-child{border-top:0}
 .cm-res .ck.y{background:var(--good-soft);color:var(--good)} .cm-res .ck.n{background:var(--bad-soft);color:var(--bad)}
 @media (max-width:860px){ .cm-grid,.cm-grid.one{grid-template-columns:1fr} .cm-list{max-height:280px} .dlg-h,.dlg-b,.dlg-f{padding-inline:16px} }
+/* 마감 다듬기 (화면 디자인) — 구조·문구·기능은 그대로 두고 표·입력·행 동작만 상용 대시보드 수준으로 맞춤
+   - 결과 표(hm-t)는 다른 블록처럼 카드 틀 안에, 머리줄은 옅은 띠, 행은 마우스를 올리면 옅게 칠함
+   - 행마다 있는 ‘저장’은 보조 버튼(옅은 파랑)으로 낮추고, 마우스를 올리면 진한 파랑
+   - 펼친 회사 행은 파랑 바탕 + 상세 상자 왼쪽 파랑 줄로 이어 보이게
+   - 선택 상자는 기본 화살표 대신 같은 모양의 꺾쇠, 입력칸·탭은 마우스 올림 표시 */
+::selection{background:color-mix(in srgb,var(--accent) 24%,transparent)}
+input[type="checkbox"],input[type="radio"]{accent-color:var(--accent)}
+.btn,.hm-tab,.pg-b,.ask-chip{transition:background .15s,border-color .15s,box-shadow .15s,color .15s,transform .06s}
+.btn:active:not([disabled]),.hm-tab:active,.pg-b:active:not(:disabled),.ask-chip:active{transform:translateY(1px)}
+.hm-form select,.hm-bar select,.toolbar select,.pg-per select,.ask-sel select,.sial-add select,.sial-f select{-webkit-appearance:none;appearance:none;padding-right:30px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5l3 3 3-3' fill='none' stroke='%238A94A6' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:12px;cursor:pointer}
+.hm-in:hover:not(:focus),.hm-form select:hover:not(:focus),.hm-bar select:hover:not(:focus),.toolbar input:hover:not(:focus),.toolbar select:hover:not(:focus),.sial-f input:hover:not(:focus),.sial-f select:hover:not(:focus){border-color:color-mix(in srgb,var(--ink-3) 50%,var(--line))}
+.hm-tab{transition:background .15s,border-color .15s,color .15s,box-shadow .15s}
+.hm-tab:hover:not([aria-selected="true"]){color:var(--ink);border-color:color-mix(in srgb,var(--ink-3) 50%,var(--line))}
+.hm-tab[aria-selected="true"]{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 12%,transparent)}
+.tw{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.tw:has(> table.hm-t){background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--sh-1)}
+table.hm-t > thead th{background:var(--sunk);border-bottom:1px solid var(--line);padding-block:11px;font-size:11.5px;letter-spacing:.01em}
+table.hm-t > thead tr > th:first-child,table.hm-t > tbody > tr > td:first-child{padding-left:18px}
+table.hm-t > thead tr > th:last-child,table.hm-t > tbody > tr > td:last-child{padding-right:18px}
+table.hm-t > tbody > tr > td{padding-block:12px;transition:background .12s}
+table.hm-t > tbody > tr:first-child > td{border-top:0}
+table.hm-t > tbody > tr:not(.hm-det):hover > td{background:var(--sunk)}
+table.hm-t > tbody > tr:has(.hm-name[aria-expanded="true"]) > td{background:color-mix(in srgb,var(--accent-soft) 60%,var(--surface))}
+table.hm-t > tbody > tr.hm-det > td{padding:0 18px 16px;background:color-mix(in srgb,var(--accent-soft) 60%,var(--surface))}
+tr.hm-det .hm-detail{background:var(--surface);box-shadow:var(--sh-1),inset 3px 0 0 var(--accent);padding-left:19px}
+.hm-detail .hm-kpis > div{align-content:start}
+.hm-detail table.hm-prod td.mono,.hm-detail table.hm-prod td:last-child > a:only-child{white-space:nowrap}
+table.hm-t:not(.sial-t) > tbody > tr:not(.hm-det) > td:last-child{white-space:nowrap}
+.hm-detail table.hm-prod > thead th{border-bottom:1px solid var(--line-2)}
+.hm-t .btn-primary.btn-sm{background:var(--accent-soft);color:var(--accent);box-shadow:none;border-color:transparent}
+.hm-t .btn-primary.btn-sm:hover:not([disabled]){background:var(--accent);color:var(--on-accent)}
+.sial-kpi > div b{font-size:22px;font-weight:750;letter-spacing:-.02em;margin-top:4px}
 @media (prefers-reduced-motion: reduce){ *,*::before,*::after{animation:none!important;transition:none!important} }
 @media print{ .topbar,.toolbar,.app-foot,.crumb,.hero-act,#banner,.sendbar,.dlg{display:none!important} body{background:#fff} .grp,.card,.sec,.hero,.cyc,.mxw{box-shadow:none} }
 </style>
