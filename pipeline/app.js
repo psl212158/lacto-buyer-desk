@@ -904,7 +904,8 @@
     const body = m ? huPeopleHtml(o, m, ix, true) : `<div class="empty"><b>열어 둔 담당자 목록이 없습니다</b><span>화면을 새로 불러오면 목록이 사라집니다. 다시 열면 같은 달에는 Hunter 크레딧을 쓰지 않습니다.</span>${dom ? `<button class="btn btn-sm btn-primary" type="button" data-act="hu-mail" data-i="${adReg(o)}"${busy ? ' disabled' : ''}>${busy ? '<span class="spin"></span>' : '담당자 이메일 다시 열기'}</button>` : ''}</div>`;
     $('#main').innerHTML = `<nav class="crumb" aria-label="이동"><a class="btn btn-sm" href="#/discover">← 회사 발굴</a></nav>
       <section class="page-head"><div><h1>${esc(o.name)} <span class="muted">담당자${m ? ' ' + fmt(m.people.length) + '명' : ''}</span></h1>
-        <p class="lede"><a class="link" href="https://${esc(dom)}" target="_blank" rel="noopener noreferrer">${esc(dom)} ↗</a>${o.country ? ' · ' + esc([o.city, o.country].filter(Boolean).join(', ')) : ''}${rows.length ? ' · <span class="pill ok">회사 저장됨</span>' : ''} · Hunter 도메인 검색 결과입니다. 연락할 사람만 <b>담당자 저장</b>을 누르세요.</p></div>
+        <p class="lede hu-lede"><a class="link" href="https://${esc(dom)}" target="_blank" rel="noopener noreferrer">${esc(dom)} ↗</a>${o.country ? ' · ' + esc([o.city, o.country].filter(Boolean).join(', ')) : ''}${rows.length ? ' · <span class="pill ok">회사 저장됨</span>' : ''}</p>
+        <p class="lede hu-lede">연락할 사람만 <b>담당자 저장</b>을 누르세요.</p></div>
         <label class="ask-sel ask-save">저장할 탭 <select id="ad-sheet" aria-label="저장할 바이어 탭">${sheetOpts}</select></label></section>
       <article class="adc hu-all">${body}</article>`;
     const sh = $('#ad-sheet'); if (sh) sh.addEventListener('change', () => { h.sheet = sh.value; });
@@ -1129,11 +1130,11 @@
     const dsub = S.dsub;
     if (dsub === 'people' || dsub === 'company') { const a0 = adState(); if (a0.mode !== dsub) { a0.mode = dsub; a0.err = ''; } }
     const dnav = `<nav class="segsm dsub" aria-label="발굴">${DSUBS.map(([k, l, c]) => `<a href="#/discover${k === 'company' ? '' : '/' + k}"${k === dsub ? ' aria-current="page"' : ''}>${l}${c ? ` <span class="count">${fmt(c)}</span>` : ''}</a>`).join('')}</nav>`;
-    const LEDE = {people: '<b>Apollo 유료 플랜이 있어야 쓸 수 있습니다.</b> 바이어 특징이나 품목으로 Apollo에서 담당자를 찾습니다. 결과는 회사별로 묶이고, 저장을 누른 회사·담당자만 바이어 탭과 ‘저장한 회사’에 들어갑니다.',
-      company: '회사 특징 단어와 나라·업종으로 회사를 찾습니다(Hunter 무료, Apollo 1크레딧). 내 시트에 있는 회사도 함께 보여 주고, 저장한 회사는 ‘담당자 찾기 전’으로 들어갑니다. 품목을 실제로 수입하는지는 공개 자료 검색(HS 코드)으로 확인합니다.',
-      search: '각 나라 정부가 공개한 통관·수입사 자료(HS 코드)로 수입사를 찾습니다. 저장을 누른 회사만 바이어 탭과 ‘저장한 회사’로 옮겨집니다.',
-      saved: '발굴에서 저장한 회사와 그 회사 담당자를 전화번호부처럼 묶어 보여 줍니다. 회사를 펼쳐 담당자를 확인하고, 없으면 바로 찾습니다.',
-      cand: '예전에 “후보 탭에 추가”한 회사입니다. 저장을 누르면 바이어 탭으로 옮겨지고 ‘저장한 회사’에 나타납니다.'};
+    const LEDE = {people: 'Apollo에서 구매 담당자를 사람 단위로 찾습니다. Apollo 유료 플랜이 있어야 쓸 수 있습니다.',
+      company: '나라·업종·키워드로 해외 회사를 찾습니다. 괜찮은 회사는 저장해 두고, 담당자 이메일까지 찾아 연락하세요.',
+      search: '각 나라 정부가 공개한 수입 기록(HS 코드)으로, 우리 품목을 실제로 수입하는 회사를 찾습니다.',
+      saved: '저장한 회사와 담당자를 한곳에 모았습니다. 담당자가 없는 회사는 여기서 바로 찾을 수 있습니다.',
+      cand: '예전에 후보로 모아 둔 회사입니다. 저장하면 바이어 탭으로 옮겨집니다.'};
     const d = S.data, h = hmState(), cfg = HM_SRC[h.src], cur = h[h.src] || {}, on = !!(d.api && d.api[cfg.api]), dis = on ? '' : ' disabled', uk = h.src === 'uk', uy = h.src === 'uy', co = h.src === 'co' || uy;
     const old = on ? '' : `<div class="banner b-warn" role="status"><b>${cfg.ko} 검색 꺼짐</b><span>지금 연결된 Apps Script는 이 검색을 지원하지 않는 예전 버전입니다. Code.gs·Dashboard를 새로 붙여 넣고 다시 배포하면 켜집니다. 아래 후보 목록은 시트에서 그대로 읽습니다.</span></div>`;
     const sheetOpts = d.sheets.map((x) => `<option value="${esc(x.name)}"${x.name === h.sheet ? ' selected' : ''}>${esc(x.label)}</option>`).join('');
@@ -1202,7 +1203,7 @@
 
     const ad = dsub === 'people' || dsub === 'company';
     const body = ad ? adPageHtml() : dsub === 'saved' ? discSavedHtml() : dsub === 'cand' ? candHtml : `${old}${form}${res}`;
-    $('#main').innerHTML = `<section class="page-head"><div><h1>발굴</h1><p class="lede">${LEDE[dsub]}</p></div></section>${dnav}${body}`;
+    $('#main').innerHTML = `<section class="page-head"><div><h1>바이어 발굴</h1><p class="lede">${LEDE[dsub]}</p></div></section>${dnav}${body}`;
     if (ad) adBind();
     if (ad && S.huY != null) { const y = S.huY; S.huY = null; requestAnimationFrame(() => window.scrollTo(0, y)); }
     if (dsub === 'saved') {
