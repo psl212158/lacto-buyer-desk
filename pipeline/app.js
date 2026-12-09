@@ -518,7 +518,7 @@
   const webSearch = (person, company) => 'https://www.google.com/search?q=' + encodeURIComponent(person + ' ' + (coName(company) || company));
 
   // 회사만 적힌 바이어 행(담당자 찾기 전): Apollo 회사 검색·수입 자료로 넣은 회사. 회사 소개 문구로 출처를 읽습니다.
-  const DISC_SRC = [['apollo', 'Apollo', /apollo/i], ['sial', 'SIAL', /SIAL/], ['hmrc', 'HMRC (영국)', /HMRC|UK Trade/i], ['cid', 'CID (캐나다)', /ISED|CID/], ['dian', 'DIAN (콜롬비아)', /DIAN/],
+  const DISC_SRC = [['apollo', 'Apollo', /apollo/i], ['hunter', 'Hunter', /Hunter Discover/], ['sial', 'SIAL', /SIAL/], ['hmrc', 'HMRC (영국)', /HMRC|UK Trade/i], ['cid', 'CID (캐나다)', /ISED|CID/], ['dian', 'DIAN (콜롬비아)', /DIAN/],
     ['uy', 'DUA (우루과이)', /DUA|우루과이/], ['tw', 'TFDA (대만)', /TFDA/], ['jp', 'MHLW (일본)', /후생노동성|MHLW/], ['hk', 'FEHD (홍콩)', /FEHD/], ['ph', 'FDA (필리핀)', /필리핀.*FDA|FDA 등록/]];
   const discSrc = (r) => (DISC_SRC.find((x) => x[2].test(r.intro || '')) || ['etc', '기타'])[0];
   const discoveredRows = () => (S.data ? S.data.rows.filter((r) => r.company && !String(r.name || '').trim()) : []);
@@ -595,11 +595,16 @@
   const AD_EX = {people: ['asian food importer', '아시아 식품 수입사', 'korean grocery', 'food service distributor', 'halal food distributor'],
     company: ['asian grocery, food import', 'korean food', '아시아 식품 도매', 'food service distribution', 'ethnic food wholesale']};
   const AP_WEB = {people: 'https://app.apollo.io/#/people', company: 'https://app.apollo.io/#/companies'};
+  // Hunter Discover(v20): 회사 찾기는 무료 호출, 한 번에 최대 100곳. 웹사이트에 쓴 업종·키워드로 찾습니다(실제 수입 품목은 모름)
+  const HU_INDS = [['importer', '식품 도매·수출입'], ['retail', '식품 소매·마트'], ['food', '식품 업종 전체'], ['any', '업종 상관없음']];
+  const HU_EX = ['korean food, asian food', 'asian grocery', 'frozen food', 'japanese food', 'halal food'];
+  const HU_WEB = 'https://hunter.io/discover';
+  const liCoSearch = (q) => 'https://www.linkedin.com/search/results/companies/?keywords=' + encodeURIComponent(String(q || '').replace(/\s*,\s*/g, ' ').trim());
   const adKey = (n) => P.companyKey(n) || String(n || '').toLowerCase().replace(/\s+/g, '');
   const adCountry = (place) => String(place || '').split(',').pop().trim();
   const adPlain = (n) => String(n || '').replace(/\s*\(.*?\)\s*/g, ' ').trim();
   function adState() {
-    if (!S.ad) S.ad = {mode: 'people', q: '', country: '', roles: 'buy', size: '', prod: '', domain: '', people: null, orgs: null, loading: false, err: '', errCode: '', busy: {}, reg: [], auto: false};
+    if (!S.ad) S.ad = {mode: 'people', q: '', country: '', roles: 'buy', size: '', prod: '', domain: '', people: null, orgs: null, hu: null, eng: 'hunter', ind: 'importer', loading: false, err: '', errCode: '', busy: {}, reg: [], auto: false};
     return S.ad;
   }
   // 시트에 이미 있는 회사·사람: 회사 키별 행, Apollo ID별 행
@@ -613,8 +618,9 @@
   const adBusy = (k) => !!adState().busy[k];
 
   async function adSearch(more) {
-    const a = adState(), people = a.mode === 'people';
+    const a = adState(), people = a.mode === 'people', hunter = !people && a.eng === 'hunter';
     if (a.loading) return;
+    if (hunter) return huSearch();
     if (!a.q.trim() && !(people && a.domain)) return toast(people ? '찾을 바이어 특징이나 품목을 적어 주세요' : '찾을 회사 특징을 적어 주세요', true);
     const page = more ? ((people ? a.people : a.orgs) || {}).page + 1 || 1 : 1;
     if (!people) {
@@ -638,13 +644,56 @@
     a.loading = false;
     if (S.page === 'discover') renderDiscover();
   }
-  // 회사 저장: 바이어 탭에 회사만 적힌 행(담당자 찾기 전)
+  // Hunter Discover 로 회사 찾기 (무료). 단어 조건으로 0곳이면 서버가 문장 검색(AI)으로 한 번 더 찾습니다
+  async function huSearch() {
+    const a = adState();
+    if (!a.q.trim() && !a.country && a.ind === 'any') return toast('회사 특징 단어를 적거나 나라·업종을 골라 주세요', true);
+    a.loading = true; a.err = ''; a.errCode = ''; renderDiscover();
+    try {
+      const r = await apiGet({action: 'hunterDiscover', q: a.q.trim(), country: a.country, ind: a.ind, size: a.size});
+      a.hu = r;
+      toast(r.list.length ? `회사 ${fmt(r.list.length)}곳 (Hunter 전체 ${fmt(r.total)}곳) · 무료` : '조건에 맞는 회사가 없습니다', !r.list.length);
+    } catch (e) { a.err = e.message || String(e); a.errCode = e.code || ''; }
+    a.loading = false;
+    if (S.page === 'discover') renderDiscover();
+  }
+  async function huSaveKey(el) {
+    const box = el.closest('.ch-key'), inp = box && box.querySelector('.ch-keyin'), key = inp ? inp.value.trim() : '';
+    if (!key) return toast('키를 붙여 넣어 주세요', true);
+    el.disabled = true; el.textContent = '확인 중…';
+    try {
+      const r = await apiPost({action: 'setHunterKey', key}, '잠시 뒤 다시 열어 확인해 주세요.');
+      if (inp) inp.value = '';
+      S.data.api.hunterKey = true; toast(`Hunter 키를 확인하고 저장했습니다${r.plan ? ' (' + r.plan + ' 플랜)' : ''}`);
+      renderDiscover();
+    } catch (e) { toast(e.message || String(e), true); el.disabled = false; el.textContent = '저장'; }
+  }
+  const huKeyForm = () => `<div class="ch-key"><p class="sub"><b>Hunter API 키</b>(무료 계정 가능)를 한 번 넣으면 팀 화면에서 회사를 찾습니다. 회사 찾기는 무료이고, 키는 서버에만 저장됩니다.</p>
+    <details class="more-d"><summary>키 받는 법 (약 2분)</summary><ol class="ch-steps"><li><a class="link" href="https://hunter.io/users/sign_up" target="_blank" rel="noopener noreferrer">hunter.io ↗</a>에 무료 가입하고 이메일 인증을 합니다.</li>
+      <li>로그인 → 오른쪽 위 계정 메뉴 → <b>API</b> (<a class="link" href="https://hunter.io/api-keys" target="_blank" rel="noopener noreferrer">API 키 화면 ↗</a>)</li><li>나온 키를 복사해 아래 칸에 붙여 넣고 저장</li></ol></details>
+    <div class="ch-keyrow"><input type="password" class="hm-in ch-keyin" autocomplete="off" spellcheck="false" placeholder="Hunter API 키" aria-label="Hunter API 키"><button class="btn btn-primary btn-sm" type="button" data-act="hu-key">저장</button></div></div>`;
+  // 내 시트에 이미 있는 회사: 검색 단어가 회사명·소개·취급 품목에 들어 있고, 나라를 골랐으면 그 나라인 회사
+  function adSheetHits() {
+    const a = adState(), words = a.q.toLowerCase().split(/[,，;]+/).map((w) => w.trim()).filter((w) => w.length >= 2);
+    const cty = AD_COUNTRIES.find(([k]) => k && k === a.country), m = new Map();
+    if (!words.length && !cty) return [];
+    (S.data.rows || []).forEach((r) => {
+      if (!r.company) return;
+      const hay = [r.company, r.intro, r.handles].join(' ').toLowerCase(), place = String(r.countryRaw || r.country || '').toLowerCase();
+      if (words.length && !words.some((w) => hay.includes(w))) return;
+      if (cty && !(place.includes(cty[0].toLowerCase()) || place.includes(cty[1]))) return;
+      if (!m.has(r.ckey)) m.set(r.ckey, {name: r.company, rows: []});
+      m.get(r.ckey).rows.push(r);
+    });
+    return [...m.values()];
+  }
+  // 회사 저장: 바이어 탭에 회사만 적힌 행(담당자 찾기 전). item.src 가 'hunter' 면 Hunter 출처로 남깁니다
   async function adSaveCo(item, key) {
     const h = hmState(), a = adState();
     if (!h.sheet) return toast('저장할 바이어 탭을 먼저 고르세요', true);
     a.busy[key] = true; renderDiscover();
     try {
-      const r = await apiPost({action: 'addCompanies', source: 'apollo', target: 'buyers', sheet: h.sheet, items: [item]}, '시트에 들어갔는지 시트에서 확인해 주세요.');
+      const r = await apiPost({action: 'addCompanies', source: item.src === 'hunter' ? 'hunter' : 'apollo', target: 'buyers', sheet: h.sheet, items: [item]}, '시트에 들어갔는지 시트에서 확인해 주세요.');
       const x = r.results[0] || {};
       toast(x.ok ? `${P.shortLabel(r.sheet)} 탭에 “${item.name}” 저장` : x.message || '저장하지 않았습니다', !x.ok);
       await reload(true);
@@ -745,31 +794,35 @@
   }
 
   function adHeroHtml() {
-    const a = adState(), d = S.data, api = d.api || {}, people = a.mode === 'people', h = hmState();
-    const res = people ? a.people : a.orgs, top = !!(res || a.err || a.loading);
-    const on = !!api.apolloSearch, key = !!api.apolloKey;
+    const a = adState(), d = S.data, api = d.api || {}, people = a.mode === 'people', h = hmState(), hunter = !people && a.eng === 'hunter';
+    const res = people ? a.people : hunter ? a.hu : a.orgs, top = !!(res || a.err || a.loading);
+    const on = hunter ? !!api.hunter : !!api.apolloSearch, key = hunter ? !!api.hunterKey : !!api.apolloKey;
     const sheetOpts = d.sheets.map((x) => `<option value="${esc(x.name)}"${x.name === h.sheet ? ' selected' : ''}>${esc(x.label)}</option>`).join('');
     const chips = P.PRODUCTS.map((p) => `<button type="button" class="ask-chip${a.prod === p.k ? ' on' : ''}" data-act="ad-prod" data-k="${p.k}" aria-pressed="${a.prod === p.k}">${esc(p.ko)}</button>`).join('')
-      + AD_EX[a.mode].map((q) => `<button type="button" class="ask-chip ex" data-act="ad-ex" data-v="${esc(q)}">${esc(q)}</button>`).join('');
+      + (hunter ? HU_EX : AD_EX[a.mode]).map((q) => `<button type="button" class="ask-chip ex" data-act="ad-ex" data-v="${esc(q)}">${esc(q)}</button>`).join('');
     const sel = (id, list, v, label) => `<label class="ask-sel"><span class="sr">${label}</span><select id="${id}" aria-label="${label}">${list.map(([k, l]) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
-    const old = on ? '' : '<div class="banner b-warn" role="status"><b>Apollo 발굴 꺼짐</b><span>지금 연결된 Apps Script가 예전 버전입니다. Code.gs·Dashboard를 새로 붙여 넣고 새 버전으로 배포하면 켜집니다.</span></div>';
-    const keyBox = on && !key ? `<div class="ask-key">${apKeyForm('data-k="ad"')}</div>` : '';
+    const old = on ? '' : `<div class="banner b-warn" role="status"><b>${hunter ? 'Hunter 회사 찾기' : 'Apollo 발굴'} 꺼짐</b><span>지금 연결된 Apps Script가 예전 버전입니다. Code.gs·Dashboard를 새로 붙여 넣고 새 버전으로 배포하면 켜집니다.</span></div>`;
+    const keyBox = on && !key ? `<div class="ask-key">${hunter ? huKeyForm() : apKeyForm('data-k="ad"')}</div>` : '';
+    const eng = people ? '' : `<div class="ask-eng" role="group" aria-label="회사 찾는 곳">${[['hunter', 'Hunter', '무료'], ['apollo', 'Apollo', '1크레딧']].map(([k, l, c]) => `<button type="button" class="ask-chip${a.eng === k ? ' on' : ''}" data-act="ad-eng" data-k="${k}" aria-pressed="${a.eng === k}">${l} <span class="muted">${c}</span></button>`).join('')}</div>`;
     const dis = on && key ? '' : ' disabled';
     return `${old}<section class="ask${top ? ' ask-top' : ''}" aria-labelledby="h-ask">
       ${top ? '' : `<div class="ask-mark" aria-hidden="true">${icon(people ? 'users' : 'building')}</div>`}
       <h2 id="h-ask" class="ask-h">${people ? '어떤 바이어를 찾을까요?' : '어떤 회사를 찾을까요?'}</h2>
-      ${top ? '' : `<p class="ask-sub">${people ? '바이어 특징이나 품목을 적으면 Apollo에서 담당자를 찾아 <b>회사별로</b> 묶어 보여 줍니다. 찾기는 크레딧을 쓰지 않습니다.' : '회사 특징 단어로 Apollo 회사 목록을 찾습니다. 한 번 찾을 때(최대 25곳) <b>크레딧 1개</b>를 씁니다.'}</p>`}
-      ${keyBox}
+      ${top ? '' : `<p class="ask-sub">${people ? '바이어 특징이나 품목을 적으면 Apollo에서 담당자를 찾아 <b>회사별로</b> 묶어 보여 줍니다. 찾기는 크레딧을 쓰지 않습니다.'
+        : hunter ? '회사 특징 단어와 나라·업종으로 Hunter에서 회사를 찾습니다. <b>무료</b>이고 한 번에 최대 100곳입니다. 품목을 실제로 수입하는지는 ‘공개 자료로 수입사 찾기’(HS 코드)로 확인하세요.'
+        : '회사 특징 단어로 Apollo 회사 목록을 찾습니다. 한 번 찾을 때(최대 25곳) <b>크레딧 1개</b>를 씁니다.'}</p>`}
+      ${eng}${keyBox}
       <form class="ask-box" id="ad-form" autocomplete="off">
-        <textarea id="ad-q" rows="${top ? 1 : 2}" placeholder="${people ? '예: 미국 아시아 식품 수입사 구매 담당자, korean grocery' : '예: asian grocery, food import (쉼표로 여러 단어)'}" aria-label="검색어"${dis}>${esc(a.q)}</textarea>
+        <textarea id="ad-q" rows="${top ? 1 : 2}" placeholder="${people ? '예: 미국 아시아 식품 수입사 구매 담당자, korean grocery' : hunter ? '예: korean food, asian grocery (쉼표로 여러 단어, 비워 두면 나라·업종만으로 찾음)' : '예: asian grocery, food import (쉼표로 여러 단어)'}" aria-label="검색어"${dis}>${esc(a.q)}</textarea>
         ${people && a.domain ? `<div class="ask-dom">회사 도메인 <b>${esc(a.domain)}</b> 안에서만 <button type="button" class="link" data-act="ad-dom-x">조건 빼기 ✕</button></div>` : ''}
-        <div class="ask-tools">${sel('ad-country', AD_COUNTRIES, a.country, '나라')}${people ? sel('ad-roles', AD_ROLES, a.roles, '직함') : sel('ad-size', AD_SIZES, a.size, '직원 수')}
-          <span class="ask-cost">${people ? '0크레딧' : '1크레딧'}</span>
+        <div class="ask-tools">${sel('ad-country', AD_COUNTRIES, a.country, '나라')}${hunter ? sel('ad-ind', HU_INDS, a.ind, '업종') : ''}${people ? sel('ad-roles', AD_ROLES, a.roles, '직함') : sel('ad-size', AD_SIZES, a.size, '직원 수')}
+          <span class="ask-cost">${people ? '0크레딧' : hunter ? '무료' : '1크레딧'}</span>
           <button class="ask-go" type="submit" aria-label="찾기"${dis || (a.loading ? ' disabled' : '')}>${a.loading ? '<span class="spin"></span>' : icon('arrow')}</button></div>
       </form>
       <div class="ask-chips" role="group" aria-label="품목·예시">${chips}</div>
       <div class="ask-foot"><label class="ask-sel ask-save">저장할 탭 <select id="ad-sheet" aria-label="저장할 바이어 탭">${sheetOpts}</select></label>
-        <span class="sub">Apollo 웹에서 찾았다면 <a class="link" href="${AP_WEB[a.mode]}" target="_blank" rel="noopener noreferrer">Apollo 웹 ↗</a> → 내보내기(CSV) → <label class="link ask-file">CSV 넣기<input type="file" id="ad-csv" accept=".csv,text/csv" hidden></label></span></div>
+        ${hunter ? `<span class="sub">같은 검색을 <a class="link" href="${liCoSearch(a.q || (AD_COUNTRIES.find(([k]) => k === a.country) || ['', ''])[0] + ' food importer')}" target="_blank" rel="noopener noreferrer">LinkedIn에서 열기 ↗</a> · <a class="link" href="${HU_WEB}" target="_blank" rel="noopener noreferrer">Hunter 웹 ↗</a></span>`
+          : `<span class="sub">Apollo 웹에서 찾았다면 <a class="link" href="${AP_WEB[a.mode]}" target="_blank" rel="noopener noreferrer">Apollo 웹 ↗</a> → 내보내기(CSV) → <label class="link ask-file">CSV 넣기<input type="file" id="ad-csv" accept=".csv,text/csv" hidden></label></span>`}</div>
     </section>`;
   }
   const adSavedPill = (rows) => `<span class="pill ok" data-tip="${esc(rows.map((r) => `${r.label} ${r.row}행`).slice(0, 4).join(' · '))}">저장됨</span>`;
@@ -827,6 +880,31 @@
       ${cards || '<div class="empty"><b>찾은 회사가 없습니다</b><span>단어를 줄이거나(예: asian food) 나라·규모 조건을 빼 보세요.</span></div>'}
       ${more ? `<div class="adr-more"><button class="btn" type="button" data-act="ad-more"${a.loading ? ' disabled' : ''}>${a.loading ? '<span class="spin"></span> 찾는 중' : '25곳 더 보기 · 1크레딧'}</button></div>` : ''}</section>`;
   }
+  function adHuRes() {
+    const a = adState(), r = a.hu, api = S.data.api || {};
+    if (!r) return '';
+    const ix = adIndex(), hits = adSheetHits().slice(0, 12), indL = (HU_INDS.find(([k]) => k === r.ind) || ['', ''])[1];
+    const mine = hits.length ? `<div class="hu-mine"><b>내 시트에 이미 있는 회사 ${fmt(hits.length)}곳</b> ${hits.map((c) => `<a class="tagc" href="${buyerHref(c.rows[0].id)}">${esc(c.name)}</a>`).join(' ')}</div>` : '';
+    const cards = r.list.slice().sort((x, y) => ((y.emails || {}).total || 0) - ((x.emails || {}).total || 0)).map((o) => {
+      const rows = ix.co(o.name), e = o.emails || {}, item = {src: 'hunter', name: o.name, domain: o.domain, country: o.country, emails: e.total || 0, recommend: a.prod ? P.PRODUCT_BY[a.prod].ko : '',
+        note: [o.industry, o.headcount ? '직원 ' + o.headcount + '명' : '', o.city, o.keywords && o.keywords.length ? o.keywords.slice(0, 4).join(', ') : ''].filter(Boolean).join(' · ')};
+      const ck = 'c:' + adKey(o.name), i = adReg(item), busy = adBusy(ck), f = adReg(o);
+      const mail = e.total ? `<span class="pill ${e.personal ? 'new' : ''}" data-tip="Hunter가 이 도메인에서 찾은 이메일 수 (개인 ${fmt(e.personal || 0)} · 대표 ${fmt(e.generic || 0)}). 열람은 Hunter 도메인 검색(크레딧)으로 합니다">이메일 ${fmt(e.total)}개</span>` : '<span class="pill warn" data-tip="Hunter가 이 회사 이메일을 아직 못 찾았습니다. LinkedIn·웹사이트로 연락처를 찾아야 합니다">이메일 0</span>';
+      return `<article class="adc${rows.length ? ' saved' : ''}${e.total ? '' : ' dim'}"><div class="adc-h">
+        <div class="adc-s">${rows.length ? adSavedPill(rows) : `<button class="btn btn-sm btn-primary" type="button" data-act="ad-co" data-i="${i}"${busy ? ' disabled' : ''}>${busy ? '<span class="spin"></span>' : '저장'}</button>`}</div>
+        <div class="adc-t"><b>${esc(o.name)}</b><span class="sub">${[`<a class="link" href="https://${esc(o.domain)}" target="_blank" rel="noopener noreferrer">${esc(o.domain)} ↗</a>`, esc([o.city, o.country].filter(Boolean).join(', ')), o.headcount ? '직원 ' + esc(o.headcount) + '명' : '', esc(o.industry || '')].filter(Boolean).join(' · ')}</span>
+          ${o.desc ? `<span class="adc-d">${esc(o.desc)}</span>` : ''}
+          ${o.keywords && o.keywords.length ? `<span class="adc-kw">${o.keywords.slice(0, 5).map((k) => `<span class="tagc">${esc(k)}</span>`).join('')}</span>` : ''}</div>
+        <div class="adc-a">${mail}<a class="link" href="${liSearch(o.name)}" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>
+          ${api.apolloKey ? `<button class="btn btn-sm" type="button" data-act="ad-find" data-i="${f}" data-tip="이 회사 도메인 안에서 구매·수입 담당자를 Apollo로 찾습니다 (0크레딧)">담당자 찾기</button>` : ''}</div></div></article>`;
+    }).join('');
+    const cond = [r.qEn || r.q, r.country, indL, r.size ? (AD_SIZES.find(([k]) => k === r.size) || ['', ''])[1] : ''].filter(Boolean).map(esc).join(' · ');
+    return `<section class="adr" aria-labelledby="h-adr"><div class="adr-h"><h2 id="h-adr">${r.q ? `“${esc(r.q)}”` : '조건으로 찾기'}${r.qEn ? ` <span class="muted">→ ${esc(r.qEn)}</span>` : ''}</h2>
+      <p class="sub">Hunter 전체 ${fmt(r.total)}곳 중 ${fmt(r.list.length)}곳 · ${cond} · 무료${r.ai ? ` · <span data-tip="단어 조건으로 0곳이라 같은 말을 문장으로 다시 찾았습니다: ${esc(r.ai)}">문장 검색(AI)으로 다시 찾음</span>` : ''} · 이메일 많은 순 · <b>저장</b>한 회사만 바이어 탭에 ‘담당자 찾기 전’으로 들어갑니다. <a class="link" href="${liCoSearch(r.qEn || r.q || r.country)}" target="_blank" rel="noopener noreferrer">LinkedIn에서 같은 검색 ↗</a></p>
+      ${r.total > r.list.length ? '<p class="sub muted">무료 플랜은 한 번에 100곳까지만 봅니다. 나라·업종·직원 수를 좁히면 다른 회사가 나옵니다.</p>' : ''}</div>
+      ${mine}
+      ${cards || `<div class="empty"><b>찾은 회사가 없습니다</b><span>단어를 줄이거나(예: asian food) 업종을 “식품 업종 전체”로 넓혀 보세요.${r.aiNote ? ' ' + esc(r.aiNote) : ''}</span></div>`}</section>`;
+  }
   function adErrHtml() {
     const a = adState();
     if (!a.err) return '';
@@ -837,8 +915,9 @@
   function adPageHtml() {
     const a = adState();
     a.reg = [];
-    const body = a.mode === 'people' ? adPeopleRes() : adOrgsRes();
-    return adHeroHtml() + adErrHtml() + (a.loading && !body ? '<section class="adr"><div class="empty"><span class="spin"></span><span>Apollo에서 찾는 중…</span></div></section>' : body);
+    const hunter = a.mode === 'company' && a.eng === 'hunter';
+    const body = a.mode === 'people' ? adPeopleRes() : hunter ? adHuRes() : adOrgsRes();
+    return adHeroHtml() + adErrHtml() + (a.loading && !body ? `<section class="adr"><div class="empty"><span class="spin"></span><span>${hunter ? 'Hunter' : 'Apollo'}에서 찾는 중…</span></div></section>` : body);
   }
   function adBind() {
     const a = adState(), h = hmState();
@@ -848,7 +927,7 @@
       q.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); adSearch(false); } });
     }
     const f = $('#ad-form'); if (f) f.addEventListener('submit', (e) => { e.preventDefault(); adSearch(false); });
-    [['ad-country', 'country'], ['ad-roles', 'roles'], ['ad-size', 'size']].forEach(([id, k]) => { const el = $('#' + id); if (el) el.addEventListener('change', () => { a[k] = el.value; }); });
+    [['ad-country', 'country'], ['ad-roles', 'roles'], ['ad-size', 'size'], ['ad-ind', 'ind']].forEach(([id, k]) => { const el = $('#' + id); if (el) el.addEventListener('change', () => { a[k] = el.value; }); });
     const sh = $('#ad-sheet'); if (sh) sh.addEventListener('change', () => { h.sheet = sh.value; });
     document.querySelectorAll('#ad-csv, .ad-csv2').forEach((el) => el.addEventListener('change', (e) => { const file = e.target.files && e.target.files[0]; e.target.value = ''; adCsvImport(file); }));
     if (a.auto) { a.auto = false; if (S.data.api && S.data.api.apolloKey && S.data.api.apolloSearch) adSearch(false); }
@@ -864,7 +943,7 @@
     if (dsub === 'people' || dsub === 'company') { const a0 = adState(); if (a0.mode !== dsub) { a0.mode = dsub; a0.err = ''; } }
     const dnav = `<nav class="segsm dsub" aria-label="발굴">${DSUBS.map(([k, l, c]) => `<a href="#/discover${k === 'people' ? '' : '/' + k}"${k === dsub ? ' aria-current="page"' : ''}>${l}${c ? ` <span class="count">${fmt(c)}</span>` : ''}</a>`).join('')}</nav>`;
     const LEDE = {people: '바이어 특징이나 품목으로 Apollo에서 담당자를 찾습니다. 결과는 회사별로 묶이고, 저장을 누른 회사·담당자만 바이어 탭과 ‘저장한 회사’에 들어갑니다.',
-      company: '회사 특징 단어로 Apollo 회사 목록을 찾습니다. 저장한 회사는 ‘담당자 찾기 전’으로 들어가고, ‘담당자 찾기’로 그 회사 사람을 바로 찾습니다.',
+      company: '회사 특징 단어와 나라·업종으로 회사를 찾습니다(Hunter 무료, Apollo 1크레딧). 내 시트에 있는 회사도 함께 보여 주고, 저장한 회사는 ‘담당자 찾기 전’으로 들어갑니다. 품목을 실제로 수입하는지는 공개 자료 검색(HS 코드)으로 확인합니다.',
       search: '각 나라 정부가 공개한 통관·수입사 자료(HS 코드)로 수입사를 찾습니다. 저장을 누른 회사만 바이어 탭과 ‘저장한 회사’로 옮겨집니다.',
       saved: '발굴에서 저장한 회사와 그 회사 담당자를 전화번호부처럼 묶어 보여 줍니다. 회사를 펼쳐 담당자를 확인하고, 없으면 바로 찾습니다.',
       cand: '예전에 “후보 탭에 추가”한 회사입니다. 저장을 누르면 바이어 탭으로 옮겨지고 ‘저장한 회사’에 나타납니다.'};
@@ -2489,6 +2568,8 @@
       case 'ad-prod': { const a = adState(), k = el.dataset.k; a.prod = a.prod === k ? '' : k; if (a.prod) a.q = AD_PROD[k][a.mode === 'people' ? 0 : 1]; renderDiscover(); const q = $('#ad-q'); if (q) q.focus(); break; }
       case 'ad-ex': { const a = adState(); a.q = el.dataset.v; renderDiscover(); const q = $('#ad-q'); if (q) q.focus(); break; }
       case 'ad-dom-x': { adState().domain = ''; renderDiscover(); break; }
+      case 'ad-eng': { const a = adState(); a.eng = el.dataset.k === 'apollo' ? 'apollo' : 'hunter'; a.err = ''; a.errCode = ''; renderDiscover(); break; }
+      case 'hu-key': huSaveKey(el); break;
       case 'ad-more': adSearch(true); break;
       case 'ad-co': { const it = adState().reg[Number(el.dataset.i)]; if (it) adSaveCo(it, 'c:' + adKey(it.name)); break; }
       case 'ad-p': { const p = adState().reg[Number(el.dataset.i)]; if (p) adSavePerson(p, null, 'p:' + p.id + p.name); break; }
