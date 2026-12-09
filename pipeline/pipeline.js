@@ -451,12 +451,11 @@
     c.sales = s;
 
     let a = 'hold', note = '';
-    const range = (w) => (w ? md2(w.from) + '~' + md2(w.to) : '');
     switch (s) {
       case 'replied': case 'interested': case 'sample': case 'negotiating': a = 'reply'; note = SALES_BY[s].ko + ' — 답변 초안 작성'; break;
       case 'converted': a = 'reply'; note = '거래 성사 — 주문·출고 조건은 회사 승인'; break;
-      case 'followup': a = 'followup'; note = c.fu.step + '차 팔로우업 ' + range(c.fu.win) + (c.fu.state === 'overdue' ? ' (기간 지남)' : ''); break;
-      case 'sent': a = 'wait'; note = '회신 대기 · ' + c.fu.step + '차 팔로우업 ' + range(c.fu.win); break;
+      case 'followup': a = 'followup'; note = '회신 없음 — ' + c.fu.step + '차 팔로우업 가능'; break;
+      case 'sent': a = 'wait'; note = '회신 대기'; break;
       case 'bounced': a = 'bounce'; note = '반송 — 추가 발송 중단, 재검증'; break;
       case 'dnc': a = 'hold'; note = '수신 거부 — 즉시 영업 중단'; break;
       case 'not_interested': a = 'hold'; note = '거래 의사 없음'; break;
@@ -537,7 +536,7 @@
       : mailRoute ? st('now', r.draft ? '임시보관함 초안 있음(아직 안 보냄) → 발송' : r.draftNoted ? '메모에 C/L 초안 기록 → 발송 승인' : '템플릿 확인 → 발송 승인')
       : noEmail ? st('skip', '쓸 수 있는 이메일 없음') : st('todo', '');
 
-    const fu = c.fu, win = fu && fu.win ? fu.step + '차 ' + md2(fu.win.from) + '~' + md2(fu.win.to) : '';
+    const fu = c.fu;
     const answered = REPLY_SALES.includes(c.sales) || c.sales === 'not_interested' || c.sales === 'dnc';
     const f1 = /1차\s*팔로우업\s*(?:발송|Sent|완료)/i.test(r.hist != null ? r.hist : r.history);
     o.followup = !c.sent ? st(noEmail ? 'skip' : 'todo', '')
@@ -545,9 +544,9 @@
       : answered ? st(f1 ? 'done' : 'skip', f1 ? '팔로우업 뒤 회신' : '팔로우업 전에 회신')
       : !fu ? st('todo', '')
       : fu.state === 'done' ? st('done', '2차까지 발송')
-      : fu.state === 'overdue' ? st('now', win + ' — 기간 지남')
-      : fu.state === 'open' ? st('now', win + ' — 지금 기간')
-      : st('wait', win + ' 예정 (D-' + fu.dleft + ')');
+      // 회신이 없을 때는 날짜 기간을 보이지 않습니다(사용자 요청 2026-12-09). 기간 계산은 팔로우업 탭·발송 가능 여부에만 씁니다
+      : fu.state === 'overdue' || fu.state === 'open' ? st('now', '회신 없음 — ' + fu.step + '차 팔로우업 가능')
+      : st('wait', '회신 대기');
 
     o.reply = c.sales === 'converted' ? st('done', '거래 성사')
       : REPLY_SALES.includes(c.sales) ? st('now', SALES_BY[c.sales].ko + ' — 답변 초안 작성')

@@ -405,12 +405,10 @@
         return box(`<b>할 일 — 발송 전 확인 (지침 9-4)</b>${checklistHtml(r)}${act}${S.data.gmailOk ? '' : `<details class="more-d"><summary>콜드메일 원문 (지침 C/L)</summary>${coldMailHtml(r)}</details>`}`);
       }
       case 'followup': {
+        // 회신이 없으면 기간·로드맵 없이 발송 사실과 팔로우업 버튼만, 회신이 오면 이 칸은 비우고 ⑧ 회신 대응에서 안내합니다
         const fu = c.fu;
-        if (!fu) return '';
-        return box(`<dl class="kv"><dt>발송</dt><dd class="mono">${esc(c.sent.date)} ${esc(c.sent.time)} KST · 영업일 ${fu.bizSince}일 경과</dd>
-          <dt>${fu.win ? fu.step + '차 기간' : '상태'}</dt><dd>${fu.win ? `${esc(fu.win.from)} ~ ${esc(fu.win.to)} ${dueBadge(fu)} <span class="muted">${fu.win.src === 'sheet' ? '시트 기재' : '영업일 계산'}</span>` : '2차 팔로우업 이후 — 영업 보류, 추후 재검토'}</dd></dl>
-          ${cur ? '<ul><li>발송 후 5~7영업일 미회신 → 1차 팔로우업</li><li>1차 후 7~10영업일 미회신 → 2차 팔로우업</li><li>보낸 뒤 발송 이력에 “1차 팔로우업 발송 YYYY-MM-DD” 기록 (대시보드에서 보내면 자동)</li><li>LinkedIn과 Gmail로 짧은 기간에 반복 연락하지 않음</li></ul>' : ''}
-          ${cur ? fuActHtml(r) : ''}`);
+        if (!fu || P.REPLY_SALES.includes(c.sales) || ['not_interested', 'dnc', 'bounced'].includes(c.sales)) return '';
+        return box(`<dl class="kv"><dt>발송</dt><dd class="mono">${esc(c.sent.date)} ${esc(c.sent.time)} KST · 회신 없음</dd></dl>${cur ? fuActHtml(r) : ''}`);
       }
       case 'reply':
         return cur && s.state === 'now' ? box('<b>할 일 — 회신 대응</b><ul><li>회신 내용을 분석하고 후속 답변 초안 작성</li><li>가격·MOQ·독점·계약 조건은 회사 승인 없이 쓰지 않음 (지침 11-11)</li><li>시트 발송 이력에 상태(관심 · 샘플 요청 · 조건 협의 등) 기록</li></ul>') : '';
@@ -2399,7 +2397,7 @@
     if (r.sentSrc !== 'gmail') return 'Gmail 보낸편지함에서 원래 콜드메일을 확인하지 못해 대시보드에서 팔로우업할 수 없습니다.';
     if (r.addrDiff) return '시트 주소와 실제 보낸 주소가 다릅니다. 시트 주소를 바로잡은 뒤 보낼 수 있습니다.';
     if (!fu || !fu.win) return '2차 팔로우업까지 끝났습니다.';
-    if (fu.state === 'upcoming') return `${fu.step}차 팔로우업은 ${fu.win.from}부터 보낼 수 있습니다 (D-${fu.dleft}).`;
+    if (fu.state === 'upcoming') return '콜드메일을 보낸 지 얼마 안 되어 회신을 조금 더 기다립니다.';
     return '';
   }
   function fuActHtml(r) {
