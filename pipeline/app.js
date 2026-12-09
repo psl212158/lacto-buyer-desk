@@ -2530,7 +2530,7 @@
   function applyTheme() { const t = store.get('lkp-theme'); if (t) document.documentElement.setAttribute('data-theme', t); else document.documentElement.removeAttribute('data-theme'); }
   function renderFoot() {
     const d = S.data, t = store.get('lkp-theme');
-    $('#foot').innerHTML = `<span>데이터: ${esc(d.spreadsheet.name)} · 바이어 시트 ${d.sheets.length}개 · ${d.gmailOk ? 'Gmail ' + esc(d.gmail.account || '') + ' 대조' : 'Gmail 미연동'}</span>
+    $('#foot').innerHTML = `<span>데이터: ${esc(d.spreadsheet.name)} · 바이어 시트 ${d.sheets.length}개 · ${d.gmailOk ? 'Gmail ' + esc(d.gmail.account || '') + ' 대조' : 'Gmail 미연동'}${(window.LK_CONFIG || {}).build ? ` · 화면 빌드 <span class="mono">${esc(window.LK_CONFIG.build)}</span>` : ''}</span>
       <span class="foot-act"><button data-act="theme">화면: ${(THEMES.find(([k]) => k === t) || THEMES[0])[1]}</button><button data-act="logout">접속 코드 지우고 나가기</button></span>`;
   }
 
