@@ -118,12 +118,12 @@
     const vOther = k.valid - s.matrix[0].n - s.matrix[1].n; // 유효하지만 C등급·미평가·거래 의사 없음 등
     $('#main').innerHTML = `<section class="page-head"><div><h1>바이어 발굴 현황</h1>
         <p class="lede">등록한 바이어가 발굴 8단계 중 어디에 있는지 한눈에 봅니다.${busiest ? ` 지금 할 일이 가장 많이 쌓인 단계는 <b>${CIRC[busiest.n - 1]} ${esc(busiest.ko)} ${fmt(busiest.now)}명</b>입니다.` : ''}</p></div>
-        <div class="head-meta"><span>시트 기준 <span class="mono">${esc(d.fetchedAt || '—')}</span></span>${d.gmailOk ? `<span>Gmail 대조 <span class="mono">${esc(d.gmail.checkedAt || '—')}</span></span>` : ''}<span>오늘 <span class="mono">${esc(d.today)}</span> (KST)</span></div></section>
+        <dl class="head-meta"><div><dt>시트 기준</dt><dd class="mono">${esc(d.fetchedAt || '—')}</dd></div>${d.gmailOk ? `<div><dt>Gmail 대조</dt><dd class="mono">${esc(d.gmail.checkedAt || '—')}</dd></div>` : ''}<div><dt>오늘</dt><dd class="mono">${esc(d.today)} (KST)</dd></div></dl></section>
       ${kpiHtml(vOther)}
-      <section class="blk" aria-labelledby="h-cyc"><div class="blk-h"><h2 id="h-cyc">발굴 사이클</h2><p>큰 숫자 = 지금 그 단계에 있는 바이어 · 누르면 아래 목록이 그 단계로 걸러집니다</p></div><div id="cyc"></div></section>
-      <section class="blk" aria-labelledby="h-mx"><div class="blk-h"><h2 id="h-mx">우선순위 × 추천 품목</h2><p>유효 바이어(상호 검증 + 이메일) → 등급 순 · 칸을 누르면 목록이 걸러집니다</p></div><div id="mx"></div></section>
+      <section class="blk" aria-labelledby="h-cyc"><div class="blk-h"><h2 id="h-cyc">${hIcon('cycle')}발굴 사이클</h2><p>큰 숫자 = 지금 그 단계에 있는 바이어 · 누르면 아래 목록이 그 단계로 걸러집니다</p></div><div id="cyc"></div></section>
+      <section class="blk" aria-labelledby="h-mx"><div class="blk-h"><h2 id="h-mx">${hIcon('grid')}우선순위 × 추천 품목</h2><p>유효 바이어(상호 검증 + 이메일) → 등급 순 · 칸을 누르면 목록이 걸러집니다</p></div><div id="mx"></div></section>
       ${sendBlkHtml()}
-      <section class="blk" id="list-blk" aria-labelledby="h-list"><div class="blk-h"><h2 id="h-list">바이어별 진행</h2><p>행을 누르면 바이어 상세 페이지로 갑니다</p></div>
+      <section class="blk" id="list-blk" aria-labelledby="h-list"><div class="blk-h"><h2 id="h-list">${hIcon('list')}바이어별 진행</h2><p>행을 누르면 바이어 상세 페이지로 갑니다</p></div>
         ${toolbarHtml()}<div class="resbar"><div class="chips" id="fchips"></div>${legendHtml()}</div><div id="plist"></div></section>`;
     bindToolbar();
     refreshHome();
@@ -139,9 +139,22 @@
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     building: '<path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M16 9h2a2 2 0 0 1 2 2v10"/><path d="M3 21h18"/><path d="M8 7h4M8 11h4M8 15h4"/>',
     arrow: '<path d="M12 19V5"/><path d="m5 12 7-7 7 7"/>',
-    search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>'
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
+    cycle: '<path d="M20 12a8 8 0 0 1-13.7 5.6L4 15.3"/><path d="M4 20v-4.7h4.7"/><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.7"/><path d="M20 4v4.7h-4.7"/>',
+    grid: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 4v16"/>',
+    list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".75"/><circle cx="4.5" cy="12" r=".75"/><circle cx="4.5" cy="18" r=".75"/>',
+    userPlus: '<path d="M15 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1"/><circle cx="9" cy="7.5" r="3.5"/><path d="M19 8v6M16 11h6"/>',
+    star: '<path d="m12 3.5 2.6 5.3 5.9.9-4.25 4.1 1 5.8L12 16.9l-5.25 2.7 1-5.8L3.5 9.7l5.9-.9L12 3.5Z"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6 8.5-6"/>',
+    link: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>',
+    repeat: '<path d="m17 3 3 3-3 3"/><path d="M4 11V10a4 4 0 0 1 4-4h12"/><path d="m7 21-3-3 3-3"/><path d="M20 13v1a4 4 0 0 1-4 4H4"/>',
+    chat: '<path d="M20 15a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9Z"/><path d="M8 9h8M8 13h5"/>',
+    pause: '<circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/>'
   };
+  // 발굴 사이클 8단계 순서대로의 아이콘
+  const STAGE_IC = ['userPlus', 'check', 'star', 'mail', 'link', 'send', 'repeat', 'chat'];
   const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
+  const hIcon = (k) => `<span class="h-ic">${icon(k)}</span>`;
   function kpiHtml(vOther) {
     const s = S.data.summary, k = s.kpi;
     const tiles = [
@@ -176,16 +189,16 @@
     const cells = s.stages.map((st, i) => {
       const tip = `${st.n}. ${st.ko} (${st.ref}) — ${st.desc}. 지금 ${st.at}명 · 완료 ${st.done}명${st.stop ? ` · 이 단계에서 보류 ${st.stop}명` : ''}`;
       if (i === 0) {
-        return `<div class="cy" data-tip="${esc(tip)}"><span class="cy-n"><i>1</i>${esc(st.ref)}</span><span class="cy-l">${esc(st.ko)}</span><span class="cy-v">${fmt(k.people)}</span>
+        return `<div class="cy" data-tip="${esc(tip)}"><span class="cy-n"><i>1</i>${esc(st.ref)}<span class="cy-ic">${icon(STAGE_IC[0])}</span></span><span class="cy-l">${esc(st.ko)}</span><span class="cy-v">${fmt(k.people)}</span>
           <span class="cy-s">${fmt(k.companies)}개사 · 시트 ${d.sheets.length}개</span><span class="cy-bar" aria-hidden="true"><i style="width:100%"></i></span><span class="cy-d">전원 시트 등록</span></div>`;
       }
       const parts = [st.now ? `할 일 ${fmt(st.now)}` : '', st.wait ? `대기 ${fmt(st.wait)}` : ''].filter(Boolean).join(' · ') || (st.at ? '' : '지금 없음');
       const on = f.stage === st.k;
-      return `<button class="cy${on ? ' on' : ''}" data-act="stage" data-k="${st.k}" aria-pressed="${on}" data-tip="${esc(tip)}"><span class="cy-n"><i>${i + 1}</i>${esc(st.ref)}</span><span class="cy-l">${esc(st.ko)}</span>
+      return `<button class="cy${on ? ' on' : ''}" data-act="stage" data-k="${st.k}" aria-pressed="${on}" data-tip="${esc(tip)}"><span class="cy-n"><i>${i + 1}</i>${esc(st.ref)}<span class="cy-ic">${icon(STAGE_IC[i] || 'cycle')}</span></span><span class="cy-l">${esc(st.ko)}</span>
         <span class="cy-v${st.at ? '' : ' z'}">${fmt(st.at)}</span><span class="cy-s">${esc(parts)}</span><span class="cy-bar" aria-hidden="true"><i style="width:${pct(st.done, total)}%"></i></span><span class="cy-d">완료 ${fmt(st.done)}명</span></button>`;
     }).join('');
     const on = f.prio === 'hold';
-    const hold = `<button class="cy cy-hold${on ? ' on' : ''}" data-act="prio" data-k="hold" aria-pressed="${on}" data-tip="${esc(P.PRIORITY_BY.hold.desc)}"><span class="cy-n"><i aria-hidden="true">✕</i>보류·중단</span><span class="cy-l">멈춘 바이어</span>
+    const hold = `<button class="cy cy-hold${on ? ' on' : ''}" data-act="prio" data-k="hold" aria-pressed="${on}" data-tip="${esc(P.PRIORITY_BY.hold.desc)}"><span class="cy-n"><i aria-hidden="true">✕</i>보류·중단<span class="cy-ic">${icon('pause')}</span></span><span class="cy-l">멈춘 바이어</span>
       <span class="cy-v${k.hold ? '' : ' z'}">${fmt(k.hold)}</span><span class="cy-s">C등급·불일치·반송 등</span></button>`;
     return `<div class="cyc">${cells}${hold}</div>`;
   }
@@ -2339,7 +2352,7 @@
     const ready = d.rows.filter((r) => r.canSend), p1 = ready.filter((r) => r.prio === 'p1').length;
     const dr = ready.filter((r) => r.draft).length, q = d.gmail.quota;
     return `<section class="blk" aria-labelledby="h-send"><div class="sendbar">
-      <div class="sb-t"><h2 id="h-send">콜드메일 발송</h2>
+      <div class="sb-t"><h2 id="h-send">${hIcon('send')}콜드메일 발송</h2>
         <p>발송 대기 <b>${fmt(ready.length)}</b>명(1순위 ${fmt(p1)} · 2순위 ${fmt(ready.length - p1)})${dr ? ` · 그중 임시보관함 초안 ${fmt(dr)}건은 <b>아직 안 보낸</b> 상태` : ''} · 발송 완료 <b>${fmt(k.sent)}</b>명 (Gmail 보낸편지함 기준)${k.sheetOnly ? ` · <a class="link" href="#/check">시트·Gmail 불일치 ${fmt(k.sheetOnly)}명</a>` : ''}${k.canFollow ? ` · <a class="link" href="#/followup">팔로우업 보낼 바이어 ${fmt(k.canFollow)}명</a>` : ''}</p></div>
       <div class="sb-a">${q != null ? `<span class="due" data-tip="Gmail 하루 발송 한도. 받는 사람과 참조(CC)를 모두 셉니다.">오늘 남은 한도 ${fmt(q)}</span>` : ''}
         <button class="btn btn-primary" data-act="compose-bulk"${ready.length ? '' : ' disabled'}>받는 사람 골라 보내기</button></div></div></section>`;

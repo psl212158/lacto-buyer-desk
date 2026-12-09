@@ -755,6 +755,28 @@ table.hm-t:not(.sial-t) > tbody > tr:not(.hm-det) > td:last-child{white-space:no
 .hm-t .btn-primary.btn-sm{background:var(--accent-soft);color:var(--accent);box-shadow:none;border-color:transparent}
 .hm-t .btn-primary.btn-sm:hover:not([disabled]){background:var(--accent);color:var(--on-accent)}
 .sial-kpi > div b{font-size:22px;font-weight:750;letter-spacing:-.02em;margin-top:4px}
+/* 첫 화면: 섹션 제목 아이콘 · 단계 아이콘 · 머리글 시간 정보 · 줄 맞춤 */
+.lede{max-width:72ch;text-wrap:pretty}
+.lede,.blk-h p,.sendbar p,.mx-foot,.grp-h p{word-break:keep-all;overflow-wrap:anywhere}
+.page-head{align-items:center}
+.head-meta{display:grid;grid-template-columns:auto auto;gap:4px 14px;margin:0;padding:10px 14px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh-1);text-align:left}
+.head-meta > div{display:contents}
+.head-meta dt{color:var(--ink-3);font-weight:500;display:flex;align-items:center;gap:7px}
+.head-meta dt::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--line);flex:none}
+.head-meta > div:first-child dt::before{background:var(--good);box-shadow:0 0 0 3px color-mix(in srgb,var(--good) 18%,transparent)}
+.head-meta dd{margin:0;color:var(--ink-2);font-weight:600;text-align:right}
+@media (max-width:720px){ .head-meta dd{text-align:left} }
+.blk-h{align-items:center}
+.blk-h h2,.sendbar h2{display:flex;align-items:center;gap:10px}
+.h-ic{flex:none;width:28px;height:28px;border-radius:var(--r-sm);display:grid;place-items:center;background:var(--surface);color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--line),var(--sh-1)}
+.h-ic svg{width:15px;height:15px}
+.sendbar .h-ic{background:var(--accent-soft);color:var(--accent);box-shadow:none}
+.cy-ic{margin-left:auto;flex:none;display:grid;place-items:center;color:var(--ink-3);opacity:.8;transition:color .15s,opacity .15s}
+.cy-ic svg{width:15px;height:15px}
+button.cy:hover .cy-ic{opacity:1;color:var(--ink-2)}
+.cy.on .cy-ic{color:var(--accent);opacity:1}
+.cy-l{margin-top:10px}
+.mx .tier{min-width:52px}
 @media (prefers-reduced-motion: reduce){ *,*::before,*::after{animation:none!important;transition:none!important} }
 @media print{ .topbar,.toolbar,.app-foot,.crumb,.hero-act,#banner,.sendbar,.dlg{display:none!important} body{background:#fff} .grp,.card,.sec,.hero,.cyc,.mxw{box-shadow:none} }
 </style>
