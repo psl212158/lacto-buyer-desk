@@ -784,6 +784,31 @@
     a.loading = false;
     if (S.page === 'discover') renderDiscover();
   }
+  // 무료 플랜은 한 검색에 100곳까지라, 서버가 같은 조건을 직원 수·단어·업종·나라로 나눠 여러 번 찾은 뒤 합칩니다(more=1, 무료)
+  async function huMore() {
+    const a = adState(), r = a.hu;
+    if (!r || a.huBusy) return;
+    a.huBusy = true; renderDiscover();
+    try {
+      const x = await apiGet({action: 'hunterDiscover', q: r.q, country: r.country, ind: r.ind, size: r.size, more: 1});
+      if (a.hu !== r) return;
+      const before = r.list.length;
+      a.hu = x;
+      toast(x.list.length > before ? `회사 ${fmt(x.list.length - before)}곳을 더 찾아 모두 ${fmt(x.list.length)}곳 · 무료` : '더 찾은 회사가 없습니다', x.list.length <= before);
+    } catch (e) { toast(e.message || String(e), true); } finally { a.huBusy = false; }
+    if (S.page === 'discover') renderDiscover();
+  }
+  function huMoreHtml(r) {
+    const a = adState(), m = r.more, api = S.data.api || {};
+    if (!api.hunterMore || r.ai || r.total <= r.list.length && !m) return '';
+    const btn = (label) => `<button class="btn" type="button" data-act="hu-more"${a.huBusy ? ' disabled' : ''}>${a.huBusy ? '<span class="spin"></span> 나눠서 찾는 중… 1분쯤 걸립니다' : label}</button>`;
+    if (!m) return `<div class="hu-more-box"><p class="sub muted">Hunter 무료 플랜은 한 번에 100곳까지만 보여 줍니다. 아래 버튼을 누르면 같은 조건을 직원 수·단어·업종·나라별로 잘게 나눠 여러 번 찾은 뒤, 겹치는 회사를 빼고 합칩니다(무료).</p><div class="adr-more">${btn(`나머지 ${fmt(r.total - r.list.length)}곳도 찾기 · 무료`)}</div></div>`;
+    const done = `${fmt(m.slices)}번 나눠 찾아 ${fmt(m.added)}곳을 더 모았습니다.`;
+    if (m.stop === 'busy') return `<div class="hu-more-box"><p class="sub muted">${done} Hunter 요청 한도(분당 50번)에 걸려 여기서 멈췄습니다. 1분 뒤 이어서 찾으세요.</p><div class="adr-more">${btn('이어서 찾기 · 무료')}</div></div>`;
+    if (m.stop === 'limit') return `<div class="hu-more-box"><p class="sub muted">${done} 한 번에 Hunter를 40번까지만 부릅니다. 남은 조건은 이어서 찾을 수 있습니다(이미 찾은 조건은 다시 묻지 않음).</p><div class="adr-more">${btn('이어서 찾기 · 무료')}</div></div>`;
+    const gap = r.total - r.list.length;
+    return `<p class="sub muted">${done}${gap > 0 ? ` 남은 ${fmt(gap)}곳은 Hunter에 직원 수 정보가 없거나${m.open ? ' 조건을 더 나눌 수 없어' : ''} 가져오지 못한 회사입니다. 나라·업종을 바꿔 찾으면 일부가 더 나옵니다.` : ''}</p>`;
+  }
   async function huSaveKey(el) {
     const box = el.closest('.ch-key'), inp = box && box.querySelector('.ch-keyin'), key = inp ? inp.value.trim() : '';
     if (!key) return toast('키를 붙여 넣어 주세요', true);
@@ -1083,8 +1108,8 @@
     }).join('');
     const cond = [r.qEn || r.q, r.country, indL, r.size ? (AD_SIZES.find(([k]) => k === r.size) || ['', ''])[1] : ''].filter(Boolean).map(esc).join(' · ');
     return `<section class="adr" aria-labelledby="h-adr"><div class="adr-h"><h2 id="h-adr">${r.q ? `“${esc(r.q)}”` : '조건으로 찾기'}${r.qEn ? ` <span class="muted">→ ${esc(r.qEn)}</span>` : ''}</h2>
-      <p class="sub">Hunter 전체 ${fmt(r.total)}곳 중 ${fmt(r.list.length)}곳 · ${cond} · 무료${r.ai ? ` · <span data-tip="단어 조건으로 0곳이라 같은 말을 문장으로 다시 찾았습니다: ${esc(r.ai)}">문장 검색(AI)으로 다시 찾음</span>` : ''} · 이메일 많은 순 · <b>저장</b>한 회사만 바이어 탭에 ‘담당자 찾기 전’으로 들어갑니다. <a class="link" href="${liCoSearch(r.qEn || r.q || r.country)}" target="_blank" rel="noopener noreferrer">LinkedIn에서 같은 검색 ↗</a></p>
-      ${r.total > r.list.length ? '<p class="sub muted">무료 플랜은 한 번에 100곳까지만 봅니다. 나라·업종·직원 수를 좁히면 다른 회사가 나옵니다.</p>' : ''}
+      <p class="sub"><span data-tip="Hunter는 회사 웹사이트에 적힌 업종·키워드가 검색어와 맞는 회사를 고릅니다(단어 중 하나만 맞아도 포함). 실제 수입 품목은 ‘공개 자료로 수입사 찾기’나 회사 사이트로 확인하세요">Hunter 전체 ${fmt(r.total)}곳 중 ${fmt(r.list.length)}곳</span> · ${cond} · 무료${r.ai ? ` · <span data-tip="단어 조건으로 0곳이라 같은 말을 문장으로 다시 찾았습니다: ${esc(r.ai)}">문장 검색(AI)으로 다시 찾음</span>` : ''} · 이메일 많은 순 · <b>저장</b>한 회사만 바이어 탭에 ‘담당자 찾기 전’으로 들어갑니다. <a class="link" href="${liCoSearch(r.qEn || r.q || r.country)}" target="_blank" rel="noopener noreferrer">LinkedIn에서 같은 검색 ↗</a></p>
+      ${(S.data.api || {}).hunterMore ? huMoreHtml(r) : r.total > r.list.length ? '<p class="sub muted">무료 플랜은 한 번에 100곳까지만 봅니다. 나라·업종·직원 수를 좁히면 다른 회사가 나옵니다.</p>' : ''}
       ${r.list.length && r.list.length < 10 && r.ind !== 'any' && !r.ai ? '<p class="sub muted">결과가 적으면 업종을 ‘업종 상관없음’으로 바꿔 보세요. 더 넓게 찾지만 식당·소매점이 섞일 수 있습니다.</p>' : ''}
       ${r.list.length && !r.list.some((o) => o.industry || o.desc) ? '<p class="sub muted">Hunter 무료 플랜은 회사명·도메인·이메일 수만 줍니다. 업종·규모는 도메인 링크나 LinkedIn으로 확인하세요.</p>' : ''}</div>
       ${mine}${pagerHtml(hg, '곳')}
@@ -2848,6 +2873,7 @@
       case 'ad-co': { const it = adState().reg[Number(el.dataset.i)]; if (it) adSaveCo(it, 'c:' + adKey(it.name)); break; }
       case 'ad-p': { const p = adState().reg[Number(el.dataset.i)]; if (p) adSavePerson(p, null, 'p:' + p.id + p.name); break; }
       case 'ad-rv': { const p = adState().reg[Number(el.dataset.i)]; if (p) adReveal(p, 'p:' + p.id + p.name); break; }
+      case 'hu-more': huMore(); break;
       case 'hu-tog': { const a = adState(), dm = el.dataset.d, hu = a.huHide || (a.huHide = {}); hu[dm] = !hu[dm]; renderDiscover(); break; }
       case 'hu-mail': { const o = adState().reg[Number(el.dataset.i)]; if (o && o.domain) huMail(o, 'm:' + o.domain); break; }
       case 'ad-find': { const o = adState().reg[Number(el.dataset.i)]; if (o && o.domain) adFindFor(o.name, o.domain); break; }
