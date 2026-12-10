@@ -41,7 +41,7 @@
     alt: {ko: '경로 전환', g: '↷', tone: 'warn'}, fail: {ko: '중단', g: '✕', tone: 'bad'}, skip: {ko: '해당 없음', g: '–', tone: ''}, todo: {ko: '아직', g: '', tone: ''}
   };
   const HOME_LIMIT = 5; // 첫 화면은 순위마다 5명만, 나머지는 순위별 목록 화면(#/list/<순위>)에서
-  const EMPTY_F = {q: '', prio: '', product: '', stage: '', sheet: ''};
+  const EMPTY_F = {q: '', prio: '', product: '', stage: '', sheet: '', act: ''};
   const S = {data: null, creds: null, loadedAt: 0, loading: false, page: '', f: Object.assign({}, EMPTY_F), more: {}, memoOpen: {}, back: null, plist: '', lastIds: [], cm: null};
 
   // 같은 우선순위 안에서는 급한 일(회신 → 팔로우업 → 발송 승인 → 열람 …) → 김치전믹스 추천 → 점수 순
@@ -52,21 +52,23 @@
   /* ---------- 작은 조각 ---------- */
   const gradeBadge = (g) => `<span class="grade grade-${g || 'none'}" title="${g ? g + '등급' : '미평가'}">${g || '–'}</span>`;
   const tierChip = (k) => `<span class="tier t-${k}">${esc(P.PRIORITY_BY[k].ko)}</span>`;
-  const prodTags = (r) => (r.prod.length ? r.prod.map((p) => (p === 'hold' ? '<span class="reqc">제품 보류</span>' : `<span class="tagc${p === 'kimchi' ? ' k' : ''}">${esc(P.PRODUCT_BY[p].ko)}</span>`)).join('') : '<span class="reqc">품목 미지정</span>');
+  const prodTags = (r) => (r.prod.length ? r.prod.slice().sort((a, b) => (b === 'kimchi') - (a === 'kimchi')).map((p) => (p === 'hold' ? '<span class="reqc">제품 보류</span>' : `<span class="tagc${p === 'kimchi' ? ' k' : ''}">${esc(P.PRODUCT_BY[p].ko)}</span>`)).join('') : '<span class="reqc">품목 미지정</span>');
   const buyerHref = (id) => '#/b/' + encodeURIComponent(id);
   const nameLink = (r) => `<a class="link" href="${buyerHref(r.id)}" data-act="go">${esc(r.name || r.company + ' (담당자 찾기 전)')}</a>`;
   const rowLink = (r) => (S.data.spreadsheet.url && r.gid != null ? `${S.data.spreadsheet.url}#gid=${r.gid}&range=A${r.row}` : '');
   const liLink = (r, label) => (r.liKey ? `<a class="btn btn-sm" href="${esc(r.linkedin)}" target="_blank" rel="noopener noreferrer">${label || 'LinkedIn'} ↗</a>` : '');
   const copyline = (v) => `<span class="copyline"><span class="val">${esc(v)}</span><button class="copy" data-act="copy" data-text="${esc(v)}">복사</button></span>`;
   const glyph = (s, i) => STATE[s.state].g || String(i + 1);
-  const stageTip = (s, i) => `${i + 1}. ${P.STAGES[i].ko} — ${STATE[s.state].ko}${s.text ? ': ' + s.text : ''}`;
+  // 시트 지침 번호(지침 8-2 등)는 팀 내부 참조라 화면 문구에서는 뺍니다
+  const noRef = (t) => String(t || '').replace(/\s*[(（]?(?:시트 |메시지 )?지침\s*\d+(?:[-–.]\d+)*[)）]?/g, '');
+  const stageTip = (s, i) => `${i + 1}. ${P.STAGES[i].ko} — ${STATE[s.state].ko}${s.text ? ': ' + noRef(s.text) : ''}`;
   const curStage = (r) => r.stages[r.cur];
 
   function track(r, big) {
     const items = r.stages.map((s, i) => `<li class="s-${s.state}${i === r.cur ? ' cur' : ''}" data-tip="${esc(stageTip(s, i))}"><i class="nd" aria-hidden="true">${glyph(s, i)}</i>${big ? `<span>${esc(P.STAGES[i].ko)}</span><span class="st">${esc(STATE[s.state].ko)}</span>` : ''}</li>`).join('');
     return big ? `<ol class="trk big" aria-label="발굴 사이클 진행">${items}</ol>` : `<ol class="trk" aria-hidden="true">${items}</ol>`;
   }
-  const curText = (r) => { const s = curStage(r); return `<span class="prog-t s-${s.state}"><b>${CIRC[r.cur]} ${esc(P.STAGES[r.cur].ko)}</b><span>${esc(s.text || STATE[s.state].ko)}</span></span>`; };
+  const curText = (r) => { const s = curStage(r); return `<span class="prog-t s-${s.state}"><b>${CIRC[r.cur]} ${esc(P.STAGES[r.cur].ko)}</b><span>${esc(noRef(s.text) || STATE[s.state].ko)}</span></span>`; };
   const dueBadge = (fu) => {
     if (!fu || !fu.win) return '<span class="due">2차 이후</span>';
     const w = P.md2(fu.win.from) + '~' + P.md2(fu.win.to);
@@ -74,7 +76,7 @@
     if (fu.state === 'open') return `<span class="due due-warn">지금 · ${w}</span>`;
     return `<span class="due">D-${fu.dleft} · ${w}</span>`;
   };
-  const legendHtml = () => `<div class="lg" aria-label="단계 표시">${['done', 'now', 'wait', 'alt', 'fail', 'skip'].map((k) => `<span><i class="nd s-${k}" aria-hidden="true">${STATE[k].g}</i>${STATE[k].ko}</span>`).join('')}</div>`;
+  const legendHtml = () => `<div class="lg" aria-label="단계 표시">${['done', 'now', 'wait', 'alt', 'fail', 'skip'].map((k) => `<span><i class="nd s-${k}" aria-hidden="true">${STATE[k].g}</i>${STATE[k].ko}</span>`).join('')}<span class="lg-k"><i aria-hidden="true"></i>현재 C/L 제품</span></div>`;
 
   /* ---------- 페이지 전환 ---------- */
   function renderAll() {
@@ -82,15 +84,39 @@
     btn.hidden = !d.spreadsheet.url;
     if (d.spreadsheet.url) btn.href = d.spreadsheet.url;
     $('#banner').innerHTML = ban; $('#banner').hidden = !ban;
+    $('#reload-btn').title = `시트와 Gmail을 새로 불러옵니다 · 마지막 ${d.fetchedAt || '—'} (10분마다 자동)`;
     route();
+  }
+  // 파이프라인 필터를 주소에: #/?stage=mail&prio=p1&q=… (새로고침·공유해도 같은 목록)
+  const SORTS = [['', '추천순'], ['score', '점수 높은 순'], ['sent', '최근 발송 순'], ['country', '나라순']];
+  function fFromQs(qs) {
+    const u = new URLSearchParams(qs), f = Object.assign({}, EMPTY_F);
+    Object.keys(EMPTY_F).forEach((k) => { if (u.get(k)) f[k] = u.get(k); });
+    S.sort = SORTS.some(([k]) => k === u.get('sort')) ? u.get('sort') : '';
+    return f;
+  }
+  function syncUrl() {
+    if (S.page !== 'home') return;
+    const u = new URLSearchParams();
+    Object.keys(EMPTY_F).forEach((k) => { if (S.f[k]) u.set(k, S.f[k]); });
+    if (S.sort) u.set('sort', S.sort);
+    const to = '#/' + (u.toString() ? '?' + u.toString() : '');
+    if (location.hash !== to) history.replaceState(null, '', to);
   }
   function route() {
     if (!S.data) return;
-    const parts = location.hash.replace(/^#\/?/, '').split('/');
+    const raw = location.hash.replace(/^#\/?/, ''), qi = raw.indexOf('?');
+    const parts = (qi < 0 ? raw : raw.slice(0, qi)).split('/');
     const page = parts[0], arg = parts.slice(1).join('/');
+    if (!page && qi >= 0) S.f = fFromQs(raw.slice(qi + 1));
+    else if (!page && location.hash === '#/') { S.f = Object.assign({}, EMPTY_F); S.sort = ''; }
     $('#tip').hidden = true;
     if (page === 'b' && arg) return renderBuyer(decodeURIComponent(arg));
     if (page === 'team' && arg) return renderTeam(decodeURIComponent(arg));
+    if (page === 'home' || !location.hash || location.hash === '#') return renderToday();
+    if (page === 'report') return renderReport();
+    if (page === 's' && arg) return renderStage(decodeURIComponent(arg));
+    if (page === 'a' && arg) return renderAct(decodeURIComponent(arg));
     if (page === 'followup') return renderFollowup();
     if (page === 'discover') return renderDiscover(arg === 'new' ? 'saved' : arg || 'company');
     if (page === 'sial') return renderSial();
@@ -102,13 +128,18 @@
     const prev = S.page;
     S.page = p;
     const d = S.data, k = d.summary.kpi, issues = d.audit.reduce((s, a) => s + a.items.length, 0);
-    const nav = [['home', '#/', '파이프라인', ''],
+    const nav = [['today', '#/home', '홈', ''], ['report', '#/report', '주간 리포트', ''], ['home', '#/', '파이프라인', ''],
       ['followup', '#/followup', '팔로우업', k.fuDue ? `<span class="count bad">${fmt(k.fuDue)}</span>` : k.fuWait ? `<span class="count">${fmt(k.fuWait)}</span>` : ''],
       ['discover', '#/discover', '바이어 발굴', (() => { const n = discoveredRows().length + (d.candidates || []).filter((c) => !/옮김|이미/.test(c.status)).length; return n ? `<span class="count">${fmt(n)}</span>` : ''; })()],
-      ['sial', '#/sial', 'SIAL 2026', (d.sialSheets || []).length ? `<span class="count">${fmt(d.sialSheets.reduce((a, x) => a + (x.rows || 0), 0))}</span>` : ''],
-      ['check', '#/check', '점검·보고', issues ? `<span class="count warn">${fmt(issues)}</span>` : '']];
-    $('#pnav').innerHTML = nav.map(([key, href, label, badge]) => `<a href="${href}"${p === key || ((p === 'buyer' || p === 'plist') && key === 'home') ? ' aria-current="page"' : ''}>${label}${badge}</a>`).join('');
+      ['sial', '#/sial', 'SIAL 2026', ''],
+      ['check', '#/check', '데이터 점검', issues ? `<span class="count warn">${fmt(issues)}</span>` : '']];
+    const KEYS = {today: 'h', report: 'r', home: 'p', followup: 'f', discover: 'd', check: 'c'};
+    $('#pnav').innerHTML = nav.map(([key, href, label, badge]) => `<a href="${href}"${KEYS[key] ? ` aria-keyshortcuts="g ${KEYS[key]}" title="단축키 G 다음 ${KEYS[key].toUpperCase()}"` : ''}${p === key || ((p === 'buyer' || p === 'plist') && key === 'home') ? ' aria-current="page"' : ''}>${label}${badge}</a>`).join('');
     renderFoot();
+    const TITLES = {today: '홈', report: '주간 리포트', home: '파이프라인', plist: '바이어 목록', buyer: '바이어', followup: '팔로우업', discover: '바이어 발굴', sial: 'SIAL 2026', check: '데이터 점검'};
+    document.title = (TITLES[p] ? TITLES[p] + ' · ' : '') + '락토코리아 바이어 파이프라인';
+    const pn = $('#pnav'), cur = pn.querySelector('[aria-current]');
+    if (cur && pn.scrollWidth > pn.clientWidth) pn.scrollLeft = cur.offsetLeft - (pn.clientWidth - cur.offsetWidth) / 2;
     return prev;
   }
 
@@ -116,20 +147,236 @@
   function renderHome() {
     const from = setPage('home');
     const d = S.data, s = d.summary, k = s.kpi;
-    const busiest = s.stages.slice(1).filter((x) => x.now).sort((a, b) => b.now - a.now)[0];
     const vOther = k.valid - s.matrix[0].n - s.matrix[1].n; // 유효하지만 C등급·미평가·거래 의사 없음 등
-    $('#main').innerHTML = `<section class="page-head"><div><h1>바이어 발굴 현황</h1>
-        <p class="lede">등록한 바이어가 발굴 8단계 중 어디에 있는지 한눈에 봅니다.${busiest ? ` 지금 할 일이 가장 많이 쌓인 단계는 <b>${CIRC[busiest.n - 1]} ${esc(busiest.ko)} ${fmt(busiest.now)}명</b>입니다.` : ''}</p></div>
-        <dl class="head-meta"><div><dt>시트 기준</dt><dd class="mono">${esc(d.fetchedAt || '—')}</dd></div>${d.gmailOk ? `<div><dt>Gmail 대조</dt><dd class="mono">${esc(d.gmail.checkedAt || '—')}</dd></div>` : ''}<div><dt>오늘</dt><dd class="mono">${esc(d.today)} (KST)</dd></div></dl></section>
-      ${kpiHtml(vOther)}
-      <section class="blk" aria-labelledby="h-cyc"><div class="blk-h"><h2 id="h-cyc">${hIcon('cycle')}발굴 사이클</h2><p>큰 숫자 = 지금 그 단계에 있는 바이어 · 누르면 아래 목록이 그 단계로 걸러집니다</p></div><div id="cyc"></div></section>
-      <section class="blk" aria-labelledby="h-mx"><div class="blk-h"><h2 id="h-mx">${hIcon('grid')}우선순위 × 추천 품목</h2><p>유효 바이어(상호 검증 + 이메일) → 등급 순 · 칸을 누르면 목록이 걸러집니다</p></div><div id="mx"></div></section>
-      ${sendBlkHtml()}
-      <section class="blk" id="list-blk" aria-labelledby="h-list"><div class="blk-h"><h2 id="h-list">${hIcon('list')}바이어별 진행</h2><p>행을 누르면 바이어 상세 페이지로 갑니다</p></div>
-        ${toolbarHtml()}<div class="resbar"><div class="chips" id="fchips"></div>${legendHtml()}</div><div id="plist"></div></section>`;
+    const hm = (t) => String(t || '').split(' ')[1] || '—';
+    const ready = d.rows.filter((r) => r.canSend), dr = ready.filter((r) => r.draft).length, q = d.gmailOk && d.gmail ? d.gmail.quota : null;
+    const meta = [`시트 ${esc(hm(d.fetchedAt))} 기준`, d.gmailOk ? `Gmail ${esc(hm(d.gmail.checkedAt))} 대조` : 'Gmail 미연동', q != null ? `남은 발송 한도 ${fmt(q)}` : ''].filter(Boolean).join(' · ');
+    const note = [dr ? `임시보관함 초안 ${fmt(dr)}건은 아직 안 보낸 상태입니다` : '', k.sheetOnly ? `<a class="link" href="#/check">시트·Gmail 불일치 ${fmt(k.sheetOnly)}명</a>` : ''].filter(Boolean).join(' · ');
+    $('#main').innerHTML = `<header class="ph" aria-labelledby="ph-h"><div><h1 id="ph-h">파이프라인</h1><p class="ph-meta">${meta}</p>${note ? `<p class="ph-note">${note}</p>` : ''}</div>
+        ${d.gmailOk ? `<div class="ph-act"><button class="btn btn-primary" data-act="compose-bulk"${ready.length ? '' : ' disabled title="지금 보낼 바이어가 없습니다"'}>${icon('send')}콜드메일 보내기<span class="bn">${fmt(ready.length)}</span></button></div>` : ''}</header>
+      <section class="blk" aria-labelledby="h-cyc"><div class="blk-h"><h2 id="h-cyc">발굴 사이클</h2><p>칸을 누르면 그 단계만</p></div><div id="cyc"></div></section>
+      <section class="blk" aria-labelledby="h-mx"><details class="mxd" id="mxd"${store.get('lkp-mx') ? ' open' : ''}><summary><span class="mxd-ic">${icon('chev')}</span><h2 id="h-mx">우선순위 × 추천 품목</h2><span class="mxd-s">유효 바이어 ${fmt(k.valid)}명 · 1순위 ${fmt(s.matrix[0].n)} · 2순위 ${fmt(s.matrix[1].n)}${vOther > 0 ? ` · 기타 ${fmt(vOther)}` : ''}</span></summary><div id="mx"></div></details></section>
+      <section class="blk" id="list-blk" aria-labelledby="h-list"><div class="blk-h"><h2 id="h-list">바이어별 진행</h2></div>
+        ${toolbarHtml()}<div class="resbar"><div class="chips" id="fchips" aria-live="polite"></div>${legendHtml()}<button class="btn btn-sm" data-act="csv">CSV 내보내기</button></div><div id="plist"></div></section>`;
     bindToolbar();
+    $('#mxd').addEventListener('toggle', (e) => store.set('lkp-mx', e.target.open ? '1' : ''));
     refreshHome();
     restoreY(from, 'home');
+  }
+  /* ---------- 홈 (#/home) · 발굴 리포트 (#/report) ---------- */
+  const ACT_IC = {reply: 'chat', followup: 'repeat', bounce: 'mail', send: 'send', reveal: 'mail', linkedin: 'linkedin', recheck: 'check', verify: 'check', evaluate: 'star', replace: 'users', wait: 'clock', hold: 'pause'};
+  // 할 일을 누르면 갈 곳: 팔로우업 화면, 또는 파이프라인 목록을 그 단계로 거른 주소(#/s/<단계>)
+  const ACT_HREF = {followup: '#/followup'};
+  const ACT_STAGE = {send: 'mail', reveal: 'email', recheck: 'email', linkedin: 'linkedin', verify: 'verify', replace: 'verify', evaluate: 'grade'};
+  const ACT_GROUP = [['bad', '바로 처리'], ['warn', '승인 후 진행'], ['new', '여유 있을 때']];
+  const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+  const actHref = (k) => ACT_HREF[k] || `#/a/${k}`;
+  const md = (key) => { const [, mo, da] = String(key).split('-').map(Number); return mo ? `${mo}월 ${da}일` : ''; };
+  // 할 일 줄의 짧은 설명: 규칙 문장 대신 그 일에 필요한 숫자·조건만 (전체 지침은 마우스를 올리면)
+  function actMeta(a, m) {
+    const fu = m.d.rows.filter((r) => r.c.action === 'followup'), st = (n) => fu.filter((r) => r.c.fu && r.c.fu.step === n).length;
+    switch (a.k) {
+      case 'reply': return '답장 초안 작성';
+      case 'followup': return [1, 2].filter((n) => st(n)).map((n) => `${n}차 ${fmt(st(n))}`).join(' · ') || '보낼 차례 확인';
+      case 'bounce': return '발송 중지 · 연락처 재확인';
+      case 'send': return '재직·이메일 확인 완료';
+      case 'reveal': return `Apollo 크레딧 ${fmt(a.n)} 필요`;
+      case 'linkedin': return '쓸 수 있는 이메일 없음 · 직접 신청';
+      case 'recheck': return '확인 안 된 주소 · 발송 보류';
+      case 'verify': return 'Apollo ↔ LinkedIn 재직 대조';
+      case 'evaluate': return '100점 기준 등급';
+      case 'replace': return '같은 회사 새 담당자';
+      default: return '';
+    }
+  }
+  const hintOf = (a) => noRef(a.hint);
+  // 홈·리포트가 같이 쓰는 재료 (숫자는 모두 S.data 에서 — 새로 불러오는 것 없음)
+  function homeModel() {
+    const d = S.data, s = d.summary, k = s.kpi;
+    const [y, mo, da] = String(d.today || '').split('-').map(Number);
+    const dow = y ? DOW[new Date(y, mo - 1, da).getDay()] : '';
+    const acts = s.actions.filter((a) => a.n && ['bad', 'warn', 'new'].includes(a.tone));
+    const n = (t) => acts.filter((a) => a.tone === t).reduce((x, a) => x + a.n, 0);
+    const time = String(d.fetchedAt || '').split(' ')[1] || '';
+    const dateLine = `${y ? `${mo}월 ${da}일 ${dow}요일` : '오늘'}${time ? ` · 시트 ${esc(time)} 기준` : ''}`;
+    // 퍼널: 앞 단계 대비 비율. 병목 = 마지막(회신) 단계를 뺀 곳 중 가장 낮은 전환, 70% 미만일 때만
+    // 단계는 발굴 사이클과 같은 순서·번호 (①②③④⑥⑧). 앞 단계의 부분집합으로 세어 단조 감소
+    const ab = (r) => r.grade === 'A' || r.grade === 'B';
+    const v = d.rows.filter((r) => r.c.pk === 'verified'), g = v.filter(ab), e = g.filter((r) => r.valid), sn = e.filter((r) => r.c.sent);
+    const steps = [[0, '발굴·등록', d.rows.length], [1, '재직 검증', v.length], [2, 'A·B 등급', g.length], [3, '유효 이메일', e.length], [5, '콜드메일 발송', sn.length], [7, '회신', sn.filter((r) => P.REPLY_SALES.includes(r.c.sales)).length]];
+    const fn = steps.map(([si, label, value], i, arr) => ({si, label: `${CIRC[si]} ${label}`, value, cv: i ? pct(value, arr[i - 1][2]) : null}));
+    let neck = -1; fn.forEach((f, i) => { if (i && i < fn.length - 1 && (neck < 0 || f.cv < fn[neck].cv)) neck = i; });
+    if (neck > 0 && fn[neck].cv >= 70) neck = -1;
+    const sendN = (s.actions.find((a) => a.k === 'send') || {n: 0}).n;
+    const rest = s.actions.filter((a) => a.n && !a.tone && !['wait', 'hold'].includes(a.k));
+    return {d, s, k, acts, rest, todo: n('bad') + n('warn') + n('new'), nBad: n('bad'), nWarn: n('warn'), dateLine, fn, neck, sendN};
+  }
+  const sendBtn = (m) => {
+    const why = !m.d.gmailOk ? 'Gmail 연결 후 보낼 수 있습니다' : !m.k.canSend ? '지금 보낼 바이어가 없습니다' : '';
+    return `<button class="btn btn-primary" data-act="compose-bulk"${why ? ` disabled title="${why}"` : ''}>${icon('send')}콜드메일 보내기<span class="bn">${fmt(m.k.canSend)}</span></button>`;
+  };
+  function queueHtml(m) {
+    const g = ACT_GROUP.map(([tone, title]) => {
+      const items = m.acts.filter((a) => a.tone === tone);
+      if (!items.length) return '';
+      return `<div class="qg t-${tone}"><h3 class="qg-h"><span class="dot" aria-hidden="true"></span>${esc(title)}<span class="cnt">${fmt(items.reduce((x, a) => x + a.n, 0))}</span></h3>
+        ${items.map((a) => `<a class="qr" href="${actHref(a.k)}" data-tip="${esc(hintOf(a))}">${icon(ACT_IC[a.k] || 'clock')}
+        <span class="qr-t"><b>${esc(a.ko)}</b><span>${esc(actMeta(a, m))}</span><span class="qr-h">${esc(hintOf(a))}</span></span>
+        <span class="qr-n">${fmt(a.n)}<small>명</small></span>${icon('chev')}</a>`).join('')}</div>`;
+    }).join('');
+    const row = (a) => `<a class="qr" href="${actHref(a.k)}" data-tip="${esc(hintOf(a))}">${icon(ACT_IC[a.k] || 'clock')}
+        <span class="qr-t"><b>${esc(a.ko)}</b><span>${esc(actMeta(a, m))}</span><span class="qr-h">${esc(hintOf(a))}</span></span>
+        <span class="qr-n">${fmt(a.n)}<small>명</small></span>${icon('chev')}</a>`;
+    const restN = m.rest.reduce((x, a) => x + a.n, 0);
+    const rest = m.rest.length ? `<details class="qg qg-rest"${store.get('lkp-rest') ? ' open' : ''}><summary class="qg-h"><span class="mxd-ic">${icon('chev')}</span>진행 중 · 검증·평가<span class="cnt">${fmt(restN)}</span></summary>${m.rest.map(row).join('')}</details>` : '';
+    return (g || '<p class="nil">오늘 처리할 일이 없습니다 · <a class="link" href="#/discover">바이어 발굴로</a></p>') + rest;
+  }
+  // 홈 팔로우업 목록: 상태는 팔로우업 화면과 같은 기준(기간 지남 · 지금 · 예정)
+  const FU_ORD = {overdue: 0, open: 1, upcoming: 2, done: 3};
+  function fuBadge(r) {
+    const fu = r.c.fu;
+    if (!fu || !fu.win) return '<span class="bdg">2차 후 보류</span>';
+    if (fu.state === 'overdue') return `<span class="bdg b-due">${fu.step}차 · 기간 지남</span>`;
+    if (fu.state === 'open') return `<span class="bdg b-due">${fu.step}차 차례</span>`;
+    return `<span class="bdg b-wait">회신 대기 · D-${fu.dleft}</span>`;
+  }
+  function fuListHtml(m, max) {
+    const fus = m.s.followups.slice().sort((a, b) => FU_ORD[a.c.fu.state] - FU_ORD[b.c.fu.state] || (a.c.fu.win.from < b.c.fu.win.from ? -1 : 1)).slice(0, max);
+    const why = (r) => (r.c.sales !== 'followup' || r.canFollow || !m.d.gmailOk ? '' : r.sentSrc !== 'gmail' ? ' · Gmail 발송 기록 없음' : r.addrDiff ? ' · 주소 불일치' : '');
+    return fus.length ? fus.map((r) => `<a class="fr" href="${buyerHref(r.id)}"><span class="fr-d" title="콜드메일 발송 후 지난 영업일"><small>발송 후</small><b>${fmt(r.c.fu.bizSince)}</b><small>영업일</small></span>
+        <span class="fr-t"><b translate="no">${esc(r.name)}</b><span><span translate="no">${esc(r.company)}</span>${r.country ? ' · ' + esc(r.country) : ''}<span class="fr-w">${why(r)}</span></span></span>
+        ${fuBadge(r)}</a>`).join('') : '<p class="nil">콜드메일을 보내면 팔로우업 일정이 여기에 나옵니다.</p>';
+  }
+  function logsHtml(m, max) {
+    const logs = m.d.memo.entries.filter((e) => e.date).slice(-max).reverse();
+    return logs.length ? `<ol class="lg2">${logs.map((e) => `<li><time datetime="${esc(e.date)}">${esc(md(e.date).replace('월 ', '/').replace('일', ''))}</time>
+        <p>${esc(((e.title ? e.title + ' — ' : '') + e.body).replace(/^\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?( \(KST\))?( KST)?\s*/, '').replace(/\s*[(（]?(?:시트 )?지침\s*\d+(?:[-–.]\d+)*[)）]?/g, ''))}</p></li>`).join('')}</ol>` : '<p class="nil">작업 로그가 없습니다.</p>';
+  }
+  // 지표 줄 (홈·리포트 공용). href 가 있으면 그 목록으로 가는 링크
+  function msHtml(cls, label, cells) {
+    return `<div class="ms ${cls}" role="list" aria-label="${label}">${cells.map((x) => {
+      const tag = x.href ? 'a' : 'div';
+      return `<${tag} role="listitem" class="${x.t ? 't-' + x.t : ''}"${x.href ? ` href="${x.href}"` : ''}><span class="ms-l"><span>${esc(x.l)}${x.tag ? `<span class="dt-t">${x.tag}</span>` : ''}</span>${x.href ? icon('chev') : ''}</span>
+        <span class="ms-v">${x.v}${x.small ? `<small>${x.small}</small>` : ''}</span>${x.sub ? `<span class="ms-s">${x.sub}</span>` : ''}</${tag}>`;
+    }).join('')}</div>`;
+  }
+  const secH = (id, title, right) => `<div class="sh"><h2 id="${id}">${title}</h2>${right || ''}</div>`;
+  const moreLink = (href, label) => `<a class="lk" href="${href}">${label}${icon('chev')}</a>`;
+
+  function homeA(m) {
+    const k = m.k, q = m.d.gmail && m.d.gmail.quota;
+    return `<header class="ph" aria-labelledby="ph-h">
+        <div><h1 id="ph-h">오늘 할 일 <span class="ph-n">${fmt(m.todo)}</span></h1><p class="ph-meta">${m.dateLine}${m.rest.length ? ` · 진행 중 ${fmt(m.rest.reduce((x, a) => x + a.n, 0))}명 별도` : ''}</p></div>
+        <div class="ph-act">${sendBtn(m)}</div>
+      </header>
+      ${msHtml('ms-5', '핵심 지표', [
+        {l: '발송', v: fmt(k.sent)},
+        {l: '회신', v: fmt(k.replied), small: `${pct(k.replied, k.sent)}%`, href: k.replied ? '#/a/reply' : ''},
+        {l: '반송', v: fmt(k.bounced), href: k.bounced ? '#/a/bounce' : '', t: k.bounced ? 'bad' : ''},
+        {l: '유효 바이어', v: fmt(k.valid), small: `/ ${fmt(k.people)}`},
+        {l: '남은 발송 한도', v: q != null ? fmt(q) : '—', small: q != null ? '오늘' : ''}])}
+      <div class="hg">
+        <section aria-labelledby="h-q">${secH('h-q', '할 일')}<div class="pnl">${queueHtml(m)}</div></section>
+        <div class="hg-side">
+          <section aria-labelledby="h-f">${secH('h-f', '팔로우업 일정', moreLink('#/followup', '전체'))}<div class="pnl">${fuListHtml(m, 5)}</div></section>
+          <section aria-labelledby="h-l">${secH('h-l', '최근 작업', moreLink('#/report', '주간 리포트'))}<div class="pnl">${logsHtml(m, 3)}</div></section>
+        </div>
+      </div>`;
+  }
+
+  // 최근 14일 발송 수 (시트·Gmail 발송일 기준)
+  function sendDays(m, days) {
+    const t = new Date(m.d.today + 'T00:00:00'), cnt = {};
+    m.d.rows.forEach((r) => { const x = r.c && r.c.sent && r.c.sent.date; if (x) cnt[x] = (cnt[x] || 0) + 1; });
+    const out = [];
+    for (let i = days - 1; i >= 0; i--) {
+      const dt = new Date(t); dt.setDate(t.getDate() - i);
+      const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+      out.push({key, n: cnt[key] || 0, d: dt.getDate(), dow: dt.getDay()});
+    }
+    return out;
+  }
+  function funnelHtml(m) {
+    const top = Math.max(1, m.fn[0] ? m.fn[0].value : 1);
+    const rows = m.fn.map((f, i) => `<li class="${i === m.neck ? 'neck' : ''}"><span class="fh-l">${esc(f.label)}</span>
+        <span class="fh-bar" aria-hidden="true"><i style="--w:${Math.max(1, (100 * f.value) / top)}%"></i></span>
+        <span class="fh-v">${fmt(f.value)}</span><span class="fh-cv">${i ? `${f.cv}%` : '—'}</span></li>`).join('');
+    const nk = m.fn[m.neck];
+    const NEXT = {1: 'verify', 2: 'evaluate', 3: 'reveal', 5: 'send', 7: 'followup'};
+    const nx = nk && m.s.actions.find((a) => a.k === NEXT[nk.si] && a.n);
+    const note = nk ? `<p class="fh-note"><b>병목</b> ${esc(m.fn[m.neck - 1].label)} → ${esc(nk.label)} · 전환 ${nk.cv}%${nx ? ` · <a class="link" href="${actHref(nx.k)}">${esc(nx.ko)} ${fmt(nx.n)}명</a>` : ''}</p>` : '';
+    return `<ol class="fh"><li class="fh-hd" aria-hidden="true"><span>단계</span><span></span><span>바이어</span><span>전환</span></li>${rows}</ol>${note}`;
+  }
+  function marketsHtml(m, max) {
+    const cs = m.s.countries.slice(0, max), cmax = Math.max(1, ...cs.map((c) => c.n));
+    if (!cs.length) return '<p class="nil">나라 정보가 있는 바이어가 없습니다.</p>';
+    return `<ol class="mkt"><li class="mkt-hd" aria-hidden="true"><span>나라</span><span></span><span>전체</span><span>A·B</span><span>발송</span></li>${cs.map((c) => `<li><span class="mkt-n" title="${esc(c.country)}">${esc(c.country)}</span>
+        <span class="mkt-bar" aria-hidden="true"><i class="b-n" style="width:${(100 * c.n) / cmax}%"></i><i class="b-ab" style="width:${(100 * c.ab) / cmax}%"></i><i class="b-s" style="width:${(100 * c.sent) / cmax}%"></i></span>
+        <span>${fmt(c.n)}</span><span>${fmt(c.ab)}</span><span>${fmt(c.sent)}</span></li>`).join('')}</ol>`;
+  }
+  function productsHtml(m) {
+    if (!m.s.products.length) return '<p class="nil">추천 품목이 없습니다.</p>';
+    return `<table class="pt"><thead><tr><th scope="col">품목</th><th scope="col">추천</th><th scope="col">A·B</th><th scope="col">발송</th><th scope="col">발송률</th></tr></thead><tbody>
+      ${m.s.products.map((p) => `<tr><td><b>${esc(p.ko)}</b>${p.k === 'kimchi' ? '<span class="tag">현재 C/L</span>' : ''}<small translate="no">${esc(p.en || '')}</small></td>
+        <td>${fmt(p.n)}</td><td>${fmt(p.ab)}</td><td>${fmt(p.sent)}</td>
+        <td><span class="rate"><span class="rate-bar" aria-hidden="true"><i style="width:${pct(p.sent, p.n)}%"></i></span>${pct(p.sent, p.n)}%</span></td></tr>`).join('')}</tbody></table>`;
+  }
+
+  // 발굴 리포트: 회의·보고용 한 장 (최근 7일 vs 직전 7일)
+  function discReportHtml(m) {
+    const k = m.k, days = sendDays(m, 14), dmax = Math.max(1, ...days.map((x) => x.n));
+    const wk = days.slice(7).reduce((a, x) => a + x.n, 0), pw = days.slice(0, 7).reduce((a, x) => a + x.n, 0), diff = wk - pw;
+    const range = `${md(days[7].key)} – ${md(days[13].key)}`;
+    const quiet = Math.abs(diff) <= 2 || pw < 10;
+    const delta = diff ? `<span class="dl${quiet ? '' : diff > 0 ? ' up' : ' down'}">${diff > 0 ? '+' : '−'}${fmt(Math.abs(diff))}<span class="sr"> 직전 7일보다 ${diff > 0 ? '증가' : '감소'}</span></span>` : '<span class="dl">±0</span>';
+    const chart = `<ol class="dc" aria-label="최근 14일 일별 발송 수">${days.map((x, i) => `<li class="${i >= 7 ? 'cur' : ''}${x.dow === 0 || x.dow === 6 ? ' we' : ''}" aria-label="${md(x.key)} ${x.n}건">
+        <b>${x.n || ''}</b><i style="--h:${Math.round((85 * x.n) / dmax)}%"></i><span>${x.d}</span></li>`).join('')}</ol>
+      <p class="dh" aria-hidden="true"><span>직전 7일 · ${fmt(pw)}건</span><span class="cur">최근 7일 · ${fmt(wk)}건</span></p>`;
+    return `<header class="ph" aria-labelledby="ph-h">
+        <div><h1 id="ph-h">주간 리포트</h1><p class="ph-meta">${range} · 시트 ${esc(String(m.d.fetchedAt || '').split(' ')[1] || '—')} 기준</p>
+          <p class="ph-sum">최근 7일 ${fmt(wk)}건 발송(직전 7일 ${fmt(pw)}건) · 회신 ${fmt(k.replied)}/${fmt(k.sent)}${m.fn[m.neck] ? ` · 병목 ${esc(m.fn[m.neck - 1].label.slice(2))} → ${esc(m.fn[m.neck].label.slice(2))}` : ''}</p></div>
+        <div class="ph-act"><button class="btn" type="button" data-act="print">${icon('printer')}인쇄·PDF</button></div>
+      </header>
+      ${msHtml('ms-4', '주간 지표', [
+        {l: '최근 7일 발송', tag: '직전 7일 대비', v: fmt(wk) + delta},
+        {l: '회신율', tag: '누적', v: pct(k.replied, k.sent), small: `% · ${fmt(k.replied)}/${fmt(k.sent)}`},
+        {l: '유효 바이어', tag: '현재', v: fmt(k.valid), small: `/ ${fmt(k.people)}`},
+        {l: '발송 대기', tag: '현재', v: fmt(m.sendN), small: '명', href: m.sendN ? '#/a/send' : ''}])}
+      <div class="rg">
+        <section class="pnl pad" aria-labelledby="r-d">${secH('r-d', '일별 발송')}${chart}</section>
+        <section class="pnl pad" aria-labelledby="r-f">${secH('r-f', '발굴 퍼널<span class="dt-t">누적</span>', '<button class="lk" type="button" data-act="help">계산 방법</button>')}${funnelHtml(m)}</section>
+        <section class="pnl pad" aria-labelledby="r-m">${secH('r-m', '시장별 바이어<span class="dt-t">누적</span>', '<p class="lgd" aria-hidden="true"><span><i class="b-n"></i>전체</span><span><i class="b-ab"></i>A·B</span><span><i class="b-s"></i>발송</span></p>')}${marketsHtml(m, 7)}</section>
+        <section class="pnl pad" aria-labelledby="r-p">${secH('r-p', '품목별 추천<span class="dt-t">누적</span>')}${productsHtml(m)}</section>
+        <section class="pnl full" aria-labelledby="r-l"><div class="pad-h">${secH('r-l', '최근 작업')}</div>${logsHtml(m, 5)}</section>
+      </div>`;
+  }
+
+  function renderToday() {
+    const from = setPage('today');
+    $('#main').innerHTML = homeA(homeModel());
+    const qd = $('.qg-rest');
+    if (qd) qd.addEventListener('toggle', () => store.set('lkp-rest', qd.open ? '1' : ''));
+    restoreY(from, 'today');
+  }
+  function renderReport() {
+    const from = setPage('report');
+    $('#main').innerHTML = discReportHtml(homeModel());
+    restoreY(from, 'report');
+  }
+  // #/s/<단계>: 파이프라인 목록을 그 단계로 거른 채 목록 위치로 (새 탭·새로고침·뒤로 가기에도 유지)
+  function renderStage(stage) {
+    S.f = Object.assign({}, EMPTY_F, {stage});
+    renderHome();
+    const blk = $('#list-blk');
+    if (blk) requestAnimationFrame(() => blk.scrollIntoView({block: 'start'}));
+  }
+  // #/a/<할 일>: 홈 할 일 줄과 같은 사람들만 (할 일 숫자 = 목록 숫자)
+  function renderAct(k) {
+    if (!P.ACTION_BY[k]) { location.hash = '#/'; return; }
+    S.f = Object.assign({}, EMPTY_F, {act: k});
+    renderHome();
+    const blk = $('#list-blk');
+    if (blk) requestAnimationFrame(() => blk.scrollIntoView({block: 'start'}));
   }
   // 바이어 상세에서 돌아오면 목록을 보던 자리로, 다른 화면에서 오면 맨 위로
   const curHash = () => (location.hash && location.hash !== '#' ? location.hash : '#/');
@@ -150,7 +397,7 @@
     $('#main').innerHTML = `<nav class="crumb" aria-label="이동"><a class="btn btn-sm" href="#/">← 파이프라인</a><span class="spacer"></span><div class="segsm" role="group" aria-label="순위">${tabs}</div></nav>
       <section class="page-head"><div><h1 class="ph-tier">${tierChip(k)}${esc(p.title)}</h1><p class="lede">${esc(p.desc)}</p></div></section>
       <section class="blk" id="list-blk" aria-labelledby="h-list"><div class="blk-h"><h2 id="h-list">${hIcon('list')}바이어 목록</h2><p>행을 누르면 바이어 상세 페이지로 갑니다</p></div>
-        ${toolbarHtml()}<div class="resbar"><div class="chips" id="fchips"></div>${legendHtml()}</div><div id="plist"></div></section>`;
+        ${toolbarHtml()}<div class="resbar"><div class="chips" id="fchips" aria-live="polite"></div>${legendHtml()}<button class="btn btn-sm" data-act="csv">CSV 내보내기</button></div><div id="plist"></div></section>`;
     bindToolbar();
     syncToolbar();
     renderList();
@@ -176,27 +423,14 @@
     repeat: '<path d="m17 3 3 3-3 3"/><path d="M4 11V10a4 4 0 0 1 4-4h12"/><path d="m7 21-3-3 3-3"/><path d="M20 13v1a4 4 0 0 1-4 4H4"/>',
     chat: '<path d="M20 15a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9Z"/><path d="M8 9h8M8 13h5"/>',
     pause: '<circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/>',
+    chev: '<path d="m9 6 6 6-6 6"/>',
+    printer: '<path d="M7 9V3.5h10V9"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v6.5H7z"/>',
     linkedin: '<rect x="3" y="3" width="18" height="18" rx="3.5"/><path d="M8 10.5V17M8 7.25v.01M12 17v-6.5M12 13.5a2.75 2.75 0 0 1 5.5 0V17"/>'
   };
   // 발굴 사이클 8단계 순서대로의 아이콘
   const STAGE_IC = ['userPlus', 'check', 'star', 'mail', 'link', 'send', 'repeat', 'chat'];
   const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
   const hIcon = (k) => `<span class="h-ic">${icon(k)}</span>`;
-  function kpiHtml(vOther) {
-    const s = S.data.summary, k = s.kpi;
-    const tiles = [
-      {ic: 'users', l: '등록 바이어', v: k.people, u: '명', s: `${fmt(k.companies)}개사 · ${fmt(k.countries)}개 나라`},
-      {ic: 'check', l: '유효 바이어', v: k.valid, u: '명', s: `1순위 ${fmt(s.matrix[0].n)} · 2순위 ${fmt(s.matrix[1].n)}${vOther > 0 ? ` · 기타 ${fmt(vOther)}` : ''}`, t: 'accent', tip: 'Apollo·LinkedIn 상호 검증 + 업무용 이메일 Verified'},
-      {ic: 'send', l: '콜드메일 발송', v: k.sent, u: '건', s: k.drafted ? `발송 대기 ${fmt(k.drafted)}명` : '발송 대기 없음', tip: S.data.gmailOk ? 'Gmail 보낸편지함 기준' : '시트 기록 기준(Gmail 미연동)'},
-      {ic: 'reply', l: '회신', v: k.replied, u: '건', s: k.sent ? `회신율 ${pct(k.replied, k.sent)}%${k.bounced ? ` · 반송 ${fmt(k.bounced)}` : ''}` : '발송 전'},
-      {ic: 'clock', l: '팔로우업', v: k.fuDue, u: '명', s: `지금 보낼 차례 · 대기 ${fmt(k.fuWait)}명`, t: k.fuDue ? 'bad' : '', href: '#/followup'}
-    ];
-    return `<section class="kpis" aria-label="핵심 지표">${tiles.map((x) => {
-      const tag = x.href ? 'a' : 'div';
-      return `<${tag} class="kpi${x.t ? ' t-' + x.t : ''}"${x.href ? ` href="${x.href}"` : ''}${x.tip ? ` data-tip="${esc(x.tip)}"` : ''}><span class="kpi-h"><span class="kpi-ic">${icon(x.ic)}</span>${esc(x.l)}${x.href ? '<span class="kpi-go" aria-hidden="true">›</span>' : ''}</span>
-        <span class="kpi-v">${fmt(x.v)}<small>${x.u}</small></span><span class="kpi-s">${x.s}</span></${tag}>`;
-    }).join('')}</section>`;
-  }
   const initials = (r) => {
     if (!String(r.name || '').trim()) return '';
     const w = String(r.name).replace(/\(.*?\)/g, ' ').split(/[\s.]+/).filter((x) => /^[A-Za-z가-힣]/.test(x));
@@ -215,18 +449,19 @@
   function cycleHtml() {
     const d = S.data, s = d.summary, k = s.kpi, f = S.f, total = k.people || 1;
     const cells = s.stages.map((st, i) => {
-      const tip = `${st.n}. ${st.ko} (${st.ref}) — ${st.desc}. 지금 ${st.at}명 · 완료 ${st.done}명${st.stop ? ` · 이 단계에서 보류 ${st.stop}명` : ''}`;
+      const tip = `${st.n}. ${st.ko} — ${noRef(st.desc)}. 지금 ${st.at}명 · 완료 ${st.done}명${st.stop ? ` · 이 단계에서 보류 ${st.stop}명` : ''}`;
       if (i === 0) {
-        return `<div class="cy" data-tip="${esc(tip)}"><span class="cy-n"><i>1</i>${esc(st.ref)}<span class="cy-ic">${icon(STAGE_IC[0])}</span></span><span class="cy-l">${esc(st.ko)}</span><span class="cy-v">${fmt(k.people)}</span>
-          <span class="cy-s">${fmt(k.companies)}개사 · 시트 ${d.sheets.length}개</span><span class="cy-bar" aria-hidden="true"><i style="width:100%"></i></span><span class="cy-d">전원 시트 등록</span></div>`;
+        return `<div class="cy" data-tip="${esc(tip)}"><span class="cy-l"><i>1</i>${esc(st.ko)}</span><span class="cy-v${st.at ? '' : ' z'}">${fmt(st.at)}</span>
+          <span class="cy-s">전체 ${fmt(k.people)}명 · ${fmt(k.companies)}개사</span><span class="cy-bar" aria-hidden="true"><i style="width:${pct(st.done, total)}%"></i></span><span class="cy-d">완료 ${fmt(st.done)}명</span></div>`;
       }
-      const parts = [st.now ? `할 일 ${fmt(st.now)}` : '', st.wait ? `대기 ${fmt(st.wait)}` : ''].filter(Boolean).join(' · ') || (st.at ? '' : '지금 없음');
+      const evalN = st.k === 'grade' ? d.rows.filter((r) => r.c.action === 'evaluate').length : 0;
+      const parts = [st.now ? `처리 중 ${fmt(st.now)}` : '', st.wait ? `대기 ${fmt(st.wait)}` : ''].filter(Boolean).join(' · ') || (evalN ? `평가 대기 ${fmt(evalN)}` : st.at ? '' : '지금 없음');
       const on = f.stage === st.k;
-      return `<button class="cy${on ? ' on' : ''}" data-act="stage" data-k="${st.k}" aria-pressed="${on}" data-tip="${esc(tip)}"><span class="cy-n"><i>${i + 1}</i>${esc(st.ref)}<span class="cy-ic">${icon(STAGE_IC[i] || 'cycle')}</span></span><span class="cy-l">${esc(st.ko)}</span>
+      return `<button class="cy${on ? ' on' : ''}" data-act="stage" data-k="${st.k}" aria-pressed="${on}" data-tip="${esc(tip)}"><span class="cy-l"><i>${i + 1}</i>${esc(st.ko)}</span>
         <span class="cy-v${st.at ? '' : ' z'}">${fmt(st.at)}</span><span class="cy-s">${esc(parts)}</span><span class="cy-bar" aria-hidden="true"><i style="width:${pct(st.done, total)}%"></i></span><span class="cy-d">완료 ${fmt(st.done)}명</span></button>`;
     }).join('');
     const on = f.prio === 'hold';
-    const hold = `<button class="cy cy-hold${on ? ' on' : ''}" data-act="prio" data-k="hold" aria-pressed="${on}" data-tip="${esc(P.PRIORITY_BY.hold.desc)}"><span class="cy-n"><i aria-hidden="true">✕</i>보류·중단<span class="cy-ic">${icon('pause')}</span></span><span class="cy-l">멈춘 바이어</span>
+    const hold = `<button class="cy cy-hold${on ? ' on' : ''}" data-act="prio" data-k="hold" aria-pressed="${on}" data-tip="${esc(P.PRIORITY_BY.hold.desc)}"><span class="cy-l"><i aria-hidden="true">${icon('pause')}</i>보류·중단</span>
       <span class="cy-v${k.hold ? '' : ' z'}">${fmt(k.hold)}</span><span class="cy-s">C등급·불일치·반송 등</span></button>`;
     return `<div class="cyc">${cells}${hold}</div>`;
   }
@@ -243,10 +478,10 @@
         const on = f.prio === p.k && f.product === c;
         return `<td><button class="mxc${p.k === 'hold' ? ' hold' : ''}${on ? ' on' : ''}" style="--a:${Math.round(8 + (52 * n) / max)}%" data-act="mx" data-p="${p.k}" data-c="${c}" aria-pressed="${on}" aria-label="${esc(`${p.ko} ${lab(c)} ${n}명`)}">${fmt(n)}</button></td>`;
       }).join('');
-      return `<tr class="${f.prio === p.k && !f.product ? 'on' : ''}"><th scope="row"><button class="tier-btn" data-act="prio" data-k="${p.k}">${tierChip(p.k)}<span><b>${esc(p.title)}</b><small>${esc(p.desc)}</small></span></button></th>${cells}<td class="tot">${fmt(p.n)}</td></tr>`;
+      return `<tr class="${f.prio === p.k && !f.product ? 'on' : ''}"><th scope="row"><button class="tier-btn" data-act="prio" data-k="${p.k}" data-tip="${esc(p.desc)}">${tierChip(p.k)}<span><b>${esc(p.title)}</b></span></button></th>${cells}<td class="tot">${fmt(p.n)}</td></tr>`;
     }).join('');
     return `<div class="mxw"><table class="mx"><thead>${head}</thead><tbody>${body}</tbody></table></div>
-      <p class="mx-foot">유효 바이어 = LinkedIn 재직 Verified + Apollo 이메일 Verified + 업무용 주소. 추천 품목이 여러 개인 바이어는 품목마다 셉니다(합계는 사람 수).</p>`;
+      <p class="mx-foot">유효 = 재직·이메일 Verified · 합계는 사람 수, 추천 품목이 여러 개면 칸마다 셉니다<span class="mx-swipe"> · 표를 옆으로 밀면 품목이 더 있습니다</span></p>`;
   }
 
   function toolbarHtml() {
@@ -257,18 +492,28 @@
       <div class="segsm" role="group" aria-label="추천 품목" id="f-prod">${[['', '전체 품목']].concat(P.PRODUCTS.map((p) => [p.k, p.ko])).map(([v, l]) => `<button data-act="product" data-v="${v}">${esc(l)}</button>`).join('')}</div>
       <select id="f-stage" aria-label="현재 단계">${opt('', '모든 단계', f.stage)}${d.summary.stages.slice(1).map((st, i) => opt(st.k, `${CIRC[i + 1]} ${st.ko} (${st.at})`, f.stage)).join('')}</select>
       <select id="f-sheet" aria-label="시트">${opt('', '모든 시트', f.sheet)}${d.sheets.map((s) => opt(s.name, `${s.label} (${s.count})`, f.sheet)).join('')}</select>
-      <button class="btn btn-sm" data-act="csv">CSV 내보내기</button></div>`;
+      <select id="f-act" aria-label="할 일">${opt('', '모든 할 일', f.act)}${d.summary.actions.filter((a) => a.n && a.k !== 'hold').map((a) => opt(a.k, `${a.ko} (${a.n})`, f.act)).join('')}</select>
+      <select id="f-sort" aria-label="정렬">${SORTS.map(([v, l]) => opt(v, l, S.sort || '')).join('')}</select></div>`;
   }
   function bindToolbar() {
     $('#f-q').addEventListener('input', (e) => { S.f.q = e.target.value.trim(); renderList(); });
     $('#f-stage').addEventListener('change', (e) => { S.f.stage = e.target.value; refreshHome(); });
     $('#f-sheet').addEventListener('change', (e) => { S.f.sheet = e.target.value; refreshHome(); });
+    $('#f-sort').addEventListener('change', (e) => { S.sort = e.target.value; renderList(); });
+    $('#f-act').addEventListener('change', (e) => { S.f.act = e.target.value; refreshHome(); });
   }
+  const sentKey = (r) => (r.c.sent ? r.c.sent.date + ' ' + (r.c.sent.time || '') : '');
+  const SORT_FN = {
+    score: (a, b) => (b.score == null ? -1 : b.score) - (a.score == null ? -1 : a.score) || rank(a, b),
+    sent: (a, b) => (sentKey(a) < sentKey(b) ? 1 : sentKey(a) > sentKey(b) ? -1 : rank(a, b)),
+    country: (a, b) => String(a.country).localeCompare(String(b.country)) || rank(a, b)
+  };
   function syncToolbar() {
     const f = S.f;
     $$('#f-prod button').forEach((b) => { const on = b.dataset.v === f.product; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     $('#f-stage').value = f.stage;
     $('#f-sheet').value = f.sheet;
+    $('#f-act').value = f.act;
     if (document.activeElement !== $('#f-q')) $('#f-q').value = f.q;
   }
 
@@ -276,19 +521,19 @@
     const f = S.f, q = f.q.toLowerCase(), solo = S.page === 'plist' ? S.plist : '';
     return S.data.rows.filter((r) => (solo ? r.prio === solo : !f.prio || r.prio === f.prio) && (!f.sheet || r.sheet === f.sheet) &&
       (!f.product || (f.product === 'none' ? !r.prod.some((p) => p !== 'hold') : r.prod.includes(f.product))) &&
-      (!f.stage || P.STAGES[r.cur].k === f.stage) &&
+      (!f.stage || (P.STAGES[r.cur].k === f.stage && (f.prio === 'hold' || r.prio !== 'hold'))) && (!f.act || r.c.action === f.act) &&
       (!q || [r.name, r.company, r.title, r.countryRaw, r.email, r.intro, r.handles, r.recommend].join(' ').toLowerCase().includes(q)));
   }
   const FLABEL = {
     q: (v) => '“' + v + '”', prio: (v) => P.PRIORITY_BY[v].ko + ' · ' + P.PRIORITY_BY[v].title,
     product: (v) => (v === 'none' ? '품목 미지정' : P.PRODUCT_BY[v].ko),
     stage: (v) => { const i = P.STAGES.findIndex((s) => s.k === v); return '현재 단계 ' + CIRC[i] + ' ' + P.STAGES[i].ko; },
-    sheet: (v) => P.shortLabel(v)
+    sheet: (v) => P.shortLabel(v), act: (v) => '할 일 · ' + (P.ACTION_BY[v] ? P.ACTION_BY[v].ko : v)
   };
   function renderList() {
     if (S.page !== 'home' && S.page !== 'plist') return;
     const solo = S.page === 'plist' ? S.plist : '';
-    const f = S.f, list = filtered().sort(rank);
+    const f = S.f, list = filtered().sort(SORT_FN[S.sort] || rank);
     S.lastIds = list.map((r) => r.id);
     const active = Object.keys(EMPTY_F).filter((k) => f[k] && !(solo && k === 'prio'));
     $('#fchips').innerHTML = `<b>${fmt(list.length)}명</b>` + (active.length
@@ -298,20 +543,21 @@
       const rows = list.filter((r) => r.prio === p.k);
       if (!rows.length) return '';
       const shown = solo ? rows : rows.slice(0, HOME_LIMIT);
-      const head = `${tierChip(p.k)}<h3>${esc(p.title)}</h3><span class="n">${fmt(rows.length)}<small>명</small></span><p>${esc(p.desc)}</p>`;
+      const head = `${tierChip(p.k)}<h3>${esc(p.title)}</h3><span class="n">${fmt(rows.length)}<small>명</small></span>`;
       const body = shown.map(rowHtml).join('') + (!solo && rows.length > HOME_LIMIT ? `<a class="more" href="#/list/${p.k}">${esc(p.ko)} ${fmt(rows.length)}명 모두 보기<span aria-hidden="true"> →</span></a>` : '');
       if (solo) return `<section class="grp t-${p.k}">${body}</section>`;
-      if (p.k === 'hold' && f.prio !== 'hold') return `<details class="grp t-hold" data-grp="hold"${S.more.holdOpen ? ' open' : ''}><summary class="grp-h">${head}</summary>${body}</details>`;
+      if (p.k === 'hold' && f.prio !== 'hold') return `<details class="grp t-hold" data-grp="hold"${S.more.holdOpen || f.act || !list.some((r) => r.prio !== 'hold') ? ' open' : ''}><summary class="grp-h">${head}</summary>${body}</details>`;
       return `<section class="grp t-${p.k}"><header class="grp-h">${head}</header>${body}</section>`;
     }).join('');
-    $('#plist').innerHTML = groups ? `<div class="groups">${groups}</div>` : '<div class="empty"><b>조건에 맞는 바이어가 없습니다</b><button class="btn btn-sm" data-act="clear" data-k="*">필터 지우기</button></div>';
+    $('#plist').innerHTML = groups ? `<div class="groups">${groups}</div>` : `<div class="empty"><b>조건에 맞는 바이어가 없습니다</b><span>필터를 하나씩 풀어 보세요</span><div class="chips">${active.map((k) => `<button class="fchip" data-act="clear" data-k="${k}">${esc(FLABEL[k](f[k]))}<b>×</b></button>`).join('')}</div><button class="btn btn-sm" data-act="clear" data-k="*">필터 모두 지우기</button></div>`;
     const hd = $('#plist details[data-grp="hold"]');
     if (hd) hd.addEventListener('toggle', () => { S.more.holdOpen = hd.open; });
+    syncUrl();
   }
   const rowHtml = (r) => `<a class="brow" href="${buyerHref(r.id)}" data-act="go">
-      <div class="who-w"><span class="av${r.name ? '' : ' av-co'}" aria-hidden="true">${esc(initials(r))}</span><div class="who">${r.name ? `<strong>${esc(r.name)}</strong><span class="sub">${esc(r.title || '직책 미기재')}</span>` : '<strong class="muted">담당자 찾기 전</strong><span class="sub">회사만 등록 · 발굴 탭에서 담당자 찾기</span>'}<span class="co-l">${esc(r.company)} · ${esc(r.country)}</span></div></div>
+      <div class="who-w"><div class="who">${r.name ? `<strong>${esc(r.name)}</strong><span class="sub">${esc(r.title || '직책 미기재')}</span>` : '<strong class="muted">담당자 찾기 전</strong><span class="sub">회사만 등록 · 발굴 탭에서 담당자 찾기</span>'}<span class="co-l">${esc(r.company)} · ${esc(r.country)}</span></div></div>
       <div class="fit"><span class="fit-g">${gradeBadge(r.grade)}${r.score != null ? `<span class="mono muted">${r.score}점</span>` : ''}</span><span class="tagrow">${prodTags(r)}</span></div>
-      <div class="prog">${track(r)}${curText(r)}</div><span class="chev" aria-hidden="true">›</span></a>`;
+      <div class="prog">${track(r)}${curText(r)}</div><span class="chev">${icon('chev')}</span></a>`;
 
   /* ---------- 바이어 상세 ---------- */
   function renderBuyer(id) {
@@ -2390,8 +2636,8 @@
     setPage('check');
     const subs = [['audit', '데이터 점검'], ['log', '작업 로그'], ['report', '사이클 보고']];
     if (!subs.some(([key]) => key === sub)) sub = 'audit';
-    $('#main').innerHTML = `<section class="page-head"><div><h1>점검·보고</h1><p class="lede">시트 데이터 점검(지침 6-2 · 7-1 · 7-2), 메모 시트 작업 로그, 작업 사이클 보고(지침 12).</p></div></section>
-      <nav class="segsm" aria-label="점검·보고" style="justify-self:start">${subs.map(([key, l]) => `<a href="#/check${key === 'audit' ? '' : '/' + key}"${key === sub ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
+    $('#main').innerHTML = `<section class="page-head"><div><h1>데이터 점검</h1><p class="lede">시트 데이터 점검(지침 6-2 · 7-1 · 7-2), 메모 시트 작업 로그, 작업 사이클 보고(지침 12).</p></div></section>
+      <nav class="segsm" aria-label="데이터 점검" style="justify-self:start">${subs.map(([key, l]) => `<a href="#/check${key === 'audit' ? '' : '/' + key}"${key === sub ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
       <div id="checkbody">${({audit: auditHtml, log: logHtml, report: reportHtml})[sub]()}</div>`;
     window.scrollTo(0, 0);
   }
@@ -2509,20 +2755,9 @@
     return `<section class="blk" aria-labelledby="h-fusend"><div class="sendbar">
       <div class="sb-t"><h2 id="h-fusend">팔로우업 발송</h2>
         <p>지금 보낼 수 있는 바이어 <b>${fmt(ready.length)}</b>명 (1차 ${fmt(n1)} · 2차 ${fmt(n2)}) · 원래 콜드메일 스레드에 답장으로 보내고 시트 발송 이력에 자동 기록합니다.</p>${old}</div>
-      <div class="sb-a">${q != null ? `<span class="due" data-tip="Gmail 하루 발송 한도. 받는 사람과 참조(CC)를 모두 셉니다.">오늘 남은 한도 ${fmt(q)}</span>` : ''}
+      <div class="sb-a">${q != null ? `<span class="due" data-tip="Gmail 하루 발송 한도. 받는 사람과 참조(CC)를 모두 셉니다.">남은 발송 한도 ${fmt(q)}</span>` : ''}
         <button class="btn${n1 ? ' btn-primary' : ''}" data-act="fu-bulk" data-step="1"${n1 ? '' : ' disabled'}>1차 팔로우업 ${fmt(n1)}명</button>
         <button class="btn${n2 ? ' btn-primary' : ''}" data-act="fu-bulk" data-step="2"${n2 ? '' : ' disabled'}>2차 팔로우업 ${fmt(n2)}명</button></div></div></section>`;
-  }
-  function sendBlkHtml() {
-    const d = S.data, k = d.summary.kpi;
-    if (!d.gmailOk) return '';
-    const ready = d.rows.filter((r) => r.canSend), p1 = ready.filter((r) => r.prio === 'p1').length;
-    const dr = ready.filter((r) => r.draft).length, q = d.gmail.quota;
-    return `<section class="blk" aria-labelledby="h-send"><div class="sendbar">
-      <div class="sb-t"><h2 id="h-send">${hIcon('send')}콜드메일 발송</h2>
-        <p>발송 대기 <b>${fmt(ready.length)}</b>명(1순위 ${fmt(p1)} · 2순위 ${fmt(ready.length - p1)})${dr ? ` · 그중 임시보관함 초안 ${fmt(dr)}건은 <b>아직 안 보낸</b> 상태` : ''} · 발송 완료 <b>${fmt(k.sent)}</b>명 (Gmail 보낸편지함 기준)${k.sheetOnly ? ` · <a class="link" href="#/check">시트·Gmail 불일치 ${fmt(k.sheetOnly)}명</a>` : ''}${k.canFollow ? ` · <a class="link" href="#/followup">팔로우업 보낼 바이어 ${fmt(k.canFollow)}명</a>` : ''}</p></div>
-      <div class="sb-a">${q != null ? `<span class="due" data-tip="Gmail 하루 발송 한도. 받는 사람과 참조(CC)를 모두 셉니다.">오늘 남은 한도 ${fmt(q)}</span>` : ''}
-        <button class="btn btn-primary" data-act="compose-bulk"${ready.length ? '' : ' disabled'}>받는 사람 골라 보내기</button></div></div></section>`;
   }
   function gmailMailHtml(r) {
     const c = r.c, g = r.gm, first = g && g.sent && g.sent[0];
@@ -2755,7 +2990,8 @@
   }
   function toast(msg, bad) {
     const el = document.createElement('div'); el.className = 'toast' + (bad ? ' bad' : ''); el.textContent = msg;
-    $('#toast').appendChild(el); setTimeout(() => el.remove(), bad ? 5200 : 2200);
+    if (bad) { el.setAttribute('role', 'alert'); const x = document.createElement('button'); x.type = 'button'; x.className = 't-x'; x.textContent = '×'; x.setAttribute('aria-label', '오류 닫기'); x.onclick = () => el.remove(); el.appendChild(x); }
+    $('#toast').appendChild(el); if (!bad) setTimeout(() => el.remove(), 2200);
   }
   function csvCell(v) {
     let s = String(v == null ? '' : v);
@@ -2795,6 +3031,27 @@
     const blk = $('#list-blk');
     if (blk) blk.scrollIntoView({behavior: 'smooth', block: 'start'});
   }
+  // 키보드 이동: G 를 누른 뒤 H 홈 · R 리포트 · P 파이프라인 · F 팔로우업 · D 발굴 · C 점검
+  let gAt = 0;
+  document.addEventListener('keydown', (e) => {
+    if (!S.data || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+    if (e.target.closest && e.target.closest('input,textarea,select,[contenteditable],dialog[open]')) return;
+    const k = String(e.key).toLowerCase();
+    if (e.key === '?') { e.preventDefault(); openHelp(); return; }
+    if (e.key === '/' && $('#f-q')) { e.preventDefault(); $('#f-q').focus(); return; }
+    if (k === 'j' || k === 'k') {
+      const items = [...document.querySelectorAll('#plist .brow, .qg .qr, .fr')];
+      if (!items.length) return;
+      e.preventDefault();
+      const i = items.indexOf(document.activeElement), n = i < 0 ? 0 : Math.max(0, Math.min(items.length - 1, i + (k === 'j' ? 1 : -1)));
+      items[n].focus(); items[n].scrollIntoView({block: 'nearest'});
+      return;
+    }
+    if (k === 'g') { gAt = Date.now(); return; }
+    const to = Date.now() - gAt < 1000 && {h: '#/home', r: '#/report', p: '#/', f: '#/followup', d: '#/discover', c: '#/check'}[k];
+    gAt = 0;
+    if (to) { e.preventDefault(); if (location.hash !== to) location.hash = to; }
+  });
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-act]');
     if (!el) return;
@@ -2802,14 +3059,18 @@
     if (act === 'hu-all') { S.huY = window.scrollY; return; } // 링크 기본 동작으로 이동, 돌아오면 같은 위치
     if (act === 'go') { if (S.page === 'home' || S.page === 'plist') S.back = {hash: curHash(), y: window.scrollY}; return; } // 링크 기본 동작으로 이동
     if (act === 'ph-bm') { e.preventDefault(); toast('이 버튼은 북마크바로 끌어다 놓은 뒤, 필리핀 FDA 조회 화면에서 누르세요', true); return; }
+    if (act === 'skip') { e.preventDefault(); const mn = $('#main'); mn.setAttribute('tabindex', '-1'); mn.focus(); return; } // 본문으로 건너뛰기 (해시 라우팅을 건드리지 않음)
     if (el.tagName === 'A') return;
     switch (act) {
       case 'ph-import': { const ta = $('#ph-paste'); phImport(ta ? ta.value : ''); break; }
       case 'ph-code': copy(phBmCode(hmState().ph.q), '콘솔용 코드를 복사했습니다 · FDA 조회 화면에서 F12 → Console 에 붙여넣으세요'); break;
       case 'ct-copy': copy(el.dataset.v || '', '문구를 복사했습니다'); break;
-      case 'top': if (location.hash && location.hash !== '#/') location.hash = '#/'; else window.scrollTo({top: 0, behavior: 'smooth'}); break;
+      case 'top': if (location.hash !== '#/home') location.hash = '#/home'; else window.scrollTo({top: 0, behavior: 'smooth'}); break;
       case 'reload': reload(false, true); break;
+      case 'help': openHelp(); break;
+      case 'help-close': $('#help').close(); break;
       case 'stage': setFilter({stage: S.f.stage === el.dataset.k ? '' : el.dataset.k}); break;
+      case 'print': window.print(); break;
       case 'prio': setFilter(S.f.prio === el.dataset.k && !S.f.product ? {prio: ''} : {prio: el.dataset.k, product: ''}); break;
       case 'mx': { const on = S.f.prio === el.dataset.p && S.f.product === el.dataset.c; setFilter(on ? {prio: '', product: ''} : {prio: el.dataset.p, product: el.dataset.c}); break; }
       case 'product': S.f.product = el.dataset.v; refreshHome(); break;
@@ -2908,6 +3169,30 @@
       default: break;
     }
   });
+  // 도움말: 단축키 · 우선순위 · 발굴 사이클 정의 (툴팁에만 있던 설명을 한곳에)
+  function openHelp() {
+    const dl = $('#help');
+    if (!dl || dl.open) return;
+    const keys = [['G 다음 H', '홈'], ['G 다음 R', '주간 리포트'], ['G 다음 P', '파이프라인'], ['G 다음 F', '팔로우업'], ['G 다음 D', '바이어 발굴'], ['G 다음 C', '데이터 점검'], ['/', '바이어 검색'], ['J · K', '다음 · 이전 줄'], ['Enter', '열기'], ['?', '이 도움말']];
+    dl.innerHTML = `<div class="dlg-in"><div class="dlg-h"><h2 id="help-t">도움말</h2><button class="btn btn-sm" type="button" data-act="help-close">닫기</button></div>
+      <div class="dlg-b hp">
+        <section><h3>단축키</h3><dl class="hp-k">${keys.map(([a, b]) => `<div><dt>${a.split(' ').map((x) => (/^(다음|·)$/.test(x) ? x : `<kbd>${x}</kbd>`)).join(' ')}</dt><dd>${b}</dd></div>`).join('')}</dl></section>
+        <section><h3>우선순위</h3><dl class="hp-d">${P.PRIORITY.map((p) => `<div><dt>${tierChip(p.k)}${esc(p.title)}</dt><dd>${esc(noRef(p.desc))}</dd></div>`).join('')}</dl></section>
+        <section><h3>발굴 사이클</h3><dl class="hp-d">${P.STAGES.map((st, i) => `<div><dt><span class="hp-n">${i + 1}</span>${esc(st.ko)}</dt><dd>${esc(noRef(st.desc))}</dd></div>`).join('')}</dl></section>
+        <section><h3>숫자 읽는 법</h3><dl class="hp-d">
+          <div><dt>오늘 할 일</dt><dd>홈의 바로 처리 · 승인 후 진행 · 여유 있을 때. 재직 검증·평가처럼 진행 중인 일은 ‘진행 중’에 따로 셉니다.</dd></div>
+          <div><dt>처리 중</dt><dd>발굴 사이클 칸에서, 그 단계에 지금 손댈 일이 있는 사람.</dd></div>
+          <div><dt>유효 바이어</dt><dd>LinkedIn 재직 Verified + Apollo 이메일 Verified + 업무용 주소.</dd></div>
+          <div><dt>전환</dt><dd>앞 단계 인원 중 다음 단계까지 간 비율. 퍼널은 누적입니다.</dd></div>
+          <div><dt>병목</dt><dd>회신을 뺀 단계 중 전환이 가장 낮은 곳(70% 미만일 때만 표시).</dd></div></dl></section>
+        <section><h3>진행 표시</h3>${legendHtml()}</section>
+      </div></div>`;
+    dl.showModal();
+  }
+  // 툴팁 설명을 스크린 리더도 읽도록 (aria-description), 화면이 바뀔 때마다 채웁니다
+  new MutationObserver(() => {
+    document.querySelectorAll('[data-tip]').forEach((el) => { if (el.getAttribute('aria-description') !== el.dataset.tip) el.setAttribute('aria-description', el.dataset.tip); });
+  }).observe(document.body, {childList: true, subtree: true});
   // 진행 표시 툴팁
   const tip = $('#tip');
   document.addEventListener('pointermove', (e) => {
@@ -2921,6 +3206,18 @@
     tip.style.top = Math.max(8, e.clientY - h - 12) + 'px';
   });
   document.addEventListener('scroll', () => { tip.hidden = true; }, true);
+  // 키보드·터치로도 툴팁이 보이도록: 초점이 가면 그 요소 위에 띄움
+  document.addEventListener('focusin', (e) => {
+    const el = e.target.closest && e.target.closest('[data-tip]');
+    if (!el || !el.matches(':focus-visible')) return;
+    const host = el.closest('dialog[open]') || document.body;
+    if (tip.parentNode !== host) host.appendChild(tip);
+    tip.textContent = el.dataset.tip; tip.hidden = false;
+    const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8)) + 'px';
+    tip.style.top = Math.max(8, r.top - h - 8) + 'px';
+  });
+  document.addEventListener('focusout', () => { tip.hidden = true; });
   // 상시 Gmail 대조: 화면이 보이는 동안 10분마다, 다른 창에서 돌아왔을 때 10분이 지났으면 Gmail을 새로 읽습니다(저장본 아님).
   // 메일 쓰기 창이 열려 있으면 건너뜁니다.
   const AUTO_SYNC_MS = 10 * 60e3;
@@ -2930,7 +3227,12 @@
   };
   document.addEventListener('visibilitychange', autoSync);
   setInterval(autoSync, 60e3);
-  window.addEventListener('hashchange', route);
+  // 주소가 바뀌면 새 화면 제목으로 초점을 옮겨 키보드·스크린 리더가 바뀐 화면을 알 수 있게 (필터만 바뀐 경우는 제외)
+  window.addEventListener('hashchange', () => {
+    route();
+    const h = $('#main h1');
+    if (h && !/^#\/(s|a)\//.test(location.hash)) { h.setAttribute('tabindex', '-1'); h.focus({preventScroll: true}); }
+  });
   window.addEventListener('resize', () => { clearTimeout(S.fitT); S.fitT = setTimeout(() => { if (S.page === 'buyer') fitTeam(); }, 150); });
 
   /* ---------- 불러오기·로그인 ---------- */
@@ -2949,7 +3251,8 @@
   async function reload(quiet, fresh) {
     if (!S.creds || S.loading) return;
     S.loading = true;
-    const btn = $('#reload-btn'); btn.disabled = true;
+    const btn = $('#reload-btn'), html0 = btn.innerHTML; btn.disabled = true; btn.setAttribute('aria-busy', 'true');
+    btn.innerHTML = '<span class="spin"></span><span class="long">불러오는 중</span><span class="short">불러오는 중</span>';
     document.querySelectorAll('.gm-sync button').forEach((b) => { b.disabled = true; b.innerHTML = '<span class="spin"></span> 읽는 중'; });
     try {
       S.data = await fetchData(S.creds.ep, S.creds.code, fresh); S.loadedAt = Date.now();
@@ -2957,7 +3260,7 @@
       if (!quiet) toast('시트와 Gmail을 새로 불러왔습니다');
     } catch (e) { toast(e.message || String(e), true); }
     finally {
-      S.loading = false; btn.disabled = false;
+      S.loading = false; btn.disabled = false; btn.removeAttribute('aria-busy'); btn.innerHTML = html0;
       document.querySelectorAll('.gm-sync button').forEach((b) => { b.disabled = false; b.textContent = 'Gmail 다시 읽기'; });
     }
   }
