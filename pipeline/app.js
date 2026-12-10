@@ -991,7 +991,7 @@
   const webSearch = (person, company) => 'https://www.google.com/search?q=' + encodeURIComponent(person + ' ' + (coName(company) || company));
 
   // 회사만 적힌 바이어 행(담당자 찾기 전): Apollo 회사 검색·수입 자료로 넣은 회사. 회사 소개 문구로 출처를 읽습니다.
-  const DISC_SRC = [['apollo', 'Apollo', /apollo/i], ['hunter', 'Hunter', /Hunter Discover/], ['sial', 'SIAL', /SIAL/], ['hmrc', 'HMRC (영국)', /HMRC|UK Trade/i], ['cid', 'CID (캐나다)', /ISED|CID/], ['dian', 'DIAN (콜롬비아)', /DIAN/],
+  const DISC_SRC = [['kotra', 'KOTRA', /KOTRA SNS/], ['ksure', 'K-SURE', /K-SURE/], ['apollo', 'Apollo', /apollo/i], ['hunter', 'Hunter', /Hunter Discover/], ['sial', 'SIAL', /SIAL/], ['hmrc', 'HMRC (영국)', /HMRC|UK Trade/i], ['cid', 'CID (캐나다)', /ISED|CID/], ['dian', 'DIAN (콜롬비아)', /DIAN/],
     ['uy', 'DUA (우루과이)', /DUA|우루과이/], ['tw', 'TFDA (대만)', /TFDA/], ['jp', 'MHLW (일본)', /후생노동성|MHLW/], ['hk', 'FEHD (홍콩)', /FEHD/], ['ph', 'FDA (필리핀)', /필리핀.*FDA|FDA 등록/], ['au', 'FSANZ (호주)', /FSANZ/]];
   const discSrc = (r) => (DISC_SRC.find((x) => x[2].test(r.intro || '')) || ['etc', '기타'])[0];
   const discoveredRows = () => (S.data ? S.data.rows.filter((r) => r.company && !String(r.name || '').trim()) : []);
@@ -1091,7 +1091,7 @@
   const adCountry = (place) => String(place || '').split(',').pop().trim();
   const adPlain = (n) => String(n || '').replace(/\s*\(.*?\)\s*/g, ' ').trim();
   function adState() {
-    if (!S.ad) S.ad = {mode: 'company', q: '', country: '', roles: 'buy', size: '', prods: [], domain: '', people: null, orgs: null, hu: null, eng: 'hunter', ind: 'importer', loading: false, err: '', errCode: '', busy: {}, reg: [], auto: false};
+    if (!S.ad) S.ad = {mode: 'company', q: '', country: '', roles: 'buy', size: '', prods: [], domain: '', people: null, orgs: null, hu: null, eng: 'hunter', ind: 'importer', ksCtry: '450', ksInd: 'food', ks: null, ktCtry: '', ktScope: 'food', kt: null, loading: false, err: '', errCode: '', busy: {}, reg: [], auto: false};
     return S.ad;
   }
   // 시트에 이미 있는 회사·사람: 회사 키별 행, Apollo ID별 행
@@ -1105,7 +1105,7 @@
   // 품목·예시 칩 여러 개 고르기: 검색어는 쉼표로 묶은 단어 목록이고, 칩을 누르면 그 단어를 넣거나 뺍니다
   const adTerms = (q) => String(q || '').split(/\s*[,，]\s*/).map((w) => w.trim()).filter(Boolean);
   const adHas = (q, w) => adTerms(q).some((x) => x.toLowerCase() === w.toLowerCase());
-  const adProdTerms = (k, mode) => adTerms(AD_PROD[k][mode === 'people' ? 0 : 1]);
+  const adProdTerms = (k, mode) => { const e = mode !== 'people' && adState().eng; return adTerms(e === 'ksure' ? KS_PROD[k] : e === 'kotra' ? KT_PROD[k] : AD_PROD[k][mode === 'people' ? 0 : 1]); };
   function adToggle(a, add, terms, keep) {
     let cur = adTerms(a.q);
     if (add) terms.forEach((w) => { if (!cur.some((x) => x.toLowerCase() === w.toLowerCase())) cur.push(w); });
@@ -1120,6 +1120,8 @@
     const a = adState(), people = a.mode === 'people', hunter = !people && a.eng === 'hunter';
     if (a.loading) return;
     if (hunter) return huSearch();
+    if (!people && a.eng === 'ksure') return ksSearch();
+    if (!people && a.eng === 'kotra') return ktSearch();
     if (!a.q.trim() && !(people && a.domain)) return toast(people ? '찾을 바이어 특징이나 품목을 적어 주세요' : '찾을 회사 특징을 적어 주세요', true);
     const page = more ? ((people ? a.people : a.orgs) || {}).page + 1 || 1 : 1;
     if (!people) {
@@ -1211,13 +1213,13 @@
     });
     return [...m.values()];
   }
-  // 회사 저장: 바이어 탭에 회사만 적힌 행(담당자 찾기 전). item.src 가 'hunter' 면 Hunter 출처로 남깁니다
+  // 회사 저장: 바이어 탭에 회사만 적힌 행(담당자 찾기 전). item.src 가 'hunter'·'ksure' 면 그 출처로 남깁니다
   async function adSaveCo(item, key) {
     const h = hmState(), a = adState();
     if (!h.sheet) return toast('저장할 바이어 탭을 먼저 고르세요', true);
     a.busy[key] = true; renderDiscover();
     try {
-      const r = await apiPost({action: 'addCompanies', source: item.src === 'hunter' ? 'hunter' : 'apollo', target: 'buyers', sheet: h.sheet, items: [item]}, '시트에 들어갔는지 시트에서 확인해 주세요.');
+      const r = await apiPost({action: 'addCompanies', source: ['hunter', 'ksure', 'kotra'].includes(item.src) ? item.src : 'apollo', target: 'buyers', sheet: h.sheet, items: [item]}, '시트에 들어갔는지 시트에서 확인해 주세요.');
       const x = r.results[0] || {};
       toast(x.ok ? `${P.shortLabel(r.sheet)} 탭에 “${item.name}” 저장` : x.message || '저장하지 않았습니다', !x.ok);
       await reload(true);
@@ -1367,36 +1369,281 @@
     rd.readAsText(file);
   }
 
+  /* ---------- K-SURE 바이어 검색 (v24, 공공데이터포털 무료) ----------
+     한국무역보험공사가 가진 해외 바이어(바이어명·업종·품목)를 나라(필수)·업종코드·품목 단어로 찾습니다. 찾은 바이어는 시트 숨김 탭(DB)에 쌓입니다.
+     나라·업종 코드는 사용자가 준 '바이어_검색_코드집.xlsx'(국가·업종 4 Level)에서 옮겼습니다. */
+  const KS_CTRY = [["627","가나"],["625","가봉"],["534","가이아나"],["626","감비아"],["532","과달루프"],["530","과테말라"],["125","괌"],["531","그레나다"],["327","그리스"],["329","그린랜드"],["628","기니"],["629","기니비사우"],["652","나미비아"],["582","나바사섬"],["720","나우루"],["651","나이지리아"],["609","남수단"],["657","남아프리카공화국"],["741","남조지아.남샌드위치군도"],["349","네덜란드"],["155","네팔"],["350","노르웨이"],["745","노포크 아일랜드"],["703","뉴질랜드"],["704","뉴칼레도니아"],["768","니우에"],["650","니제르"],["552","니카라과"],["120","대만"],["317","덴마크"],["521","도미니카 연방"],["520","도미니카공화국"],["325","독일"],["782","동티모르"],["145","라오스"],["636","라이베리아"],["339","라트비아"],["361","러시아"],["240","레바논"],["635","레소토"],["655","레위니옹"],["353","루마니아"],["340","룩셈부르크"],["659","르완다"],["637","리비아"],["341","리투아니아"],["338","리히텐슈타인"],["638","마다가스카르"],["766","마샬군도"],["647","마요뜨"],["150","마카오"],["641","말라위"],["151","말레이시아"],["642","말리"],["547","말티니크"],["335","맨섬"],["550","멕시코"],["347","모나코"],["645","모로코"],["644","모리셔스"],["643","모리타니아"],["646","모잠비크"],["375","몬테네그로"],["548","몬트세라트"],["346","몰도바"],["152","몰디브"],["345","몰타"],["154","몽골"],["450","미국"],["581","미국령 버진군도"],["761","미국령 사모아"],["117","미얀마"],["713","미크로네시아"],["772","바누아투"],["210","바레인"],["508","바베이도스"],["362","바티칸"],["507","바하마"],["115","방글라데시"],["509","버뮤다"],["580","베네수엘라"],["605","베넹"],["176","베트남"],["315","벨기에"],["316","벨라루스"],["512","벨리즈"],["313","보스니아-헤르체코비나"],["606","보츠와나"],["510","볼리비아"],["607","부룬디"],["623","부르키나파소"],["116","부탄"],["153","북마리아나 군도"],["343","북마케도니아"],["104","북한"],["314","불가리아"],["511","브라질"],["118","브루나이"],["760","사모아"],["255","사우디아라비아"],["215","사이프러스"],["354","산 마리노"],["666","상투메프린시페"],["667","세네갈"],["356","세르비아"],["668","세이셸"],["566","세인트 루시아"],["571","세인트 빈센트 그레나딘"],["563","세인트 키츠 네비스"],["490","세인트 피에르 미켈론"],["675","세인트헬레나"],["670","소말리아"],["740","솔로몬제도"],["673","수단"],["570","수리남"],["175","스리랑카"],["372","스발바르"],["357","스웨덴"],["358","스위스"],["355","스페인"],["319","슬로바키아"],["370","슬로베니아"],["259","시리아"],["669","시에라리온"],["171","싱가포르"],["280","아랍에미리트 연합"],["505","아루바"],["306","아르메니아"],["503","아르헨티나"],["330","아이슬란드"],["540","아이티"],["331","아일랜드"],["307","아제르바이잔"],["110","아프가니스탄"],["310","안도라"],["371","알랜드아일랜드"],["305","알바니아"],["602","알제리"],["603","앙골라"],["504","앤티가 바부다"],["501","앵귈라"],["621","에리트리아"],["674","에스와티니"],["322","에스토니아"],["525","에콰도르"],["620","에티오피아"],["527","엘살바도르"],["360","영국"],["506","영국령 버진군도"],["137","영국령 인도양지역"],["285","예멘"],["245","오만"],["311","오스트리아"],["542","온두라스"],["230","요르단"],["687","우간다"],["575","우루과이"],["367","우즈베키스탄"],["366","우크라이나"],["774","월리스푸투나제도"],["221","이라크"],["220","이란"],["223","이스라엘"],["618","이집트"],["332","이탈리아"],["135","인도"],["136","인도네시아"],["140","일본"],["544","자메이카"],["692","잠비아"],["619","적도기니"],["323","조지아"],["121","중국"],["613","중앙아프리카공화국"],["617","지부티"],["326","지브랄타"],["694","짐바브웨"],["368","차넬군도(건지)"],["363","차넬군도(저지)"],["614","차드"],["318","체코"],["516","칠레"],["611","카나리 군도"],["610","카메룬"],["612","카보베르데"],["333","카자흐스탄"],["250","카타르"],["181","캄보디아"],["410","캐나다"],["630","케냐"],["513","케이만군도"],["608","코모로"],["376","코소보"],["518","코스타리카"],["744","코코스 군도"],["616","코트디부아르"],["517","콜롬비아"],["615","콩고"],["691","콩고민주공화국"],["519","쿠바"],["235","쿠웨이트"],["763","쿡제도"],["12","퀴라소"],["312","크로아티아"],["743","크리스마스섬"],["334","키르기즈공화국"],["765","키리바시"],["364","타지키스탄"],["690","탄자니아"],["180","태국"],["573","터크스 카이코스군도"],["680","토고"],["770","토켈라우"],["755","통가"],["365","투르크메니스탄"],["762","투발루"],["681","튀니지"],["275","튀르키예(구 터키)"],["572","트리니다드토바고"],["557","파나마"],["558","파라과이"],["160","파키스탄"],["732","파푸아뉴기니"],["730","팔라우"],["248","팔레스타인"],["781","페로군도"],["560","페루"],["352","포르투갈"],["528","포클랜드군도"],["351","폴란드"],["562","푸에르토리코"],["321","프랑스"],["709","프랑스령 극남군도"],["529","프랑스령 기아나"],["13","프랑스령 생마르탱"],["711","프랑스령 폴리네시아"],["702","피지"],["769","피트케안군도"],["320","핀란드"],["165","필리핀"],["712","허드섬"],["328","헝가리"],["701","호주"],["130","홍콩"]];
+  const KS_IND_ALL = [["식료품 제조업",[["10110","도축업"],["10111","육류 도축업(가금류 제외)"],["10112","가금류 도축업"],["10121","가금류 가공 및 저장 처리업"],["10122","육류 포장육 및 냉동육 가공업 (가금류 제외)"],["10129","육류 기타 가공 및 저장처리업 (가금류 제외)"],["10211","수산동물 훈제, 조리 및 유사 조제식품 제조업"],["10212","수산동물 건조 및 염장품 제조업"],["10213","수산동물 냉동품 제조업"],["10219","기타 수산동물 가공 및 저장 처리업"],["10220","수산식물 가공 및 저장 처리업"],["10301","김치류 제조업"],["10302","과실 및 그 외 채소 절임식품 제조업"],["10309","기타 과실ㆍ채소 가공 및 저장 처리업"],["10401","동물성 유지 제조업"],["10402","식물성 유지 제조업"],["10403","식용 정제유 및 가공유 제조업"],["10411","동물성 유지 제조업"],["10412","식물성 유지 제조업"],["10413","식용 정제유 및 가공유 제조업"],["10421","액상시유 및 기타 낙농제품 제조업"],["10422","아이스크림 및 기타 식용빙과류 제조업"],["10501","액상시유 및 기타 낙농제품 제조업"],["10502","아이스크림 및 기타 식용빙과류 제조업"],["10511","곡물 도정업"],["10512","곡물 제분업"],["10513","곡물 혼합분말 및 반죽 제조업"],["10519","기타 곡물 가공품 제조업"],["10520","전분제품 및 당류 제조업"],["10601","떡류 제조업"],["10602","빵류 제조업"],["10603","과자류 및 코코아 제품 제조업"],["10611","곡물 도정업"],["10612","곡물 제분업"],["10613","곡물 혼합분말 및 반죽 제조업"],["10619","기타 곡물 가공품 제조업"],["10620","전분제품 및 당류 제조업"],["10701","도시락류 제조업"],["10709","기타 식사용 가공처리 조리식품 제조업"],["10711","떡류 제조업"],["10712","빵류 제조업"],["10713","과자류 및 코코아 제품 제조업"],["10720","설탕 제조업"],["10730","면류, 마카로니 및 유사식품 제조업"],["10741","식초, 발효 및 화학 조미료 제조업"],["10742","천연 및 혼합조제 조미료 제조업"],["10743","장류 제조업"],["10749","기타 식품 첨가물 제조업"],["10751","도시락류 제조업"],["10759","기타 식사용 가공처리 조리식품 제조업"],["10791","커피 가공업"],["10792","차류 가공업"],["10793","수프 및 균질화식품 제조업"],["10794","두부 및 유사식품 제조업"],["10795","인삼식품 제조업"],["10796","건강보조용 액화식품 제조업"],["10797","건강기능식품 제조업"],["10798","도시락 및 식사용 조리식품 제조업"],["10799","그 외 기타 식료품 제조업"],["10800","동물용 사료 및 조제식품 제조업"],["10801","배합 사료 제조업"],["10802","단미 사료 및 기타 사료 제조업"],["10810","설탕 제조업"],["10820","면류, 마카로니 및 유사식품 제조업"],["10831","식초, 발효 및 화학 조미료 제조업"],["10832","천연 및 혼합조제 조미료 제조업"],["10833","장류 제조업"],["10839","기타 식품 첨가물 제조업"],["10891","커피 가공업"],["10892","차류 가공업"],["10893","수프 및 균질화식품 제조업"],["10894","두부 및 유사식품 제조업"],["10895","인삼식품 제조업"],["10896","건강보조용 액화식품 제조업"],["10897","건강기능식품 제조업"],["10899","그 외 기타 식료품 제조업"],["10901","반려동물용 사료 제조업"],["10902","배합 사료 제조업"],["10903","단미 사료 및 기타 사료 제조업"]]],["음료 제조업",[["11111","탁주 및 약주 제조업"],["11112","맥아 및 맥주 제조업"],["11113","맥아 및 맥주 제조업"],["11119","발효주 제조업"],["11121","주정 제조업"],["11122","소주 제조업"],["11129","기타 증류주 및 합성주 제조업"],["11201","얼음 제조업"],["11202","생수 생산업"],["11209","기타 비알코올 음료 제조업"]]],["도매·상품 중개업",[["46201","곡물 및 유지작물 도매업"],["46202","종자 및 묘목 도매업"],["46203","사료 도매업"],["46204","화훼류 및 식물 도매업"],["46205","육지동물 및 반려동물 도매업"],["46209","기타 산업용 농산물 도매업"],["46311","과실류 도매업"],["46312","채소류, 서류 및 향신작물류 도매업"],["46313","육류 도매업"],["46314","건어물 및 젓갈류 도매업"],["46315","신선, 냉동 및 기타 수산물 도매업"],["46319","기타 신선식품 및 단순 가공식품 도매업"],["46321","육류 가공식품 도매업"],["46322","수산물 가공식품 도매업"],["46323","빵류, 과자류, 당류, 초콜릿 도매업"],["46324","낙농품 및 동.식물성 유지 도매업"],["46325","커피 및 차류 도매업"],["46326","조미료 도매업"],["46329","기타 가공식품 도매업"],["46331","주류 도매업"],["46332","비알코올음료 도매업"],["46333","담배 도매업"],["46800","상품 종합 도매업"]]],["소매업",[["47111","백화점"],["47112","대형 마트"],["47119","기타 대형 종합 소매업"],["47121","슈퍼마켓"],["47122","체인화 편의점"],["47129","기타 음ㆍ식료품 위주 종합 소매업"],["47130","면세점"],["47190","그 외 기타 종합 소매업"],["47211","곡물, 곡분 및 가축 사료 소매업"],["47212","육류 소매업"],["47213","건어물 및 젓갈류 소매업"],["47214","신선, 냉동 및 기타 수산물 소매업"],["47215","채소, 과실 및 뿌리작물 소매업"],["47216","빵류, 과자류 및 당류 소매업"],["47217","건강보조식품 소매업"],["47218","조리 반찬류 소매업"],["47219","기타 신선식품 및 단순 가공식품 소매업"],["47221","빵류, 과자류 및 당류 소매업"],["47222","건강보조식품 소매업"],["47223","조리 반찬류 소매업"],["47229","기타 가공식품 소매업"],["47231","음료 소매업"],["47232","담배 소매업"]]],["음식점·주점업",[["56111","한식 일반 음식점업"],["56112","한식 면요리 전문점"],["56113","한식 육류요리 전문점"],["56114","한식 해산물요리 전문점"],["56119","기타 외국식 음식점업"],["56120","기관구내식당업"],["56121","중식 음식점업"],["56122","일식 음식점업"],["56123","서양식 음식점업"],["56129","기타 외국식 음식점업"],["56130","기관 구내식당업"],["56131","출장 음식 서비스업"],["56132","이동 음식업"],["56141","출장 음식 서비스업"],["56142","이동 음식점업"],["56150","제과점업"],["56161","피자, 햄버거, 샌드위치 및 유사 음식점업"],["56162","치킨 전문점"],["56191","김밥 및 기타 간이 음식점업"],["56192","피자, 햄버거, 샌드위치 및 유사 음식점업"],["56193","치킨 전문점"],["56194","김밥 및 기타 간이 음식점업"],["56199","간이음식 포장 판매 전문점"],["56211","일반 유흥주점업"],["56212","무도 유흥주점업"],["56213","생맥주 전문점"],["56219","기타 주점업"],["56220","비알콜 음료점업"],["56221","커피 전문점"],["56229","기타 비알코올 음료점업"]]]];
+  // 주요 나라(먼저 보임)와, 저장할 때 시트에 영어 나라 이름으로 적기 위한 표
+  const KS_TOP = ['450', '410', '360', '325', '321', '349', '315', '355', '332', '351', '357', '701', '703', '140', '120', '130', '171', '165', '151', '176', '180', '136', '121', '135', '280', '255', '550', '517', '516', '575', '511'];
+  const KS_EN = Object.fromEntries(AD_COUNTRIES.filter(([k]) => k).map(([en, ko]) => [ko, en]).concat([['아랍에미리트 연합', 'United Arab Emirates'], ['중국', 'China'], ['인도', 'India']]));
+  const KS_NM = Object.fromEntries(KS_CTRY);
+  // 락토코리아 추천 업종 (서버 KS_FOOD 와 같은 묶음, 'food' 로 한 번에 찾음)
+  const KS_REC = [['46329', '기타 가공식품 도매업'], ['46326', '조미료 도매업'], ['46201', '곡물 및 유지작물 도매업'], ['46322', '수산물 가공식품 도매업'], ['46102', '음·식료품 중개업'],
+    ['47121', '슈퍼마켓'], ['47129', '음·식료품 위주 종합 소매업'], ['10513', '곡물 혼합분말 및 반죽 제조업'], ['10512', '곡물 제분업'], ['10519', '기타 곡물 가공품 제조업'],
+    ['10832', '천연 및 혼합조제 조미료 제조업'], ['10709', '기타 식사용 가공처리 조리식품 제조업'], ['10899', '그 외 기타 식료품 제조업'], ['10820', '면류 제조업'], ['10301', '김치류 제조업']];
+  const KS_INDNM = Object.fromEntries([].concat(...KS_IND_ALL.map(([, l]) => l)).concat(KS_REC));
+  // 품목 칩: K-SURE 품목명(영어·한글 부분 일치)에 넣을 단어
+  const KS_PROD = {kimchi: 'kimchi, korean food', pancake: 'flour mix, korean food', tempura: 'batter, flour mix', chicken: 'batter, breading, flour mix'};
+  const KS_EX = ['food', 'grocery', 'flour', 'noodle', 'sauce', '식품'];
+  const KS_WEB = 'https://ksight.ksure.or.kr/find-buyer';
+  const ksCtryNm = (c) => KS_NM[c] || c;
+  function ksCtrySel(v) {
+    const top = KS_TOP.filter((c) => KS_NM[c]).map((c) => `<option value="${c}"${c === v ? ' selected' : ''}>${esc(KS_NM[c])}</option>`).join('');
+    const all = KS_CTRY.map(([c, n]) => `<option value="${c}"${c === v && !KS_TOP.includes(c) ? ' selected' : ''}>${esc(n)}</option>`).join('');
+    return `<label class="ask-sel"><span class="sr">나라</span><select id="ks-ctry" aria-label="나라 (K-SURE 국가코드)"><optgroup label="주요 나라">${top}</optgroup><optgroup label="모든 나라 (가나다순)">${all}</optgroup></select></label>`;
+  }
+  function ksIndSel(v) {
+    const o = (k, l) => `<option value="${k}"${k === v ? ' selected' : ''}>${esc(l)}</option>`;
+    return `<label class="ask-sel"><span class="sr">업종</span><select id="ks-ind" aria-label="업종 (K-SURE 업종코드)">${o('food', '락토 추천 업종 전체')}${o('', '업종 상관없음 (품목 단어로)')}
+      <optgroup label="락토 추천 업종">${KS_REC.map(([k, l]) => o(k, `${l} · ${k}`)).join('')}</optgroup>
+      ${KS_IND_ALL.map(([g, list]) => `<optgroup label="${esc(g)}">${list.map(([k, l]) => o(k, `${l} · ${k}`)).join('')}</optgroup>`).join('')}</select></label>`;
+  }
+  async function ksSearch() {
+    const a = adState();
+    if (!a.ksCtry) return toast('나라를 골라 주세요', true);
+    if (!a.ksInd && !a.q.trim()) return toast('업종을 고르거나 품목 단어를 적어 주세요', true);
+    a.loading = true; a.err = ''; a.errCode = ''; renderDiscover();
+    try {
+      const r = await apiGet({action: 'ksure', ctry: a.ksCtry, ind: a.ksInd, q: a.q.trim()});
+      a.ks = r; a.ksF = {q: '', ind: '', fresh: false};
+      if (S.data.api) S.data.api.ksureDb = r.db;
+      toast(r.source === 'db' ? `포털 대신 저장된 DB에서 ${fmt(r.list.length)}곳을 찾았습니다` : r.list.length ? `바이어 ${fmt(r.list.length)}곳 · 무료${r.stored ? ` · DB에 새로 ${fmt(r.stored)}곳 저장` : ''}` : '조건에 맞는 바이어가 없습니다', !r.list.length);
+    } catch (e) { a.err = e.message || String(e); a.errCode = e.code || ''; }
+    a.loading = false;
+    if (S.page === 'discover') renderDiscover();
+  }
+  async function ksSaveKey(el) {
+    const box = el.closest('.ch-key'), inp = box && box.querySelector('.ch-keyin'), key = inp ? inp.value.trim() : '';
+    if (!key) return toast('인증키를 붙여 넣어 주세요', true);
+    el.disabled = true; el.textContent = '확인 중…';
+    try {
+      const r = await apiPost({action: 'setKsureKey', key}, '잠시 뒤 다시 열어 확인해 주세요.');
+      if (inp) inp.value = '';
+      S.data.api.ksureKey = true;
+      toast(r.buyer && r.pay ? '인증키를 확인하고 저장했습니다 (바이어 검색·수출결제정보)' : `인증키를 저장했습니다. ${r.note || ''}`, !r.buyer);
+      renderDiscover();
+    } catch (e) { toast(e.message || String(e), true); el.disabled = false; el.textContent = '저장'; }
+  }
+  const ksKeyForm = () => `<div class="ch-key"><p class="sub"><b>공공데이터포털 인증키</b>를 한 번 넣으면 팀 화면에서 K-SURE 바이어를 찾습니다. 무료이고, 키는 서버에만 저장됩니다.</p>
+    <details class="more-d"><summary>키 받는 법 (약 3분)</summary><ol class="ch-steps"><li><a class="link" href="https://www.data.go.kr" target="_blank" rel="noopener noreferrer">공공데이터포털 ↗</a>에 로그인합니다.</li>
+      <li><a class="link" href="https://www.data.go.kr/data/15144480/openapi.do" target="_blank" rel="noopener noreferrer">한국무역보험공사_바이어 검색 ↗</a>과 <a class="link" href="https://www.data.go.kr/data/15144259/openapi.do" target="_blank" rel="noopener noreferrer">수출결제정보 ↗</a>에서 각각 <b>활용신청</b>(자동 승인, 반영까지 최대 1시간)</li>
+      <li>마이페이지 → 데이터 활용 → 인증키의 <b>일반 인증키</b>를 복사해 아래 칸에 붙여 넣고 저장</li></ol></details>
+    <div class="ch-keyrow"><input type="password" class="hm-in ch-keyin" autocomplete="off" spellcheck="false" placeholder="공공데이터포털 일반 인증키" aria-label="공공데이터포털 인증키"><button class="btn btn-primary btn-sm" type="button" data-act="ks-key">저장</button></div></div>`;
+  // DB 모으기: 고른 나라(one) 또는 주요 나라 전체의 추천 업종 바이어를 숨김 탭에 쌓습니다. 서버가 약 4분씩 돌고 next 로 이어서 부릅니다
+  async function ksCollect(all) {
+    const a = adState();
+    if (a.ksCol) return;
+    const ctrys = all ? KS_TOP.slice() : [a.ksCtry];
+    const n = ctrys.length * KS_REC.length;
+    if (!confirm(`${all ? `주요 ${ctrys.length}개 나라` : ksCtryNm(a.ksCtry)}의 락토 추천 업종 바이어를 모두 받아 시트 숨김 탭(_KSURE 바이어(자동))에 쌓습니다.\n\n무료이지만 공공데이터포털 호출을 약 ${fmt(n)}번 이상 씁니다(개발계정은 하루 호출 한도가 있음).${all ? '\n몇 분 걸리고, 이 화면을 열어 둔 동안 이어서 모읍니다.' : ''}\n\n모을까요?`)) return;
+    a.ksCol = {done: 0, total: ctrys.length, added: 0, found: 0}; renderDiscover();
+    let from = 0;
+    try {
+      for (;;) {
+        const r = await apiPost({action: 'ksureCollect', ctrys, from}, '숨김 탭에 들어갔는지 시트에서 확인해 주세요.');
+        a.ksCol.done = r.next; a.ksCol.added += r.added; a.ksCol.found += r.found;
+        if (S.data.api) S.data.api.ksureDb = r.db;
+        if (S.page === 'discover') renderDiscover();
+        if (r.done || r.next <= from) break;
+        from = r.next;
+      }
+      toast(`DB 모으기 끝 · ${fmt(a.ksCol.found)}곳 확인, 새로 ${fmt(a.ksCol.added)}곳 저장 (DB ${fmt((S.data.api || {}).ksureDb || 0)}곳)`);
+    } catch (e) { toast(e.message || String(e), true); }
+    a.ksCol = null;
+    if (S.page === 'discover') renderDiscover();
+  }
+  const ksPct = (v) => (v == null || !isFinite(v) ? '—' : (Math.round(v * 10) / 10).toLocaleString('ko-KR'));
+  function ksPayHtml(r) {
+    const p = r.pay;
+    if (!p) return '';
+    const where = `${ksCtryNm(r.ctry)}${p.ind ? ' · ' + esc(KS_INDNM[p.ind] || p.ind) : ' · 전체 업종'}`;
+    if (p.error) return `<p class="sub muted">수출결제정보: ${esc(p.error)}</p>`;
+    if (p.none) return `<p class="sub muted">수출결제정보: ${where} 자료가 없습니다.</p>`;
+    const bars = (list) => list.slice(0, 4).map((g) => `<div class="ks-bar"><span>${esc(g.nm)}</span><span class="bar"><i style="width:${Math.max(2, Math.min(100, g.pct))}%"></i></span><b>${ksPct(g.pct)}%</b></div>`).join('');
+    const trend = (p.lateTrend || []).filter((y) => isFinite(y.v)).map((y) => `${esc(y.y)} ${ksPct(y.v)}%`).join(' → ');
+    return `<details class="ks-pay" open><summary><b>수출결제정보</b> <span class="sub">${where} · ${esc(p.year)}년 · K-SURE 실제 결제 기록 통계 (회사별 아님)</span></summary>
+      <div class="ks-pay-b"><div class="ks-kpi"><span>평균 결제기간</span><b>${ksPct(p.avgDays)}일</b></div><div class="ks-kpi"><span>연체율</span><b>${ksPct(p.lateRate)}%</b></div><div class="ks-kpi"><span>평균 연체기간</span><b>${ksPct(p.lateDays)}일</b></div>
+      <div class="ks-bars"><span class="sub">결제조건</span>${bars(p.terms || []) || '<span class="sub muted">자료 없음</span>'}</div><div class="ks-bars"><span class="sub">결제기간</span>${bars(p.periods || []) || '<span class="sub muted">자료 없음</span>'}</div></div>
+      ${trend ? `<p class="sub muted">연체율 추이: ${trend}${p.updated ? ` · 기준 ${esc(p.updated)}` : ''}</p>` : ''}</details>`;
+  }
+  function adKsRes() {
+    const a = adState(), r = a.ks;
+    if (!r) return '';
+    const ix = adIndex(), f = a.ksF || (a.ksF = {q: '', ind: '', fresh: false});
+    const inds = new Map();
+    r.list.forEach((o) => { const k = o.ind || '업종 없음'; inds.set(k, (inds.get(k) || 0) + 1); });
+    const fq = f.q.trim().toLowerCase();
+    const list = r.list.filter((o) => (!f.ind || (o.ind || '업종 없음') === f.ind) && (!fq || (o.name + ' ' + o.prod).toLowerCase().includes(fq)) && (!f.fresh || !ix.co(o.name).length));
+    const g = pageOf('ks', list, r);
+    const en = KS_EN[ksCtryNm(r.ctry)] || '';
+    const cards = g.items.map((o) => {
+      const rows = ix.co(o.name), country = KS_EN[o.ctryNm] || o.ctryNm || en || ksCtryNm(r.ctry);
+      const item = {src: 'ksure', name: o.name, country, no: o.no, ind: o.ind, prod: o.prod, recommend: adRec()};
+      const ck = 'c:' + adKey(o.name), i = adReg(item), busy = adBusy(ck);
+      const gq = 'https://www.google.com/search?q=' + encodeURIComponent(`"${o.name}" ${KS_EN[o.ctryNm] || o.ctryNm || ''}`.trim());
+      return `<article class="adc${rows.length ? ' saved' : ''}"><div class="adc-h">
+        <div class="adc-s">${rows.length ? adSavedPill(rows) : `<button class="btn btn-sm btn-primary" type="button" data-act="ad-co" data-i="${i}"${busy ? ' disabled' : ''}>${busy ? '<span class="spin"></span>' : '저장'}</button>`}</div>
+        <div class="adc-t"><b>${esc(o.name)}</b><span class="sub">${[esc(o.ctryNm || ksCtryNm(r.ctry)), o.ind ? esc(o.ind) : '', o.no ? `<span class="muted" data-tip="K-SURE 바이어 번호(대상자번호)">No. ${esc(o.no)}</span>` : ''].filter(Boolean).join(' · ')}</span>
+          ${o.prod ? `<span class="adc-d">품목: ${esc(o.prod)}</span>` : ''}</div>
+        <div class="adc-a"><a class="link" href="${liSearch(o.name)}" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a><a class="link" href="${gq}" target="_blank" rel="noopener noreferrer">Google ↗</a></div></div></article>`;
+    }).join('');
+    const indOpts = [...inds.entries()].sort((x, y) => y[1] - x[1]).map(([k, n]) => `<option value="${esc(k)}"${k === f.ind ? ' selected' : ''}>${esc(k)} (${fmt(n)})</option>`).join('');
+    const cond = [ksCtryNm(r.ctry), r.ind === 'food' ? '락토 추천 업종' : r.ind ? (KS_INDNM[r.ind] || r.ind) : '', (r.words || []).join(', ')].filter(Boolean).map(esc).join(' · ');
+    const src = r.source === 'db' ? `<span class="pill warn" data-tip="${esc(r.apiErr || '')}">포털 대신 저장된 DB에서 찾음</span>` : `K-SURE 전체 ${fmt(r.total)}건 → 바이어 ${fmt(r.list.length)}곳 · 무료 · 호출 ${fmt(r.calls)}번`;
+    const more = r.pending ? `<p class="sub muted">조건이 많아 한 번에 다 묻지 못했습니다(남은 조건 ${fmt(r.pending)}개). 업종을 하나로 좁히거나 아래 ‘DB에 모으기’를 쓰세요.</p>` : '';
+    const capped = r.source !== 'db' && r.total > r.list.length && r.list.length >= 3000 ? '<p class="sub muted">화면에는 3,000곳까지만 보여 줍니다. 나머지는 시트 숨김 탭(DB)에 들어갔습니다.</p>' : '';
+    return `<section class="adr" aria-labelledby="h-adr"><div class="adr-h"><h2 id="h-adr">K-SURE 바이어 · ${cond}</h2>
+      <p class="sub">${src} · <b>저장</b>한 회사만 바이어 탭에 ‘담당자 찾기 전’으로 들어갑니다. K-SURE 자료에는 연락처가 없어, 저장한 뒤 LinkedIn·Hunter로 담당자를 찾습니다.</p></div>
+      ${r.apiErr && r.source !== 'db' ? `<p class="sub muted">${esc(r.apiErr)}</p>` : ''}${more}${capped}${ksPayHtml(r)}
+      ${r.list.length ? `<div class="ks-filter"><input type="search" id="ks-fq" class="hm-in" placeholder="결과 안에서 회사명·품목 거르기" value="${esc(f.q)}" aria-label="결과 안에서 거르기">
+        <label class="ask-sel"><span class="sr">업종 거르기</span><select id="ks-find" aria-label="업종 거르기"><option value="">모든 업종 (${fmt(r.list.length)})</option>${indOpts}</select></label>
+        <label class="chk"><input type="checkbox" id="ks-fresh"${f.fresh ? ' checked' : ''}> 시트에 없는 회사만</label><span class="sub">${fmt(list.length)}곳</span></div>` : ''}
+      ${pagerHtml(g, '곳')}
+      ${cards ? cards + pagerHtml(g, '곳', true) : `<div class="empty"><b>${r.list.length ? '거른 조건에 맞는 회사가 없습니다' : '찾은 바이어가 없습니다'}</b><span>${r.list.length ? '거르기 조건을 지워 보세요.' : '업종을 ‘락토 추천 업종 전체’로 넓히거나, 품목 단어를 영어로(예: food, flour) 바꿔 보세요.'}</span></div>`}</section>`;
+  }
+  function ksDbBox() {
+    const a = adState(), api = S.data.api || {}, c = a.ksCol;
+    if (!api.ksure || !api.ksureKey) return '';
+    const prog = c ? `<span class="sub"><span class="spin"></span> 모으는 중… ${fmt(c.done)}/${fmt(c.total)}개 나라 · 새로 ${fmt(c.added)}곳</span>` : '';
+    return `<div class="ks-db"><span class="sub">K-SURE 바이어 DB(시트 숨김 탭) <b>${fmt(api.ksureDb || 0)}곳</b></span>${prog}
+      <button class="btn btn-sm" type="button" data-act="ks-col" data-k="one"${c ? ' disabled' : ''}>${esc(ksCtryNm(a.ksCtry))} 추천 업종 DB에 모으기</button>
+      <button class="btn btn-sm" type="button" data-act="ks-col" data-k="all"${c ? ' disabled' : ''}>주요 ${KS_TOP.length}개 나라 모으기</button></div>`;
+  }
+
+  /* ---------- KOTRA SNS 마케팅 수집 바이어 (v25, 공공데이터포털 파일데이터 15155497) ----------
+     KOTRA 가 메타·링크드인 광고로 받은 바이어 문의 CSV(1회성 파일)를 브라우저에서 읽어, 정상적인 회사·담당자 이름만 남기고(P.ktClean)
+     같은 나라·같은 회사를 한 줄로 묶어 시트 숨김 탭에 넣습니다. 검색은 그 탭에서 합니다. */
+  const KT_WEB = 'https://www.data.go.kr/data/15155497/fileData.do';
+  const KT_PROD = {kimchi: 'kimchi, korean food', pancake: 'flour, korean food, 1901', tempura: 'flour, batter, 1901', chicken: 'batter, fried chicken, 1901'};
+  const KT_EX = ['food', 'snack', 'noodle', 'sauce', 'grocery', '2103', '1902'];
+  const KT_WHY = {placeholder: '회사가 아닌 값(self-employed·none·student 등)', short: '너무 짧음', mash: '아무 글자', place: '도시·나라 이름', handle: '@계정·주소·이메일', empty: '빈칸', digits: '숫자만'};
+  let ktDnKo = null, ktDnEn = null;
+  const ktNm = (c, en) => {
+    if (!/^[A-Z]{2}$/.test(c || '')) return c || '';
+    try { const dn = en ? (ktDnEn = ktDnEn || new Intl.DisplayNames(['en'], {type: 'region'})) : (ktDnKo = ktDnKo || new Intl.DisplayNames(['ko'], {type: 'region'})); return dn.of(c) || c; } catch (e) { return c; }
+  };
+  const ktMeta = () => (S.data.api || {}).kotraMeta || null;
+  const ktHas = () => { const m = ktMeta(); return !!(m && m.rows > 0); };
+  function ktCtrySel(v) {
+    const m = ktMeta() || {}, list = (m.ctrys || []).filter(([c]) => /^[A-Z]{2}$/.test(c) || c === v).map(([c, n]) => [c, `${ktNm(c)} (${fmt(n)})`]).sort((x, y) => x[1].localeCompare(y[1], 'ko'));
+    return `<label class="ask-sel"><span class="sr">나라</span><select id="kt-ctry-sel" aria-label="나라"><option value="">모든 나라</option>${list.map(([c, l]) => `<option value="${esc(c)}"${c === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+  }
+  const ktScopeSel = (v) => `<label class="ask-sel"><span class="sr">범위</span><select id="kt-scope" aria-label="관심상품 범위"><option value="food"${v !== 'all' ? ' selected' : ''}>식품 관심 바이어만</option><option value="all"${v === 'all' ? ' selected' : ''}>모든 품목</option></select></label>`;
+  const ktFileInput = (label, cls) => `<label class="${cls || 'link'} ask-file">${label}<input type="file" class="kt-csv" accept=".csv,text/csv" hidden></label>`;
+  function ktFileForm() {
+    const k = adState().ktImp;
+    return `<div class="ch-key"><p class="sub"><b>KOTRA SNS 마케팅 수집 바이어 정보</b> CSV를 한 번 넣으면 팀 화면에서 찾을 수 있습니다. 공공데이터포털에서 로그인 없이 받는 무료 파일이고, 시트 숨김 탭(_KOTRA SNS 바이어(파일))에 들어갑니다.</p>
+      <ol class="ch-steps"><li><a class="link" href="${KT_WEB}" target="_blank" rel="noopener noreferrer">대한무역투자진흥공사_SNS 마케팅 수집 바이어 정보 ↗</a>에서 CSV 다운로드</li>
+        <li>아래 버튼으로 파일을 고르면, 회사명이 정상적인 줄만 골라 같은 회사를 한 줄로 묶어 넣습니다(self-employed·none·student·도시 이름 같은 줄은 뺌).</li></ol>
+      <div class="ch-keyrow">${k ? `<span class="sub"><span class="spin"></span> ${esc(k.msg)}</span>` : ktFileInput('CSV 파일 고르기', 'btn btn-primary btn-sm')}</div></div>`;
+  }
+  function ktFootHtml() {
+    const m = ktMeta(), k = adState().ktImp;
+    const info = m && m.rows ? `시트에 <b>${fmt(m.rows)}곳</b>(식품 관심 ${fmt(m.food || 0)}곳) · 자료 ${esc(m.date || '')}${m.lines ? ` · 파일 ${fmt(m.lines)}줄 중 ${fmt(m.lines - (m.kept || 0))}줄은 회사명이 정상이 아니라 뺌` : ''}` : '';
+    return `<span class="sub">${info ? info + ' · ' : ''}자료: <a class="link" href="${KT_WEB}" target="_blank" rel="noopener noreferrer">KOTRA SNS 마케팅 수집 바이어 정보 ↗</a> (공공데이터포털)${m && m.rows ? ` · ${k ? `<span class="spin"></span> ${esc(k.msg)}` : ktFileInput('새 파일로 바꾸기')}` : ''}</span>`;
+  }
+  async function ktImport(file) {
+    const a = adState();
+    if (!file || a.ktImp) return;
+    if (!(S.data.api && S.data.api.kotra)) return toast('Apps Script를 새 버전(25)으로 올리면 KOTRA 파일 넣기가 켜집니다', true);
+    if (!/\.csv$/i.test(file.name)) return toast('KOTRA SNS 바이어 CSV 파일을 골라 주세요', true);
+    const st = (msg) => { a.ktImp = {msg}; renderDiscover(); };
+    st('파일 읽는 중…');
+    try {
+      const buf = await file.arrayBuffer();
+      let text = new TextDecoder('utf-8').decode(buf);
+      if (!/영어기업명/.test(text.slice(0, 500))) { try { text = new TextDecoder('euc-kr').decode(buf); } catch (e) { /* utf-8 그대로 */ } }
+      const c = P.ktClean(csvParse(text.replace(/^﻿/, '')));
+      if (!c.recs.length) throw new Error('회사명이 정상적인 줄이 없습니다.');
+      const date = ((file.name.match(/(20\d{2})(\d{2})(\d{2})/) || []).slice(1).join('-')) || '';
+      const PART = 4000, n = Math.ceil(c.recs.length / PART);
+      let r = null;
+      for (let i = 0; i < n; i++) {
+        st(`시트에 넣는 중 ${i + 1}/${n} · ${fmt(c.recs.length)}곳`);
+        r = await apiPost({action: 'kotraImport', part: i, last: i === n - 1, date, file: file.name, stats: {rows: c.rows, kept: c.kept, dropped: c.dropped}, recs: c.recs.slice(i * PART, (i + 1) * PART)}, '시트의 ‘_KOTRA SNS 바이어(파일)’ 숨김 탭을 확인해 주세요.');
+      }
+      if (r && r.meta && S.data.api) S.data.api.kotraMeta = r.meta;
+      const out = Object.entries(c.dropped).sort((x, y) => y[1] - x[1]).map(([k, v]) => `${KT_WHY[k] || k} ${fmt(v)}`).join(', ');
+      toast(`${fmt(c.rows)}줄 중 ${fmt(c.kept)}줄을 ${fmt(c.recs.length)}곳으로 묶어 넣었습니다 (뺀 줄: ${out || '없음'})`);
+      a.ktImp = null; a.kt = null;
+    } catch (e) { a.ktImp = null; toast('넣지 못했습니다: ' + (e.message || String(e)), true); }
+    if (S.page === 'discover') renderDiscover();
+  }
+  async function ktSearch() {
+    const a = adState();
+    if (!ktHas()) return toast('KOTRA CSV를 먼저 넣어 주세요', true);
+    a.loading = true; a.err = ''; a.errCode = ''; renderDiscover();
+    try {
+      const r = await apiGet({action: 'kotra', q: a.q.trim(), ctry: a.ktCtry, scope: a.ktScope});
+      a.kt = r; a.ktF = {q: '', fresh: false};
+      toast(r.list.length ? `바이어 ${fmt(r.total)}곳 · 무료` : '조건에 맞는 바이어가 없습니다', !r.list.length);
+    } catch (e) { a.err = e.message || String(e); a.errCode = e.code || ''; }
+    a.loading = false;
+    if (S.page === 'discover') renderDiscover();
+  }
+  function adKtRes() {
+    const a = adState(), r = a.kt;
+    if (!r) return '';
+    const ix = adIndex(), f = a.ktF || (a.ktF = {q: '', fresh: false}), fq = f.q.trim().toLowerCase(), m = r.meta || ktMeta() || {};
+    const list = r.list.filter((o) => (!fq || (o.name + ' ' + o.what + ' ' + o.city).toLowerCase().includes(fq)) && (!f.fresh || !ix.co(o.name).length));
+    const g = pageOf('kt', list, r);
+    const cards = g.items.map((o) => {
+      const rows = ix.co(o.name), en = ktNm(o.ctry, true);
+      const item = {src: 'kotra', name: o.name, country: en, city: o.city, what: o.what, hs: o.hs, n: o.n, date: m.date || '', recommend: adRec()};
+      const i = adReg(item), busy = adBusy('c:' + adKey(o.name));
+      const gq = 'https://www.google.com/search?q=' + encodeURIComponent(`"${o.name}" ${o.city.split(',')[0]} ${en}`.trim());
+      return `<article class="adc${rows.length ? ' saved' : ''}"><div class="adc-h">
+        <div class="adc-s">${rows.length ? adSavedPill(rows) : `<button class="btn btn-sm btn-primary" type="button" data-act="ad-co" data-i="${i}"${busy ? ' disabled' : ''}>${busy ? '<span class="spin"></span>' : '저장'}</button>`}</div>
+        <div class="adc-t"><b>${esc(o.name)}</b><span class="sub">${[esc(ktNm(o.ctry)), o.city ? esc(o.city) : '', o.n > 1 ? `<span class="muted" data-tip="KOTRA SNS 광고로 문의한 횟수">문의 ${fmt(o.n)}건</span>` : ''].filter(Boolean).join(' · ')}</span>
+          ${o.what ? `<span class="adc-d">관심상품: ${esc(o.what)}</span>` : ''}${o.hs ? `<span class="adc-d muted">HS ${esc(o.hs)}${o.hsNm ? ' · ' + esc(o.hsNm) : ''}</span>` : ''}</div>
+        <div class="adc-a"><a class="link" href="${liSearch(o.name)}" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a><a class="link" href="${gq}" target="_blank" rel="noopener noreferrer">Google ↗</a></div></div></article>`;
+    }).join('');
+    const top = r.ctry ? '' : (r.ctrys || []).filter(([c]) => /^[A-Z]{2}$/.test(c)).slice(0, 8).map(([c, n]) => `<button type="button" class="ask-chip" data-act="kt-ctry" data-k="${esc(c)}">${esc(ktNm(c))} ${fmt(n)}</button>`).join('');
+    const cond = [r.ctry ? ktNm(r.ctry) : '모든 나라', r.scope === 'all' ? '모든 품목' : '식품 관심', (r.words || []).join(', ')].filter(Boolean).map(esc).join(' · ');
+    return `<section class="adr" aria-labelledby="h-adr"><div class="adr-h"><h2 id="h-adr">KOTRA SNS 바이어 · ${cond}</h2>
+      <p class="sub">시트에 넣은 ${fmt(m.rows || 0)}곳 중 ${fmt(r.total)}곳${r.total > r.list.length ? ` (화면에는 ${fmt(r.list.length)}곳)` : ''} · 무료 · ${(r.words || []).length > 1 ? '맞은 단어가 많은 순, 같으면 문의 많은 순' : '문의 많은 순'}. <b>저장</b>한 회사만 바이어 탭에 ‘담당자 찾기 전’으로 들어갑니다.
+        광고를 보고 남긴 문의라 관심상품이 여러 분야에 걸친 회사가 많습니다. 저장하기 전에 회사 사이트·LinkedIn으로 식품 수입·유통을 하는지 확인하세요.</p></div>
+      ${top ? `<div class="ask-chips kt-top" role="group" aria-label="많은 나라">${top}</div>` : ''}
+      ${r.list.length ? `<div class="ks-filter"><input type="search" id="kt-fq" class="hm-in" placeholder="결과 안에서 회사명·관심상품·도시 거르기" value="${esc(f.q)}" aria-label="결과 안에서 거르기">
+        <label class="chk"><input type="checkbox" id="kt-fresh"${f.fresh ? ' checked' : ''}> 시트에 없는 회사만</label><span class="sub">${fmt(list.length)}곳</span></div>` : ''}
+      ${pagerHtml(g, '곳')}
+      ${cards ? cards + pagerHtml(g, '곳', true) : `<div class="empty"><b>${r.list.length ? '거른 조건에 맞는 회사가 없습니다' : '찾은 바이어가 없습니다'}</b><span>${r.list.length ? '거르기 조건을 지워 보세요.' : '나라를 ‘모든 나라’로 넓히거나, 범위를 ‘모든 품목’으로 바꾸거나, 단어를 줄여 보세요.'}</span></div>`}</section>`;
+  }
   function adHeroHtml() {
-    const a = adState(), d = S.data, api = d.api || {}, people = a.mode === 'people', h = hmState(), hunter = !people && a.eng === 'hunter';
-    const res = people ? a.people : hunter ? a.hu : a.orgs, top = !!(res || a.err || a.loading);
-    const on = hunter ? !!api.hunter : !!api.apolloSearch, key = hunter ? !!api.hunterKey : !!api.apolloKey;
+    const a = adState(), d = S.data, api = d.api || {}, people = a.mode === 'people', h = hmState(), hunter = !people && a.eng === 'hunter', ks = !people && a.eng === 'ksure', kt = !people && a.eng === 'kotra';
+    const res = people ? a.people : hunter ? a.hu : ks ? a.ks : kt ? a.kt : a.orgs, top = !!(res || a.err || a.loading);
+    const on = hunter ? !!api.hunter : ks ? !!api.ksure : kt ? !!api.kotra : !!api.apolloSearch, key = hunter ? !!api.hunterKey : ks ? !!api.ksureKey : kt ? ktHas() : !!api.apolloKey;
     const sheetOpts = d.sheets.map((x) => `<option value="${esc(x.name)}"${x.name === h.sheet ? ' selected' : ''}>${esc(x.label)}</option>`).join('');
     const chips = P.PRODUCTS.map((p) => { const on = a.prods.includes(p.k); return `<button type="button" class="ask-chip${on ? ' on' : ''}" data-act="ad-prod" data-k="${p.k}" aria-pressed="${on}">${esc(p.ko)}</button>`; }).join('')
-      + (hunter ? HU_EX : AD_EX[a.mode]).map((q) => { const on = adTerms(q).every((w) => adHas(a.q, w)); return `<button type="button" class="ask-chip ex${on ? ' on' : ''}" data-act="ad-ex" data-v="${esc(q)}" aria-pressed="${on}">${esc(q)}</button>`; }).join('');
+      + (hunter ? HU_EX : ks ? KS_EX : kt ? KT_EX : AD_EX[a.mode]).map((q) => { const on = adTerms(q).every((w) => adHas(a.q, w)); return `<button type="button" class="ask-chip ex${on ? ' on' : ''}" data-act="ad-ex" data-v="${esc(q)}" aria-pressed="${on}">${esc(q)}</button>`; }).join('');
     const sel = (id, list, v, label) => `<label class="ask-sel"><span class="sr">${label}</span><select id="${id}" aria-label="${label}">${list.map(([k, l]) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
-    const old = on ? '' : `<div class="banner b-warn" role="status"><b>${hunter ? 'Hunter 회사 찾기' : 'Apollo 발굴'} 꺼짐</b><span>지금 연결된 Apps Script가 예전 버전입니다. Code.gs·Dashboard를 새로 붙여 넣고 새 버전으로 배포하면 켜집니다.</span></div>`;
-    const keyBox = on && !key ? `<div class="ask-key">${hunter ? huKeyForm() : apKeyForm('data-k="ad"')}</div>` : '';
-    const eng = people ? '' : `<div class="ask-eng" role="group" aria-label="회사 찾는 곳">${[['hunter', 'Hunter', '무료'], ['apollo', 'Apollo', '1크레딧']].map(([k, l, c]) => `<button type="button" class="ask-chip${a.eng === k ? ' on' : ''}" data-act="ad-eng" data-k="${k}" aria-pressed="${a.eng === k}">${l} <span class="muted">${c}</span></button>`).join('')}</div>`;
+    const old = on ? '' : `<div class="banner b-warn" role="status"><b>${hunter ? 'Hunter 회사 찾기' : ks ? 'K-SURE 바이어 검색' : kt ? 'KOTRA SNS 바이어' : 'Apollo 발굴'} 꺼짐</b><span>지금 연결된 Apps Script가 예전 버전입니다. Code.gs·Dashboard를 새로 붙여 넣고 새 버전으로 배포하면 켜집니다.</span></div>`;
+    const keyBox = on && !key ? `<div class="ask-key">${hunter ? huKeyForm() : ks ? ksKeyForm() : kt ? ktFileForm() : apKeyForm('data-k="ad"')}</div>` : '';
+    const eng = people ? '' : `<div class="ask-eng" role="group" aria-label="회사 찾는 곳">${[['hunter', 'Hunter', '무료'], ['apollo', 'Apollo', '1크레딧'], ['ksure', 'K-SURE', '무료'], ['kotra', 'KOTRA', '무료']].map(([k, l, c]) => `<button type="button" class="ask-chip${a.eng === k ? ' on' : ''}" data-act="ad-eng" data-k="${k}" aria-pressed="${a.eng === k}">${l} <span class="muted">${c}</span></button>`).join('')}</div>`;
     const dis = on && key ? '' : ' disabled';
     return `${old}<section class="ask${top ? ' ask-top' : ''}" aria-labelledby="h-ask">
       ${top ? '' : `<div class="ask-mark" aria-hidden="true">${icon(people ? 'users' : 'building')}</div>`}
       <h2 id="h-ask" class="ask-h">${people ? '어떤 바이어를 찾을까요?' : '어떤 회사를 찾을까요?'}</h2>
       ${top ? '' : `<p class="ask-sub">${people ? '바이어 특징이나 품목을 적으면 Apollo에서 담당자를 찾아 <b>회사별로</b> 묶어 보여 줍니다. 찾기는 크레딧을 쓰지 않습니다.'
+        : kt ? 'KOTRA가 메타·링크드인 광고로 받은 <b>해외 바이어 문의</b>(공공데이터포털 파일)를 시트에 넣어 두고 <b>관심상품·HS 코드·회사명</b>으로 찾습니다. <b>무료</b>이고, 회사명이 정상적인 줄만 넣었습니다. 연락처는 없어 저장한 뒤 담당자를 찾습니다.'
+        : ks ? '한국무역보험공사(K-SURE)가 가진 해외 바이어를 <b>나라·업종코드·품목 단어</b>로 찾습니다. <b>무료</b> 공공데이터이고, 찾은 바이어는 시트 숨김 탭(DB)에 쌓여 포털이 막혀도 다시 찾을 수 있습니다. 연락처는 없어 저장한 뒤 담당자를 찾습니다.'
         : hunter ? '회사 특징 단어와 나라·업종으로 Hunter에서 회사를 찾습니다. <b>무료</b>이고 한 번에 최대 100곳입니다. 품목을 실제로 수입하는지는 ‘공개 자료로 수입사 찾기’(HS 코드)로 확인하세요.'
         : '회사 특징 단어로 Apollo 회사 목록을 찾습니다. 한 번 찾을 때(최대 25곳) <b>크레딧 1개</b>를 씁니다.'}</p>`}
       ${people ? `<p class="ask-paid"><b>바이어 발굴은 Apollo 유료 플랜을 구매해야 사용할 수 있습니다.</b> 무료 플랜 계정의 API 키로는 담당자·회사 검색이 막혀 ‘플랜이 막혀 있음’ 안내만 나옵니다. 유료 플랜이 없으면 ‘회사 발굴’(Hunter 무료)과 ‘공개 자료로 수입사 찾기’를 쓰세요. <a class="link" href="https://www.apollo.io/pricing" target="_blank" rel="noopener noreferrer">Apollo 요금제 ↗</a></p>` : ''}${eng}${keyBox}
       <form class="ask-box" id="ad-form" autocomplete="off">
-        <textarea id="ad-q" rows="${top ? 1 : 2}" placeholder="${people ? '예: 미국 아시아 식품 수입사 구매 담당자, korean grocery' : hunter ? '예: korean food, asian grocery (쉼표로 여러 단어, 비워 두면 나라·업종만으로 찾음)' : '예: asian grocery, food import (쉼표로 여러 단어)'}" aria-label="검색어"${dis}>${esc(a.q)}</textarea>
+        <textarea id="ad-q" rows="${top ? 1 : 2}" placeholder="${people ? '예: 미국 아시아 식품 수입사 구매 담당자, korean grocery' : hunter ? '예: korean food, asian grocery (쉼표로 여러 단어, 비워 두면 나라·업종만으로 찾음)' : kt ? '관심상품·회사명 단어 예: food, noodle, 1901 (쉼표로 여러 개 · 숫자는 HS 코드 앞자리 · 비워 두면 나라만으로 찾음)' : ks ? '품목 단어 예: flour, noodle, 김치 (쉼표로 여러 개 · 비워 두면 나라·업종만으로 찾음 · 5자리 숫자는 업종코드)' : '예: asian grocery, food import (쉼표로 여러 단어)'}" aria-label="검색어"${dis}>${esc(a.q)}</textarea>
         ${people && a.domain ? `<div class="ask-dom">회사 도메인 <b>${esc(a.domain)}</b> 안에서만 <button type="button" class="link" data-act="ad-dom-x">조건 빼기 ✕</button></div>` : ''}
-        <div class="ask-tools">${sel('ad-country', AD_COUNTRIES, a.country, '나라')}${hunter ? sel('ad-ind', HU_INDS, a.ind, '업종') : ''}${people ? sel('ad-roles', AD_ROLES, a.roles, '직함') : sel('ad-size', AD_SIZES, a.size, '직원 수')}
-          <span class="ask-cost">${people ? '0크레딧' : hunter ? '무료' : '1크레딧'}</span>
+        <div class="ask-tools">${ks ? ksCtrySel(a.ksCtry) + ksIndSel(a.ksInd) : kt ? ktCtrySel(a.ktCtry) + ktScopeSel(a.ktScope) : `${sel('ad-country', AD_COUNTRIES, a.country, '나라')}${hunter ? sel('ad-ind', HU_INDS, a.ind, '업종') : ''}${people ? sel('ad-roles', AD_ROLES, a.roles, '직함') : sel('ad-size', AD_SIZES, a.size, '직원 수')}`}
+          <span class="ask-cost">${people ? '0크레딧' : hunter || ks || kt ? '무료' : '1크레딧'}</span>
           <button class="ask-go" type="submit" aria-label="찾기"${dis || (a.loading ? ' disabled' : '')}>${a.loading ? '<span class="spin"></span>' : icon('arrow')}</button></div>
       </form>
       <div class="ask-chips" role="group" aria-label="품목·예시">${chips}</div>
       <div class="ask-foot"><label class="ask-sel ask-save">저장할 탭 <select id="ad-sheet" aria-label="저장할 바이어 탭">${sheetOpts}</select></label>
-        ${hunter ? `<span class="sub">같은 검색을 <a class="link" href="${liCoSearch(a.q || (AD_COUNTRIES.find(([k]) => k === a.country) || ['', ''])[0] + ' food importer')}" target="_blank" rel="noopener noreferrer">LinkedIn에서 열기 ↗</a> · <a class="link" href="${HU_WEB}" target="_blank" rel="noopener noreferrer">Hunter 웹 ↗</a></span>`
+        ${kt ? ktFootHtml() : ks ? `<span class="sub">K-SURE 웹 <a class="link" href="${KS_WEB}" target="_blank" rel="noopener noreferrer">Find Buyer ↗</a> · 자료: 한국무역보험공사 바이어 검색·수출결제정보 (공공데이터포털)</span>`
+          : hunter ? `<span class="sub">같은 검색을 <a class="link" href="${liCoSearch(a.q || (AD_COUNTRIES.find(([k]) => k === a.country) || ['', ''])[0] + ' food importer')}" target="_blank" rel="noopener noreferrer">LinkedIn에서 열기 ↗</a> · <a class="link" href="${HU_WEB}" target="_blank" rel="noopener noreferrer">Hunter 웹 ↗</a></span>`
           : `<span class="sub">Apollo 웹에서 찾았다면 <a class="link" href="${AP_WEB[a.mode]}" target="_blank" rel="noopener noreferrer">Apollo 웹 ↗</a> → 내보내기(CSV) → <label class="link ask-file">CSV 넣기<input type="file" id="ad-csv" accept=".csv,text/csv" hidden></label></span>`}</div>
+      ${ks ? ksDbBox() : ''}
     </section>`;
   }
   const adSavedPill = (rows) => `<span class="pill ok" data-tip="${esc(rows.map((r) => `${r.label} ${r.row}행`).slice(0, 4).join(' · '))}">저장됨</span>`;
@@ -1497,9 +1744,9 @@
   function adPageHtml() {
     const a = adState();
     a.reg = [];
-    const hunter = a.mode === 'company' && a.eng === 'hunter';
-    const body = a.mode === 'people' ? adPeopleRes() : hunter ? adHuRes() : adOrgsRes();
-    return adHeroHtml() + adErrHtml() + (a.loading && !body ? `<section class="adr"><div class="empty"><span class="spin"></span><span>${hunter ? 'Hunter' : 'Apollo'}에서 찾는 중…</span></div></section>` : body);
+    const hunter = a.mode === 'company' && a.eng === 'hunter', ks = a.mode === 'company' && a.eng === 'ksure', kt = a.mode === 'company' && a.eng === 'kotra';
+    const body = a.mode === 'people' ? adPeopleRes() : hunter ? adHuRes() : ks ? adKsRes() : kt ? adKtRes() : adOrgsRes();
+    return adHeroHtml() + adErrHtml() + (a.loading && !body ? `<section class="adr"><div class="empty"><span class="spin"></span><span>${hunter ? 'Hunter' : ks ? 'K-SURE(공공데이터포털)' : kt ? 'KOTRA SNS 바이어(시트)' : 'Apollo'}에서 찾는 중…</span></div></section>` : body);
   }
   function adBind() {
     const a = adState(), h = hmState();
@@ -1509,6 +1756,16 @@
       q.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); adSearch(false); } });
     }
     const f = $('#ad-form'); if (f) f.addEventListener('submit', (e) => { e.preventDefault(); adSearch(false); });
+    [['kt-ctry-sel', 'ktCtry'], ['kt-scope', 'ktScope']].forEach(([id, k]) => { const el = $('#' + id); if (el) el.addEventListener('change', () => { a[k] = el.value; }); });
+    const tq = $('#kt-fq'), tr = $('#kt-fresh'), tf = () => a.ktF || (a.ktF = {q: '', fresh: false});
+    if (tq) tq.addEventListener('input', () => { tf().q = tq.value; if (S.pg && S.pg.kt) S.pg.kt.p = 0; renderDiscover(); const x = $('#kt-fq'); if (x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } });
+    if (tr) tr.addEventListener('change', () => { tf().fresh = tr.checked; if (S.pg && S.pg.kt) S.pg.kt.p = 0; renderDiscover(); });
+    document.querySelectorAll('.kt-csv').forEach((el) => el.addEventListener('change', (e) => { const file = e.target.files && e.target.files[0]; e.target.value = ''; ktImport(file); }));
+    [['ks-ctry', 'ksCtry'], ['ks-ind', 'ksInd']].forEach(([id, k]) => { const el = $('#' + id); if (el) el.addEventListener('change', () => { a[k] = el.value; if (k === 'ksCtry') renderDiscover(); }); });
+    const fq = $('#ks-fq'), fi = $('#ks-find'), fr = $('#ks-fresh'), kf = () => a.ksF || (a.ksF = {q: '', ind: '', fresh: false});
+    if (fq) fq.addEventListener('input', () => { kf().q = fq.value; if (S.pg && S.pg.ks) S.pg.ks.p = 0; renderDiscover(); const x = $('#ks-fq'); if (x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } });
+    if (fi) fi.addEventListener('change', () => { kf().ind = fi.value; if (S.pg && S.pg.ks) S.pg.ks.p = 0; renderDiscover(); });
+    if (fr) fr.addEventListener('change', () => { kf().fresh = fr.checked; if (S.pg && S.pg.ks) S.pg.ks.p = 0; renderDiscover(); });
     [['ad-country', 'country'], ['ad-roles', 'roles'], ['ad-size', 'size'], ['ad-ind', 'ind']].forEach(([id, k]) => { const el = $('#' + id); if (el) el.addEventListener('change', () => { a[k] = el.value; }); });
     const sh = $('#ad-sheet'); if (sh) sh.addEventListener('change', () => { h.sheet = sh.value; });
     document.querySelectorAll('#ad-csv, .ad-csv2').forEach((el) => el.addEventListener('change', (e) => { const file = e.target.files && e.target.files[0]; e.target.value = ''; adCsvImport(file); }));
@@ -3273,7 +3530,16 @@
         adToggle(a, on, t, [].concat(...a.prods.map((x) => adProdTerms(x, a.mode))));
         renderDiscover(); const q = $('#ad-q'); if (q) q.focus(); break; }
       case 'ad-dom-x': { adState().domain = ''; renderDiscover(); break; }
-      case 'ad-eng': { const a = adState(); a.eng = el.dataset.k === 'apollo' ? 'apollo' : 'hunter'; a.err = ''; a.errCode = ''; renderDiscover(); break; }
+      case 'ad-eng': { const a = adState(), k = el.dataset.k;
+        // 품목 칩은 찾는 곳마다 넣는 단어가 달라(K-SURE 는 품목명 단어), 바꿀 때 고른 칩의 단어만 새 단어로 바꿉니다. 직접 적은 단어는 그대로
+        const old = [].concat(...a.prods.map((x) => adProdTerms(x, a.mode)));
+        if (old.length) adToggle(a, false, old, []);
+        a.eng = ['apollo', 'ksure', 'kotra'].includes(k) ? k : 'hunter'; a.err = ''; a.errCode = '';
+        a.prods.forEach((x) => adToggle(a, true, adProdTerms(x, a.mode), []));
+        renderDiscover(); break; }
+      case 'ks-key': ksSaveKey(el); break;
+      case 'ks-col': ksCollect(el.dataset.k === 'all'); break;
+      case 'kt-ctry': { const a = adState(); a.ktCtry = el.dataset.k || ''; ktSearch(); break; }
       case 'hu-key': huSaveKey(el); break;
       case 'ad-more': adSearch(true); break;
       case 'ad-co': { const it = adState().reg[Number(el.dataset.i)]; if (it) adSaveCo(it, 'c:' + adKey(it.name)); break; }

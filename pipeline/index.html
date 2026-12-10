@@ -1455,6 +1455,29 @@ td.c-se{white-space:nowrap;font-variant-numeric:tabular-nums} td.c-se small{disp
 }
 @media (max-width:400px){ .pnav > a,.pn-more summary{padding:0 7px} }
 @media (max-width:860px){ .pnav > a{min-width:52px} }
+/* K-SURE 바이어 검색 (v24) */
+.ks-db{display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center;justify-content:center;margin-top:10px}
+.ks-pay{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--sh-1);padding:12px 16px}
+.ks-pay summary{cursor:pointer;display:flex;gap:8px;flex-wrap:wrap;align-items:baseline}
+.ks-pay-b{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.6fr) minmax(0,1.6fr);gap:12px;margin:12px 0 6px;align-items:start}
+.ks-kpi{display:flex;flex-direction:column;gap:2px;padding:10px 12px;background:var(--surface-2);border-radius:var(--r-sm)}
+.ks-kpi span{font-size:12px;color:var(--ink-3)}
+.ks-kpi b{font-size:20px;font-weight:750;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.ks-bars{display:grid;gap:5px;align-content:start}
+.ks-bar{display:grid;grid-template-columns:92px minmax(0,1fr) 46px;gap:8px;align-items:center;font-size:12px}
+.ks-bar span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink-2)}
+.ks-bar b{text-align:right;font-variant-numeric:tabular-nums}
+.ks-bar .bar{display:block;height:8px;background:var(--surface-2);border-radius:99px;overflow:hidden}
+.ks-bar .bar i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.ks-filter{display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center}
+.ks-filter .hm-in{flex:1 1 220px;min-width:0}
+@media (max-width:860px){ .ks-pay-b{grid-template-columns:repeat(3,minmax(0,1fr))} .ks-bars{grid-column:1/-1} }
+.ask-eng{flex-wrap:wrap}
+.ask-eng .ask-chip{white-space:nowrap}
+.kt-top{justify-content:flex-start;width:100%;margin:2px 0 10px}
+.ask-box{grid-template-columns:minmax(0,1fr)}
+.ask-sel{max-width:100%;min-width:0}
+.ask-sel select{max-width:100%;min-width:0;text-overflow:ellipsis}
 </style>
 </head>
 <body>
@@ -1500,8 +1523,8 @@ td.c-se{white-space:nowrap;font-variant-numeric:tabular-nums} td.c-se small{disp
   </form>
 </div>
 
-<script src="config.js?v=02c088b"></script>
-<script src="pipeline.js?v=a771aeb"></script>
-<script src="app.js?v=0e698fe"></script>
+<script src="config.js?v=fc8e5df"></script>
+<script src="pipeline.js?v=0f4e331"></script>
+<script src="app.js?v=3a48c75"></script>
 </body>
 </html>

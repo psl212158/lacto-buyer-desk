@@ -866,12 +866,107 @@
       'We look forward to exploring potential business opportunities with you.\n\nBest regards,\nYoung\nLactoKorea Co., Ltd. | Oversea Sales Staff'
   };
 
+
+  /* ---------- KOTRA SNS 마케팅 수집 바이어 CSV (공공데이터포털 15155497, 1회성 파일) ----------
+     KOTRA 가 메타·링크드인 광고로 받은 바이어 문의입니다. 회사명 칸에 회사·사람 이름이 아닌 값(self-employed, none, student,
+     도시 이름, 아무 글자)이 많아 정상적인 회사 이름 또는 담당자 이름이 적힌 줄만 남기고, 같은 나라·같은 회사는 한 줄로 묶습니다. */
+  const KT_BAD = new Set(('self employed|selfemployed|self|none|na|n a|nil|null|no|non|yes|ok|okay|y|ye|si|test|testing|student|students|business|businessman|' +
+    'businesswoman|business owner|private|freelance|freelancer|own business|own|my own business|my business|my company|own company|personal|individual|home|' +
+    'housewife|no company|nothing|unknown|independiente|independent|wiraswasta|wiraswasta mandiri|facebook|instagram|tiktok|google|youtube|whatsapp|fox|abc|abcd|' +
+    'xyz|any|hi|hello|me|myself|founder|ceo|owner|manager|director|teacher|doctor|engineer|retired|unemployed|employee|employed|empleado|entrepreneur|company|online|' +
+    'online business|online shop|online store|shop|store|sales|seller|reseller|buyer|trader|trading|importer|exporter|distributor|retailer|wholesaler|consultant|' +
+    'agent|marketing|beauty|cosmetics|food|nan|not applicable|no name|name|company name|the krusty krab|krusty krab|particular|emprendedor|emprendedora|' +
+    'comerciante|autonomo|negocio propio|propio|ninguna|ninguno|otro|other|others|work|job|jobless|house|family|friend|xxx|xx|aaa|asd|asdf|qwerty|' +
+    'test company|demo|sample|vendedor|ama de casa|estudiante|new|info|call|phone|mobile|email|mail|contact|contact me|whatsapp me|website|hey|good|nice|thanks|thank you|please|help|great|love|work|home based|logistics|hospital|pharmacy|pharmacist|consumer goods|tbd|kotra|korea|fiverr|' +
+    'league of legends|politech|lostin|poler|masty|roxar|fiba|los cocos|oracle b h|da company|strong nation|my own business institute|online network marketing|' +
+    'beauty princess|صاحب مهنة حرة|работа не по наиму|арт директор|самозанятыи|частное лицо|нет|娛樂城').split('|'));
+  const KT_BAD_RE = /self[\s-]*employ|freelanc|unemploy|\bnot yet\b|stay[\s-]*at[\s-]*home|house\s*wife|\bretired\b|\bstudying\b|(master|bachelor)'?s? degree|work(ing)? from home|job\s*seeker|looking for (a )?job/i;
+  const KT_SCRIPT = /[぀-ヿ㐀-鿿가-힯Ѐ-ӿ؀-ۿ฀-๿]/;
+  const KT_ALIAS = {usa: 'US', 'u s a': 'US', us: 'US', 'united states of america': 'US', uk: 'GB', 'great britain': 'GB', england: 'GB', uae: 'AE', turkiye: 'TR', turkey: 'TR',
+    'viet nam': 'VN', russia: 'RU', 'south korea': 'KR', 'republic of korea': 'KR', '日本': 'JP', '中国': 'CN', 'ivory coast': 'CI', 'cote d ivoire': 'CI', 'czech republic': 'CZ', eswatini: 'SZ',
+    'hong kong': 'HK', macau: 'MO', espana: 'ES', brasil: 'BR', netherland: 'NL', holland: 'NL', korea: 'KR', 'republica dominicana': 'DO', sverige: 'SE', hrvatska: 'HR',
+    cameroun: 'CM', deutschland: 'DE', italia: 'IT', polska: 'PL', palestine: 'PS', 'アメリカ合衆国': 'US', 'ελλαδα': 'GR', 'россия': 'RU', 'việt nam': 'VN'};
+  // 소문자·악센트 제거·구두점을 빈칸으로
+  const ktNorm = (v) => str(v).normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[\s.,;:!?\-_\/\\'"()&]+/g, ' ').trim();
+  let ktNamesCache = null;
+  // 영어 나라 이름 → ISO 2자리 (브라우저·Node 의 Intl 로 만듦)
+  function ktNames() {
+    if (ktNamesCache) return ktNamesCache;
+    const out = {};
+    try {
+      const dn = new Intl.DisplayNames(['en'], {type: 'region'}), A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+      for (const a of A) for (const b of A) { const c = a + b, n = dn.of(c); if (!n || n === c) continue;
+        [n, n.replace(/\s*\(.*\)/, ''), n.replace(/ SAR China$/, '')].forEach((x) => { const k = ktNorm(x); if (k && !out[k]) out[k] = c; }); }
+    } catch (e) { /* Intl 이 없으면 별칭만 */ }
+    return (ktNamesCache = out);
+  }
+  function ktCountry(raw) {
+    let s = str(raw);
+    if (!s) return '';
+    if (/^[A-Za-z]{2}$/.test(s)) return s.toUpperCase() === 'UK' ? 'GB' : s.toUpperCase();
+    s = s.split(/[\/,(]/)[0];
+    const k = ktNorm(s);
+    return KT_ALIAS[k] || KT_ALIAS[s.trim()] || ktNames()[k] || s.trim().slice(0, 40);
+  }
+  // 이름이 회사·담당자 이름이 아니면 까닭을 돌려줍니다('' = 정상). places: 파일에 자주 나온 도시·나라 이름
+  function ktNameWhy(name, city, places) {
+    const n = str(name).replace(/\s+/g, ' '), k = ktNorm(n);
+    if (!k) return 'empty';
+    if (KT_BAD.has(k) || KT_BAD_RE.test(n)) return 'placeholder';
+    if (/^(@|https?:\/\/|www\.)/i.test(n) || /\S+@\S+\.\w+/.test(n)) return 'handle';
+    if (/^[\d\s+()\-.]+$/.test(n)) return 'digits';
+    if (KT_SCRIPT.test(n) ? n.replace(/\s/g, '').length < 2 : n.replace(/[^A-Za-z0-9]/g, '').length < 3) return 'short';
+    if (/^[a-z]{3}$/.test(n)) return 'short'; // 소문자 세 글자(ssa·dyf·pop)는 이름이 아님. 대문자 약칭(TTG·BDO)은 남김
+    const c = ktNorm(city);
+    if (c && (k === c || (k.startsWith(c + ' ') && k.split(' ').length <= c.split(' ').length + 2))) return 'place';
+    if (places && places.has(k)) return 'place';
+    if (/^[a-z]{4,10}$/.test(k) && !/[aeiouy]/.test(k)) return 'mash';
+    if (!k.includes(' ') && /[bcdfghjklmnpqrstvwxz]{5,}/.test(k)) return 'mash';
+    return '';
+  }
+  const KT_FOOD_RE = /\b(foods?|snacks?|noodles?|ramen|ramyeon|sauces?|kimchi|flour|batter|seasonings?|spices?|grocer(y|ies)|beverages?|drinks?|tea|coffee|frozen|bakery|confection\w*|halal|rice|tteok|cereals?|condiments?)\b/i;
+  const KT_NOT_FOOD = /machin|equipment|packag|pet food|animal feed|fodder/i;
+  const ktHs = (v) => { const d = str(v).replace(/\D/g, ''); return d.length === 5 ? '0' + d : d.length > 6 ? d.slice(0, 6) : d.length >= 4 ? d : ''; };
+  // HS 02~22류(식품·음료) 또는 관심상품에 식품 단어
+  const ktFood = (hs, interest) => /^(0[2-9]|1\d|2[0-2])/.test(hs) || (KT_FOOD_RE.test(interest) && !KT_NOT_FOOD.test(interest));
+  // rows: csvParse 결과(머리글 포함). 돌려줌: recs [회사명, 나라, 도시, 관심상품, HS, HS 품명, 문의 수, 식품 1/0], 거른 까닭별 줄 수
+  function ktClean(rows) {
+    const head = (rows[0] || []).map((h) => str(h).replace(/^﻿/, ''));
+    const at = (n) => head.indexOf(n), ix = {name: at('영어기업명'), ctry: at('인솔바이어국가명'), city: at('인솔바이어도시명'), what: at('관심상품내용'), hs: at('HS코드'), hsNm: at('한글HS코드명')};
+    if (ix.name < 0 || ix.ctry < 0) throw new Error('KOTRA SNS 바이어 파일이 아닙니다 (영어기업명·인솔바이어국가명 열이 없음).');
+    const body = rows.slice(1), cell = (r, i) => (i < 0 ? '' : str(r[i]));
+    const seen = new Map();
+    body.forEach((r) => { const c = ktNorm(cell(r, ix.city)); if (c) seen.set(c, (seen.get(c) || 0) + 1); });
+    const places = new Set([...seen].filter(([, n]) => n >= 3).map(([c]) => c).concat(Object.keys(ktNames())));
+    const by = new Map(), dropped = {};
+    let kept = 0;
+    body.forEach((r) => {
+      const name = cell(r, ix.name).replace(/\s+/g, ' '), city = cell(r, ix.city);
+      const why = ktNameWhy(name, city, places);
+      if (why) { dropped[why] = (dropped[why] || 0) + 1; return; }
+      kept++;
+      const ctry = ktCountry(cell(r, ix.ctry)), hs = ktHs(cell(r, ix.hs)), what = cell(r, ix.what).replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
+      const key = (companyKey(name) || ktNorm(name)) + '|' + ctry;
+      let o = by.get(key);
+      if (!o) by.set(key, o = {name, ctry, city: new Set(), what: new Set(), hs: new Set(), hsNm: new Set(), n: 0, food: false});
+      o.n++;
+      if (city) o.city.add(city);
+      if (what) o.what.add(what);
+      if (hs) o.hs.add(hs);
+      if (cell(r, ix.hsNm)) o.hsNm.add(cell(r, ix.hsNm));
+      if (ktFood(hs, what)) o.food = true;
+    });
+    const join = (set, sep, n) => [...set].join(sep).slice(0, n);
+    const recs = [...by.values()].map((o) => [o.name.slice(0, 200), o.ctry, join(o.city, ', ', 80), join(o.what, ' | ', 500), [...o.hs].slice(0, 12).join(' '), join(o.hsNm, ' | ', 300), o.n, o.food ? 1 : 0]);
+    return {recs, rows: body.length, kept, dropped};
+  }
+
   const api = {
     SALES, SALES_BY, PHASES, ACTIONS, ACTION_BY, PRODUCTS, PRODUCT_BY, PERSON, MAIL, LI, MANAGED, MANUAL_CHECKS, COLD_MAIL, REPLY_SALES,
     PRIORITY, PRIORITY_BY, STAGES, isValid, priorityOf, stagesOf, addrKey, applyGmail, fuPick,
     build, classify, followup, mapHeader, shortLabel, normalizeResponse, readMemo, productKeys, companyKey, linkedinKey,
     personKey, mailKey, checklist, linkedinNote, category, domainMatches, lawHint,
-    todayKST, addBiz, bizDays, dayDiff, md2, isEmail
+    todayKST, addBiz, bizDays, dayDiff, md2, isEmail, ktClean, ktNameWhy, ktCountry, ktHs, ktFood
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LKPipeline = api;
 })(typeof self !== 'undefined' ? self : this);
