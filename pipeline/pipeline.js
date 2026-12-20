@@ -889,13 +889,15 @@
   // 소문자·악센트 제거·구두점을 빈칸으로
   const ktNorm = (v) => str(v).normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[\s.,;:!?\-_\/\\'"()&]+/g, ' ').trim();
   let ktNamesCache = null;
+  // 없어진 코드(DD·VD·BU…)는 지금 코드로(DE·VN·MM)
+  const ktCode = (c) => { try { return new Intl.Locale('und-' + c).region || c; } catch (e) { return c; } };
   // 영어 나라 이름 → ISO 2자리 (브라우저·Node 의 Intl 로 만듦)
   function ktNames() {
     if (ktNamesCache) return ktNamesCache;
     const out = {};
     try {
       const dn = new Intl.DisplayNames(['en'], {type: 'region'}), A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-      for (const a of A) for (const b of A) { const c = a + b, n = dn.of(c); if (!n || n === c) continue;
+      for (const a of A) for (const b of A) { const c = a + b, n = dn.of(c); if (!n || n === c || ktCode(c) !== c) continue;
         [n, n.replace(/\s*\(.*\)/, ''), n.replace(/ SAR China$/, '')].forEach((x) => { const k = ktNorm(x); if (k && !out[k]) out[k] = c; }); }
     } catch (e) { /* Intl 이 없으면 별칭만 */ }
     return (ktNamesCache = out);
@@ -903,7 +905,7 @@
   function ktCountry(raw) {
     let s = str(raw);
     if (!s) return '';
-    if (/^[A-Za-z]{2}$/.test(s)) return s.toUpperCase() === 'UK' ? 'GB' : s.toUpperCase();
+    if (/^[A-Za-z]{2}$/.test(s)) return ktCode(s.toUpperCase());
     s = s.split(/[\/,(]/)[0];
     const k = ktNorm(s);
     return KT_ALIAS[k] || KT_ALIAS[s.trim()] || ktNames()[k] || s.trim().slice(0, 40);
