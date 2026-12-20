@@ -163,7 +163,7 @@
       <section class="blk" aria-labelledby="h-cyc"><div class="blk-h"><h2 id="h-cyc">발굴 사이클</h2></div><div id="cyc"></div></section>
       <section class="blk" aria-labelledby="h-mx"><details class="mxd" id="mxd"${store.get('lkp-mx') ? ' open' : ''}><summary><span class="mxd-ic">${icon('chev')}</span><h2 id="h-mx">우선순위 × 추천 품목</h2><span class="mxd-s">유효 바이어 ${fmt(k.valid)}명 · 1순위 ${fmt(s.matrix[0].n)} · 2순위 ${fmt(s.matrix[1].n)}${vOther > 0 ? ` · 기타 ${fmt(vOther)}` : ''}</span></summary><div id="mx"></div></details></section>
       <section class="blk" id="list-blk" aria-labelledby="h-list"><div class="blk-h"><h2 id="h-list">바이어별 진행</h2></div>
-        ${toolbarHtml()}<div class="resbar"><div class="chips" id="fchips" aria-live="polite"></div><div class="rb-r"><details class="lgd-d"><summary>${icon('chev')}표시 설명</summary>${legendHtml()}</details><button class="btn btn-sm" data-act="csv">CSV 내보내기</button></div></div><div id="plist"></div></section>`;
+        ${toolbarHtml()}<div class="resbar"><div class="chips" id="fchips" aria-live="polite"></div><div class="rb-r"><span id="bk-slot" class="bk-slot"></span><details class="lgd-d"><summary>${icon('chev')}표시 설명</summary>${legendHtml()}</details><button class="btn btn-sm" data-act="csv">CSV 내보내기</button></div></div><div id="plist"></div></section>`;
     bindToolbar();
     $('#mxd').addEventListener('toggle', (e) => store.set('lkp-mx', e.target.open ? '1' : ''));
     refreshHome();
@@ -518,7 +518,7 @@
     $('#main').innerHTML = `<nav class="crumb" aria-label="이동"><a class="btn btn-sm" href="#/">← 파이프라인</a><span class="spacer"></span><div class="segsm" role="group" aria-label="순위">${tabs}</div></nav>
       <section class="page-head"><div><h1 class="ph-tier">${tierChip(k)}${esc(p.title)}</h1><p class="lede">${esc(p.desc)}</p></div></section>
       <section class="blk" id="list-blk" aria-labelledby="h-list"><div class="blk-h"><h2 id="h-list">${hIcon('list')}바이어 목록</h2><p>행을 누르면 바이어 상세 페이지로 갑니다</p></div>
-        ${toolbarHtml()}<div class="resbar"><div class="chips" id="fchips" aria-live="polite"></div><div class="rb-r"><details class="lgd-d"><summary>${icon('chev')}표시 설명</summary>${legendHtml()}</details><button class="btn btn-sm" data-act="csv">CSV 내보내기</button></div></div><div id="plist"></div></section>`;
+        ${toolbarHtml()}<div class="resbar"><div class="chips" id="fchips" aria-live="polite"></div><div class="rb-r"><span id="bk-slot" class="bk-slot"></span><details class="lgd-d"><summary>${icon('chev')}표시 설명</summary>${legendHtml()}</details><button class="btn btn-sm" data-act="csv">CSV 내보내기</button></div></div><div id="plist"></div></section>`;
     bindToolbar();
     syncToolbar();
     renderList();
@@ -572,6 +572,7 @@
     pen: '<path d="M4 20h4L19.500 8.500l-4-4L4 16v4Z"/><path d="m13 7 4 4"/>',
     anchor: '<circle cx="12" cy="5.500" r="2.200"/><path d="M12 7.700V20M8.500 11h7M4.500 13.500A7.500 7.500 0 0 0 12 20a7.500 7.500 0 0 0 7.500-6.500"/>',
     x: '<path d="m6 6 12 12M18 6 6 18"/>',
+    ff: '<path d="m5 6 6 6-6 6"/><path d="m13 6 6 6-6 6"/>',
     linkedin: '<rect x="3" y="3" width="18" height="18" rx="3.5"/><path d="M8 10.5V17M8 7.25v.01M12 17v-6.5M12 13.5a2.75 2.75 0 0 1 5.5 0V17"/>'
   };
   // 발굴 사이클 8단계 순서대로의 아이콘
@@ -719,6 +720,7 @@
     const solo = S.page === 'plist' ? S.plist : '';
     const f = S.f, list = filtered(), flat = !solo && !!(f.q || f.view || f.country || f.mail), hit = S.hit;
     S.lastIds = list.map((r) => r.id);
+    { const bs = $('#bk-slot'); if (bs) bs.innerHTML = bkBar(list); }
     const active = Object.keys(EMPTY_F).filter((k) => f[k] && !(solo && k === 'prio'));
     $('#f-sort').options[0].text = f.q ? '잘 맞는 순' : f.view === 'got' || f.view === 'add' ? '최근 순' : '추천순';
     $('#fchips').innerHTML = `<b>${fmt(list.length)}명</b>` + (active.length
@@ -1395,16 +1397,20 @@
     if (S.page === 'discover') renderDiscover(); else route();
   }
   // 담당자 저장: 같은 회사 행이 있으면 그 탭(회사만 적힌 행이면 그 줄)에, 없으면 고른 탭에 새 줄. 정보를 열면 가려진 줄을 실제 정보로 바꿉니다
+  // 시트 저장 요청(addPerson). full = Apollo 정보 열기 결과(없으면 가려진 그대로 저장)
+  function adPersonBody(p, full, sheet) {
+    const a = adState(), nm = full ? full.name : p.full ? p.name : `${adPlain(p.name)} (성 일부 비공개, 열람 시 확인)`;
+    return {action: 'addPerson', sheet, company: p.org, name: nm, title: (full && full.title) || p.title || '', email: full ? full.email : p.email || '',
+      linkedin: full ? full.linkedin : p.linkedin || '', emailStatus: full ? full.emailStatus : p.emailStatus || '', apolloId: /^[A-Za-z0-9_-]{8,40}$/.test(p.id || '') ? p.id : '',
+      country: p.country || adCountry(p.place), note: p.note || `Apollo 바이어 발굴${a.people && a.people.q ? ' · ' + a.people.q : ''}`};
+  }
   async function adSavePerson(p, full, key) {
     const h = hmState(), a = adState(), ix = adIndex(), rows = ix.co(p.org), mine = ix.ids.get(p.id);
     const sheet = p.sheet || (mine && mine.sheet) || (rows.find((r) => !r.name) || rows[0] || {}).sheet || h.sheet;
     if (!sheet) return toast('저장할 바이어 탭을 먼저 고르세요', true);
     a.busy[key] = true; S.page === 'discover' ? renderDiscover() : route();
     try {
-      const nm = full ? full.name : p.full ? p.name : `${adPlain(p.name)} (성 일부 비공개, 열람 시 확인)`;
-      const r = await apiPost({action: 'addPerson', sheet, company: p.org, name: nm, title: (full && full.title) || p.title || '', email: full ? full.email : p.email || '',
-        linkedin: full ? full.linkedin : p.linkedin || '', emailStatus: full ? full.emailStatus : p.emailStatus || '', apolloId: /^[A-Za-z0-9_-]{8,40}$/.test(p.id || '') ? p.id : '',
-        country: p.country || adCountry(p.place), note: p.note || `Apollo 바이어 발굴${a.people && a.people.q ? ' · ' + a.people.q : ''}`}, '시트에 들어갔는지 시트에서 확인해 주세요.');
+      const r = await apiPost(adPersonBody(p, full, sheet), '시트에 들어갔는지 시트에서 확인해 주세요.');
       toast(`${P.shortLabel(r.sheet)} 탭 ${r.row}행 ${r.replaced ? '가려진 이름을 실제 정보로 바꿈' : r.filled ? '회사 줄에 담당자 채움' : '담당자 추가'}`);
       await reload(true);
     } catch (e) { toast(e.message || String(e), true); }
@@ -4216,16 +4222,17 @@
   }
 
   // kind: 'cold' 콜드메일 · 'fu' 팔로우업(step 1·2, 원래 스레드에 답장)
-  async function openCompose(mode, id, kind, step) {
+  async function openCompose(mode, id, kind, step, ids) {
     const d = S.data, dlg = $('#compose'), fu = kind === 'fu';
     const one = mode === 'one' ? d.byId[id] : null;
     if (fu && one) step = one.fuStep;
     const blocked = one && (fu ? (one.canFollow ? '' : fuBlocked(one) || '지금은 팔로우업할 수 없습니다.') : sendBlocked(one));
     if (blocked) return toast(blocked, true);
     const byWin = (a, b) => (a.c.fu.win.from < b.c.fu.win.from ? -1 : a.c.fu.win.from > b.c.fu.win.from ? 1 : rank(a, b));
-    const pool = one ? [one] : fu ? d.rows.filter((r) => r.canFollow && r.fuStep === step).sort(byWin) : d.rows.filter((r) => r.canSend).sort(rank);
+    const only = !one && ids ? new Set(ids) : null, keep = (r) => !only || only.has(r.id); // ids: 단계 한 번에 진행에서 고른 사람만
+    const pool = one ? [one] : fu ? d.rows.filter((r) => r.canFollow && r.fuStep === step && keep(r)).sort(byWin) : d.rows.filter((r) => r.canSend && keep(r)).sort(rank);
     if (!pool.length) return toast('보낼 수 있는 바이어가 없습니다', true);
-    S.cm = {mode, kind: fu ? 'fu' : 'cold', step: fu ? step : 0, pool: pool.map((r) => r.id), sel: new Set(one ? [one.id] : []), tpl: null, err: '', subject: '', text: '', ok: false, sendCode: '', sending: false, results: null};
+    S.cm = {mode, kind: fu ? 'fu' : 'cold', step: fu ? step : 0, pool: pool.map((r) => r.id), only: only ? [...only] : null, sel: new Set(one ? [one.id] : only ? pool.map((r) => r.id) : []), tpl: null, err: '', subject: '', text: '', ok: false, sendCode: '', sending: false, results: null};
     const mine = S.cm;
     renderCompose();
     if (!dlg.open) dlg.showModal();
@@ -4401,6 +4408,218 @@
   }
 
   /* ---------- 복사·내보내기 ---------- */
+  /* ---------- 단계 한 번에 진행 (v31) ----------
+     지금 목록에서 같은 단계·같은 할 일에 있는 바이어를 묶어, 그 단계 작업을 한 사람씩 이어서 합니다.
+     · 1촌 신청: 신청은 사람이 LinkedIn 에서 직접. 프로필을 열면 메시지가 복사되고, '신청함'을 누르면 시트에 '신청 대기'(liMark)
+     · 이메일 열기: Apollo 정보 열기를 차례로(1명당 최대 1크레딧). 서버의 하루 한도에 닿으면 멈춤 → 가려진 줄을 실제 정보로(addPerson)
+     · 콜드메일·팔로우업: 이 사람들만 미리 고른 발송 창(보내기는 창에서 확인한 뒤) */
+  const ST_I = Object.fromEntries(P.STAGES.map((s, i) => [s.k, i]));
+  const BK = {
+    li: {st: 'linkedin', ko: '1촌 신청', ic: 'linkedin', how: '프로필 열기 → 메시지 붙여 신청 → 시트에 기록'},
+    rv: {st: 'email', ko: '이메일 열기', ic: 'key', how: 'Apollo 1명당 최대 1크레딧 · 시트에 저장'},
+    send: {st: 'mail', ko: '콜드메일', ic: 'send', how: '발송 창에서 확인한 뒤 보냄'},
+    fu1: {st: 'followup', ko: '1차 팔로우업', ic: 'repeat', how: '원래 메일에 답장으로'},
+    fu2: {st: 'followup', ko: '2차 팔로우업', ic: 'repeat', how: '원래 메일에 답장으로'}
+  };
+  const atStage = (r, k) => r.cur === ST_I[k] && r.stages[r.cur].state === 'now';
+  const BK_OF = {
+    li: (r) => atStage(r, 'linkedin') && !!r.liKey && r.c.li !== 'connected',
+    rv: (r) => atStage(r, 'email') && r.c.action === 'reveal' && r.masked && !!r.apolloId,
+    send: (r) => !!S.data.gmailOk && r.canSend,
+    fu1: (r) => !!S.data.gmailOk && r.canFollow && r.fuStep === 1,
+    fu2: (r) => !!S.data.gmailOk && r.canFollow && r.fuStep === 2
+  };
+  function bkGroups(list) {
+    return Object.keys(BK).map((k) => {
+      const ids = list.filter(BK_OF[k]).map((r) => r.id);
+      return ids.length ? Object.assign({k, ids, n: ids.length, no: ST_I[BK[k].st] + 1}, BK[k]) : null;
+    }).filter(Boolean);
+  }
+  const bkLab = (g) => `<i class="stn" aria-hidden="true">${g.no}</i><span class="sr">${g.no}단계 </span>${esc(g.ko)}`;
+  function bkBar(list) {
+    const gs = bkGroups(list);
+    if (!gs.length) return '';
+    if (gs.length === 1) {
+      const g = gs[0];
+      return `<button class="btn btn-sm bk-b" type="button" data-act="bk" data-k="${g.k}" data-tip="${esc(g.how)}">${icon('ff')}<span>${bkLab(g)} ${fmt(g.n)}명 진행</span></button>`;
+    }
+    return `<details class="bk-d"><summary class="btn btn-sm bk-b">${icon('ff')}<span>단계 한 번에 진행</span><span class="bn">${gs.length}</span></summary>
+      <div class="bk-m">${gs.map((g) => `<button type="button" data-act="bk" data-k="${g.k}"><span class="bk-ic">${icon(g.ic)}</span><span class="bk-t"><b>${bkLab(g)}</b><small>${esc(g.how)}</small></span><span class="bk-n">${fmt(g.n)}명</span></button>`).join('')}</div></details>`;
+  }
+  function bkStart(k) {
+    document.querySelectorAll('details.bk-d[open]').forEach((x) => { x.open = false; });
+    const g = bkGroups(filtered()).find((x) => x.k === k);
+    if (!g) return toast('지금 목록에 이 단계 바이어가 없습니다', true);
+    if (k === 'send') return openCompose('bulk', null, 'cold', 0, g.ids);
+    if (k === 'fu1' || k === 'fu2') return openCompose('bulk', null, 'fu', k === 'fu1' ? 1 : 2, g.ids);
+    if (k === 'rv') return bkReveal(g);
+    S.bk = {k, ids: g.ids, i: 0, st: {}, msg: {}, note: {}, open: {}, wait: [], save: !!(S.data.api && S.data.api.liMark)};
+    bkShow();
+  }
+  function bkShow() {
+    const dlg = $('#bulk');
+    renderBulk();
+    if (!dlg.open) dlg.showModal();
+    bkFocus();
+  }
+  function bkFocus() { const b = $('#bulk .dlg-f .btn-primary'); if (b) b.focus(); }
+  const BK_G = {done: '✓', skip: '–', err: '!', none: '–', left: '·'};
+  const bkCount = () => { const o = {done: 0, skip: 0, err: 0, saving: 0, none: 0, left: 0}; Object.values(S.bk.st).forEach((v) => { o[v] = (o[v] || 0) + 1; }); return o; };
+  function bkSub() {
+    const b = S.bk, c = bkCount(), n = b.ids.length, end = b.i >= n;
+    if (b.k === 'rv') {
+      const tried = c.done + c.none + c.err;
+      return `${b.run ? `${fmt(n)}명 중 <b>${fmt(Math.min(tried + 1, n))}</b>번째 여는 중` : `${fmt(n)}명 중 ${fmt(tried)}명 처리`} · 저장 ${fmt(c.done)} · 크레딧 ${fmt(b.credits)}${b.used != null ? ` · 오늘 팀 ${fmt(b.used)}/${fmt(b.cap)}` : ''}`;
+    }
+    const rest = b.ids.filter((id) => !b.st[id] || b.st[id] === 'skip').length;
+    return `${end ? '끝까지 봤습니다' : `${fmt(n)}명 중 <b>${fmt(b.i + 1)}</b>번째`} · 신청 ${fmt(c.done + c.saving)} · ${end ? `아직 안 함 ${fmt(rest)}` : `건너뜀 ${fmt(c.skip)}`}${c.err ? ` · <span class="bad">기록 실패 ${fmt(c.err)}</span>` : ''}`;
+  }
+  function bkRail() {
+    const b = S.bk, d = S.data;
+    return b.ids.map((id, i) => {
+      const x = d.byId[id], s = b.st[id] || '';
+      const g = s === 'saving' ? '<span class="spin"></span>' : BK_G[s] || String(i + 1);
+      const tip = b.msg[id] ? ` title="${esc(b.msg[id])}"` : '';
+      const inner = `<i aria-hidden="true">${g}</i><span><b>${esc(adPlain(x.name))}</b><small>${esc(x.company)}</small></span>`;
+      return b.k === 'rv' ? `<li class="s-${s || 'todo'}"${tip}>${inner}<em>${esc(b.msg[id] || (s === 'saving' ? '여는 중' : s ? '' : '대기'))}</em></li>`
+        : `<li><button type="button" class="s-${s || 'todo'}" data-act="bk-go" data-i="${i}"${i === b.i ? ' aria-current="step"' : ''}${tip}>${inner}</button></li>`;
+    }).join('');
+  }
+  // 저장이 끝날 때마다: 입력 중인 메시지는 건드리지 않고 진행 표시만 고칩니다
+  function bkRefresh() {
+    const b = S.bk;
+    if (!b) return;
+    const sub = $('#bk-sub'), rail = $('#bk-rail'), bar = $('#bk-bar');
+    if (sub) sub.innerHTML = bkSub();
+    if (rail) rail.innerHTML = bkRail();
+    if (bar) { const c = bkCount(), v = b.k === 'rv' ? c.done + c.none + c.err : Math.min(b.i, b.ids.length); bar.firstElementChild.style.width = pct(v, b.ids.length) + '%'; bar.setAttribute('aria-valuenow', v); }
+    if (b.k === 'rv' || b.i >= b.ids.length) { const m = $('#bk-main'), f = $('#bk-foot'); if (m) m.innerHTML = bkMain(); if (f) f.innerHTML = bkFoot(); }
+  }
+  function renderBulk() {
+    const b = S.bk, dlg = $('#bulk');
+    if (!b) return;
+    const g = BK[b.k], n = b.ids.length;
+    dlg.innerHTML = `<div class="dlg-in"><header class="dlg-h"><div><h2 id="bk-title"><span class="bk-ic">${icon(g.ic)}</span>${b.k === 'rv' ? 'Apollo 이메일 열기' : 'LinkedIn 1촌 신청'}</h2><p class="sub" id="bk-sub" aria-live="polite">${bkSub()}</p></div>
+        <button class="btn btn-sm" type="button" data-act="bk-close">닫기</button></header>
+      <div class="dlg-b bk-body"><div class="bk-bar" id="bk-bar" role="progressbar" aria-label="진행" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="0"><i></i></div>
+        <div class="bk-grid${b.k === 'rv' ? ' rv' : ''}"><ol class="bk-rail" id="bk-rail" aria-label="바이어 ${fmt(n)}명">${bkRail()}</ol><div class="bk-main" id="bk-main">${bkMain()}</div></div></div>
+      <footer class="dlg-f" id="bk-foot">${bkFoot()}</footer></div>`;
+    bkRefresh();
+    const ta = $('#bk-note');
+    if (ta) ta.addEventListener('input', () => { S.bk.note[b.ids[b.i]] = ta.value; const c = $('#bk-cnt'); if (c) c.textContent = `${fmt(ta.value.length)}자`; });
+  }
+  function bkMain() {
+    const b = S.bk, d = S.data, c = bkCount();
+    if (b.k === 'rv') {
+      if (b.run) return `<p class="bk-live"><span class="spin"></span>Apollo에서 차례로 열고 시트에 저장하는 중입니다. 창을 닫지 마세요.</p>`;
+      const lines = [`<div class="bk-sum"><div class="ok"><b>${fmt(c.done)}</b><span>시트에 저장</span></div><div><b>${fmt(c.none)}</b><span>못 찾음</span></div><div><b>${fmt(b.credits)}</b><span>쓴 크레딧</span></div>${c.err ? `<div class="bad"><b>${fmt(c.err)}</b><span>실패</span></div>` : ''}</div>`];
+      if (b.capHit) lines.push(`<p class="bk-warn">${icon('alert')}오늘 Apollo 한도(팀 전체 ${fmt(b.cap)}번)를 다 썼습니다. 남은 ${fmt(c.left)}명은 내일 다시 열어 주세요.</p>`);
+      else if (c.left) lines.push(`<p class="bk-warn">${icon('alert')}${fmt(c.left)}명은 열지 않고 멈췄습니다.</p>`);
+      return lines.join('');
+    }
+    if (b.i >= b.ids.length) {
+      const errs = b.ids.filter((id) => b.st[id] === 'err'), restAt = b.ids.findIndex((id) => !b.st[id] || b.st[id] === 'skip'), rest = b.ids.filter((id) => !b.st[id] || b.st[id] === 'skip').length;
+      return `<div class="bk-sum"><div class="ok"><b>${fmt(c.done)}</b><span>${b.save ? '시트에 기록' : '신청함'}</span></div><div><b>${fmt(rest)}</b><span>아직 안 함</span></div>${c.saving ? `<div><b>${fmt(c.saving)}</b><span>기록 중</span></div>` : ''}${c.err ? `<div class="bad"><b>${fmt(c.err)}</b><span>기록 실패</span></div>` : ''}</div>
+        ${errs.length ? `<ul class="bk-errs">${errs.map((id) => `<li><b>${esc(adPlain(d.byId[id].name))}</b> ${esc(b.msg[id] || '')}</li>`).join('')}</ul>` : ''}
+        ${!b.save && c.done ? `<p class="bk-warn">${icon('alert')}데이터 서버가 아직 이 기능 전 버전이라 시트에 적지 못했습니다. 명단을 복사해 시트 1촌 열에 ‘신청 대기’로 적어 주세요.</p>` : ''}
+        ${restAt >= 0 ? `<button class="lk" type="button" data-act="bk-go" data-i="${restAt}">아직 안 한 사람부터 다시${icon('chev')}</button>` : ''}`;
+    }
+    const id = b.ids[b.i], r = d.byId[id], note = b.note[id] != null ? b.note[id] : P.linkedinNote(r), s = b.st[id];
+    return `<div class="bk-p"><div class="bk-who"><b translate="no">${esc(adPlain(r.name))}</b><span class="sub">${esc(r.title || '직책 미기재')}</span><span>${esc(r.company)} · ${esc(coKo(isoOf(r)) || r.country)}</span><span class="muted">${esc(r.label)} No.${esc(r.no)}${r.grade ? ` · ${esc(r.grade)}등급` : ''}</span></div>
+        ${s === 'done' ? `<span class="pill ok">${icon('tick')}${b.save ? '시트에 기록함' : '신청함'}</span>` : s === 'saving' ? '<span class="pill"><span class="spin"></span>기록 중</span>' : s === 'err' ? `<span class="pill bad" title="${esc(b.msg[id] || '')}">기록 실패</span>` : ''}</div>
+      <div class="bk-msg"><label for="bk-note">신청 메시지 <span class="muted" id="bk-cnt">${fmt(note.length)}자</span></label><textarea id="bk-note" rows="4" spellcheck="false">${esc(note)}</textarea>
+        <p class="bk-hint">LinkedIn에서 <b>연결</b> → <b>메모 추가</b> → 붙여넣기 → <b>보내기</b></p></div>`;
+  }
+  function bkFoot() {
+    const b = S.bk;
+    if (b.k === 'rv') return b.run ? `<span class="spacer"></span><button class="btn" type="button" data-act="bk-stop"${b.stop ? ' disabled' : ''}>${b.stop ? '지금 사람까지 하고 멈춤' : '멈추기'}</button>`
+      : `<span class="spacer"></span><button class="btn btn-primary" type="button" data-act="bk-close">닫기</button>`;
+    if (b.i >= b.ids.length) {
+      const c = bkCount();
+      return `${c.err ? `<button class="btn" type="button" data-act="bk-retry">실패한 ${fmt(c.err)}명 다시 기록</button>` : ''}${!b.save && c.done ? '<button class="btn" type="button" data-act="bk-copy">명단 복사</button>' : ''}<span class="spacer"></span><button class="btn btn-primary" type="button" data-act="bk-close">닫기</button>`;
+    }
+    const id = b.ids[b.i], r = S.data.byId[id], s = b.st[id], did = s === 'done' || s === 'saving', opened = b.open[id] || did;
+    return `<button class="btn" type="button" data-act="bk-prev"${b.i ? '' : ' disabled'}>이전</button><button class="btn" type="button" data-act="bk-skip">${did ? '다음' : '건너뛰기'}</button><span class="spacer"></span>${b.open[id] && !did ? `<span class="bk-cp" role="status">${icon('tick')}메시지 복사됨</span>` : ''}
+      <a class="btn${opened ? '' : ' btn-primary'}" href="${esc(r.linkedin)}" target="_blank" rel="noopener noreferrer" data-act="bk-open">${icon('linkedin')}프로필 열고 메시지 복사<span aria-hidden="true">↗</span></a>
+      ${did ? '' : `<button class="btn${opened ? ' btn-primary' : ''}" type="button" data-act="bk-done">${icon('tick')}신청함 · 다음</button>`}`;
+  }
+  function bkKeep() { const b = S.bk, ta = $('#bk-note'); if (b && ta && b.i < b.ids.length) b.note[b.ids[b.i]] = ta.value; }
+  function bkGo(i) { const b = S.bk; if (!b || b.k === 'rv') return; bkKeep(); b.i = Math.max(0, Math.min(b.ids.length, i)); renderBulk(); bkFocus(); }
+  function bkMove(step, mark) {
+    const b = S.bk;
+    if (!b) return;
+    const id = b.ids[b.i];
+    if (mark && id && !b.st[id]) b.st[id] = mark;
+    bkGo(b.i + step);
+  }
+  function bkOpened() {
+    const b = S.bk, ta = $('#bk-note');
+    if (!b || b.i >= b.ids.length) return;
+    b.open[b.ids[b.i]] = true;
+    copy(ta ? ta.value : P.linkedinNote(S.data.byId[b.ids[b.i]]), '메시지를 복사했습니다 · LinkedIn 탭에서 붙여넣으세요');
+    const f = $('#bk-foot'); if (f) f.innerHTML = bkFoot();
+  }
+  function bkSave(id) {
+    const b = S.bk, r = S.data.byId[id];
+    b.st[id] = 'saving'; delete b.msg[id];
+    const p = apiPost({action: 'liMark', items: [{sheet: r.sheet, row: r.row, li: r.liKey}]}, '시트 1촌 열에서 확인해 주세요.')
+      .then((j) => { const x = (j.results || [])[0]; if (x && x.ok) b.st[id] = 'done'; else { b.st[id] = 'err'; b.msg[id] = (x && x.message) || '기록하지 못했습니다'; } })
+      .catch((e) => { b.st[id] = 'err'; b.msg[id] = e.message || String(e); })
+      .finally(() => { b.dirty = true; if (S.bk === b) bkRefresh(); });
+    b.wait.push(p);
+  }
+  function bkDone() {
+    const b = S.bk;
+    if (!b || b.i >= b.ids.length) return;
+    bkKeep();
+    const id = b.ids[b.i];
+    if (b.st[id] !== 'done' && b.st[id] !== 'saving') { if (b.save) bkSave(id); else b.st[id] = 'done'; }
+    bkGo(b.i + 1);
+  }
+  function bkRetry() { const b = S.bk; if (!b) return; b.ids.filter((id) => b.st[id] === 'err').forEach(bkSave); bkRefresh(); }
+  function bkPlainList() { const b = S.bk, d = S.data; return b ? b.ids.filter((id) => b.st[id] === 'done').map((id) => { const r = d.byId[id]; return `${r.label} No.${r.no}\t${adPlain(r.name)}\t${r.company}\t신청 대기 ${new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)}`; }).join('\n') : ''; }
+  function closeBulk() {
+    const b = S.bk, dlg = $('#bulk');
+    if (!b) { if (dlg.open) dlg.close(); return; }
+    if (b.run) { b.stop = true; bkRefresh(); return toast('지금 사람까지 열고 멈춥니다. 끝나면 닫아 주세요', true); }
+    bkKeep();
+    S.bk = null;
+    if (dlg.open) dlg.close();
+    dlg.innerHTML = '';
+    Promise.allSettled(b.wait || []).then(() => { if (b.dirty && Object.values(b.st).some((v) => v === 'done')) reload(true); });
+  }
+  async function bkReveal(g) {
+    const d = S.data, api = d.api || {}, cap = api.apolloCap || 20;
+    if (api.apolloKey === false) return toast('Apollo 키가 없습니다. 바이어 발굴 › Apollo 에서 키를 먼저 넣어 주세요', true);
+    const ids = g.ids.slice(0, cap), names = ids.map((id) => `${adPlain(d.byId[id].name)} · ${d.byId[id].company}`);
+    if (!confirm(`Apollo 크레딧을 최대 ${ids.length}개 씁니다 (찾았을 때만 차감).\n팀 전체 하루 ${cap}번 한도에 닿으면 그 자리에서 멈춥니다.${g.n > ids.length ? `\n이번에는 앞의 ${ids.length}명만 엽니다 (전체 ${g.n}명).` : ''}\n\n${names.slice(0, 6).join('\n')}${names.length > 6 ? `\n외 ${names.length - 6}명` : ''}\n\n이메일·LinkedIn을 열고 시트에 저장할까요?`)) return;
+    const b = S.bk = {k: 'rv', ids, i: 0, st: {}, msg: {}, run: true, stop: false, credits: 0, used: null, cap, wait: []};
+    bkShow();
+    for (const id of ids) {
+      if (b.stop || S.bk !== b) break;
+      const m = d.byId[id];
+      b.st[id] = 'saving'; bkRefresh();
+      let r = null;
+      try { r = await apiPost({action: 'apolloReveal', id: m.apolloId}, '크레딧 사용 여부는 Apollo에서 확인해 주세요.'); }
+      catch (e) { b.st[id] = 'err'; b.msg[id] = e.message || String(e); b.stop = true; b.capHit = e.code === 'cap'; if (b.capHit) b.st[id] = 'left'; bkRefresh(); break; }
+      b.credits += r.credits || 0;
+      if (r.used != null) b.used = r.used;
+      if (!r.found) { b.st[id] = 'none'; b.msg[id] = 'Apollo에서 못 찾음 · 크레딧 0'; bkRefresh(); continue; }
+      try {
+        const p = {id: m.apolloId, name: m.name, org: m.company, title: m.title, country: m.countryRaw, sheet: m.sheet};
+        await apiPost(adPersonBody(p, r.person, m.sheet), '시트에 들어갔는지 시트에서 확인해 주세요.');
+        b.st[id] = 'done'; b.msg[id] = r.person && r.person.email ? r.person.email : '저장함'; b.dirty = true;
+      } catch (e) { b.st[id] = 'err'; b.msg[id] = '시트 저장 실패 — 6시간 안에 다시 열면 크레딧 0 · ' + (e.message || String(e)); }
+      bkRefresh();
+    }
+    ids.forEach((id) => { if (!b.st[id]) { b.st[id] = 'left'; b.msg[id] = '열지 않음'; } });
+    b.run = false;
+    if (S.bk === b) bkRefresh();
+    if (b.dirty) { b.dirty = false; reload(true); }
+  }
+  const bulkEl = $('#bulk');
+  if (bulkEl) bulkEl.addEventListener('cancel', (e) => { e.preventDefault(); closeBulk(); });
+
   async function copy(text, msg) {
     try { await navigator.clipboard.writeText(text); }
     catch (e) { const t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (x) { /* 무시 */ } t.remove(); }
@@ -4411,7 +4630,11 @@
     const el = document.createElement('div'); el.className = 'toast' + (bad ? ' bad' : ''); el.textContent = msg;
     if (bad) { el.setAttribute('role', 'alert'); const x = document.createElement('button'); x.type = 'button'; x.className = 't-x'; x.textContent = '×'; x.setAttribute('aria-label', '오류 닫기'); x.onclick = () => el.remove(); el.appendChild(x); }
     if (undo) { const u = document.createElement('button'); u.type = 'button'; u.className = 't-u'; u.textContent = undo.label; u.onclick = () => { el.remove(); undo.fn(); }; el.appendChild(u); }
-    $('#toast').appendChild(el); if (!bad) setTimeout(() => el.remove(), undo ? 8000 : 2200);
+    // 창(dialog)이 열려 있으면 그 창 안에 띄웁니다. 밖에 두면 창의 어두운 배경 뒤로 가려집니다
+    const dlg = [...document.querySelectorAll('dialog[open]')].pop();
+    let box = $('#toast');
+    if (dlg) { box = dlg.querySelector(':scope > .toast-box'); if (!box) { box = document.createElement('div'); box.className = 'toast-box'; box.setAttribute('aria-live', 'polite'); dlg.appendChild(box); } }
+    box.appendChild(el); if (!bad) setTimeout(() => el.remove(), undo ? 8000 : 2200);
   }
   function csvCell(v) {
     let s = String(v == null ? '' : v);
@@ -4465,7 +4688,7 @@
   // 키보드 이동: G 를 누른 뒤 H 홈 · R 리포트 · P 파이프라인 · F 팔로우업 · D 발굴 · E 수출 · C 점검
   let gAt = 0;
   // 팝오버(<details>: 더보기 · 표시 설명) — Esc, 바깥 클릭, 포커스가 떠나면 닫기
-  const POP = 'details.pn-more[open], details.lgd-d[open]';
+  const POP = 'details.pn-more[open], details.lgd-d[open], details.bk-d[open]';
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (document.querySelector('dialog[open]')) return;
@@ -4502,6 +4725,7 @@
     if (act === 'go') { if (S.page === 'home' || S.page === 'plist' || S.page === 'today') S.back = {hash: curHash(), y: window.scrollY}; return; } // 링크 기본 동작으로 이동
     if (act === 'ph-bm') { e.preventDefault(); toast('이 버튼은 북마크바로 끌어다 놓은 뒤, 필리핀 FDA 조회 화면에서 누르세요', true); return; }
     if (act === 'skip') { e.preventDefault(); const mn = $('#main'); mn.setAttribute('tabindex', '-1'); mn.focus(); return; } // 본문으로 건너뛰기 (해시 라우팅을 건드리지 않음)
+    if (act === 'bk-open') { bkOpened(); return; } // 링크 기본 동작(새 탭)은 그대로
     if (el.tagName === 'A') return;
     if (act.indexOf('ex-') === 0) { exAct(act, el); return; }
     switch (act) {
@@ -4616,11 +4840,20 @@
       }
       case 'fu-bulk': openCompose('bulk', null, 'fu', Number(el.dataset.step)); break;
       case 'fu-one': openCompose('one', el.dataset.id, 'fu'); break;
+      case 'bk': bkStart(el.dataset.k); break;
+      case 'bk-close': closeBulk(); break;
+      case 'bk-done': bkDone(); break;
+      case 'bk-skip': bkMove(1, 'skip'); break;
+      case 'bk-prev': bkMove(-1); break;
+      case 'bk-go': bkGo(Number(el.dataset.i)); break;
+      case 'bk-retry': bkRetry(); break;
+      case 'bk-stop': if (S.bk) { S.bk.stop = true; bkRefresh(); } break;
+      case 'bk-copy': copy(bkPlainList(), '명단을 복사했습니다'); break;
       case 'cm-close': closeCompose(false); break;
       case 'cm-done': closeCompose(true); break;
       case 'cm-send': sendCompose(); break;
       case 'cm-pick': pickCompose(el.dataset.k); break;
-      case 'cm-retry': openCompose(S.cm.mode, S.cm.pool[0], S.cm.kind, S.cm.step); break;
+      case 'cm-retry': openCompose(S.cm.mode, S.cm.pool[0], S.cm.kind, S.cm.step, S.cm.only); break;
       case 'cm-reset': if (S.cm && S.cm.tpl) { S.cm.subject = S.cm.tpl.subject || ''; S.cm.text = S.cm.tpl.text; if ($('#cm-subj')) $('#cm-subj').value = S.cm.subject; $('#cm-text').value = S.cm.text; syncCompose(); } break;
       default: break;
     }
