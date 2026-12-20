@@ -3446,7 +3446,7 @@
     const r = exMktModel(t.data).rows.find((q) => q.c === x.sel); if (!r) return;
     const k = hs + r.c + r.y, f = x.from[k]; if (f && (f.loading || f.data || (f.err && !force))) return;
     x.from[k] = {loading: true};
-    try { x.from[k] = {data: await apiGet({action: 'market', hs, c: r.c, y: r.y})}; } catch (e) { x.from[k] = {err: e.message || String(e)}; }
+    try { x.from[k] = {data: await apiGet({action: 'market', hs, ctry: r.c, y: r.y})}; } catch (e) { x.from[k] = {err: e.message || String(e)}; }
     if (S.page === 'export' && x.view === 'market' && x.sel === r.c && exHs6() === hs) exDraw();
   }
   async function exLoadCases(force) {
