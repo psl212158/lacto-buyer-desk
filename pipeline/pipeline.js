@@ -381,6 +381,134 @@
     return {entries, credit};
   }
 
+  /* ---------- 들어온 때와 이메일을 확보한 때 ---------- */
+  // 메모 로그: '2026-12-20 23:40 KST <탭> 탭 담당자 회사 줄에 채움 (Apollo)' | '22명: No.234, 246~249' 또는 '1명: 회사 · 이름'
+  const RX_LOG = /^(?:\d{4}-\d{2}-\d{2}\s+\d{1,2}:\d{2}(?::\d{2})?\s*KST\s+)?(.+?) 탭(?:에)? (.+)$/;
+  function logNos(body) {
+    const m = /^No\.?\s*((?:\d+(?:\s*[~\-–]\s*\d+)?(?:\s*,\s*(?:No\.?\s*)?)?)+)/i.exec(str(body).replace(/\([^)]*\)/g, ' ').replace(/^\s*\d+\s*(?:명|곳|건)\s*:\s*/, ''));
+    return m && m[1].split(',').map((x) => x.replace(/No\.?/i, '').split(/[~\-–]/).map((n) => Number(n.trim()))).filter((x) => x[0]).map((x) => [x[0], x[1] || x[0]]);
+  }
+  // 목록 글에 그 말이 한 항목으로 들어 있는지 ('ABC' 가 'ABC Foods' 에 걸리지 않게)
+  function logHas(body, what) {
+    for (let i = body.indexOf(what); i >= 0; i = body.indexOf(what, i + 1)) if (/^$|[\s:,]$/.test(body.slice(0, i)) && /^\s*($|[,(]| · )/.test(body.slice(i + what.length))) return true;
+    return false;
+  }
+  // r.addAt 시트에 넣은 날 · r.gotAt 담당자(이메일)를 확보한 날 · r.gotBy 'Apollo' 또는 ''
+  function applyOrigin(rows, entries) {
+    const by = {};
+    rows.forEach((r) => {
+      (by[r.sheet] = by[r.sheet] || []).push(r);
+      const d = (/\[출처:[^\]]*?(\d{4}-\d{2}-\d{2})/.exec(r.intro) || [])[1] || '', ap = /\[출처: Apollo [^\]]*담당자 확보/.test(r.intro);
+      r.addAt = d; r.gotAt = ap ? d : ''; r.gotBy = ap ? 'Apollo' : '';
+    });
+    entries.forEach((e) => {
+      const m = e.date && RX_LOG.exec(e.title), list = m && by[m[1]];
+      if (!list) return;
+      const who = /담당자 (?:회사 줄에 채움|추가|정보 열기로 채움)/.test(m[2]), add = /회사 추가/.test(m[2]);
+      if (!who && !add) return;
+      const nos = logNos(e.body);
+      list.forEach((r) => {
+        if (nos ? !nos.some(([a, b]) => Number(r.no) >= a && Number(r.no) <= b) : !r.company || !logHas(e.body, r.company + (who ? ' · ' + r.name : ''))) return;
+        if (!r.addAt && (add || /담당자 추가/.test(m[2]))) r.addAt = e.date;
+        if (who ? r.name : r.name && e.body.includes(r.name)) { r.gotAt = e.date; r.gotBy = /\(Apollo\)/.test(m[2]) ? 'Apollo' : ''; }
+      });
+    });
+  }
+
+  /* ---------- 바이어 검색 ---------- */
+  // '234' · 'No.234' · '234~260' · '234, 240'  번호   |  '캐나다 김치전'  모두 들어맞는 것   |  쉼표  이 중 하나   |  "…"  그대로
+  const fold = (v) => str(v).normalize('NFD').replace(/[̀-ͯ]/g, '').normalize('NFC').toLowerCase().replace(/['’`´]/g, '');
+  const tight = (v) => fold(v).replace(/[^\p{L}\p{N}]+/gu, '');
+  const CO_TAIL = /^(?:inc|ltd|llc|llp|co|corp|gmbh|bv|b\.v|s\.?a|s\.?r\.?l|limited|plc|pty|pte|jsc|(?:co|pty|pte)\.?\s*ltd)\.?$/i;
+  let koRegion = null;
+  function countryWords(r) {
+    const c = ktCountry(r.country), out = [r.country, r.countryRaw];
+    if (!/^[A-Z]{2}$/.test(c)) return out;
+    try { koRegion = koRegion || new Intl.DisplayNames(['ko'], {type: 'region'}); out.push(koRegion.of(c)); } catch (e) { /* 한글 이름 없이 */ }
+    return out.concat({AE: ['UAE', '두바이'], HK: ['홍콩'], MO: ['마카오'], GB: ['UK', '잉글랜드'], US: ['USA', 'America']}[c] || [], c);
+  }
+  // [항목, 무게, 글…]
+  function searchIndex(r) {
+    if (r._ix) return r._ix;
+    const f = [['company', 10, r.company], ['name', 9, r.name], ['email', 8, r.emailOk ? r.email : ''], ['linkedin', 7, r.liKey], ['site', 6, (/\[출처:[^\]]*?\b((?:[a-z0-9-]+\.)+[a-z]{2,})\b/i.exec(r.intro) || [])[1]], ['title', 4, r.title],
+      ['tag', 4, r.label], ['tag', 4, r.grade ? r.grade + '등급' : ''], ['recommend', 3, r.recommend], ['handles', 2, r.handles], ['intro', 2, r.intro], ['history', 1, r.history]]
+      .concat(countryWords(r).map((c) => ['country', 6, c])).concat(r.prio && PRIORITY_BY[r.prio] ? [['tag', 4, PRIORITY_BY[r.prio].ko]] : []);
+    return (r._ix = f.filter((x) => str(x[2])).map(([k, w, v]) => ({k, w, v: fold(v), t: tight(v)})));
+  }
+  function parseQuery(q) {
+    let s = str(q).replace(/[“”]/g, '"').replace(/(?:\bno\.?|번호|#)\s*(?=\d)/gi, '#').replace(/(^|[\s,~\-–#])(\d{1,5})\s*번(?=$|[\s,~\-–])/g, (m, a, n) => (a === '#' ? '#' : a + '#') + n)
+      .replace(/(\d)\s*[~〜～]\s*#?(?=\d)/g, '$1~').replace(/(^|[\s,])(#?\d{1,5})\s*[-–]\s*#?(\d{1,5})(?=$|[\s,])/g, '$1$2~$3');
+    const parts = [];
+    (s.match(/"[^"]*"|[^,，;；\n"]+|[,，;；\n]/g) || []).reduce((open, x) => { if (/^[,，;；\n]$/.test(x)) return false; if (open) parts[parts.length - 1] += x; else parts.push(x); return true; }, false);
+    const alts = [];
+    parts.forEach((raw) => {
+      const part = raw.trim();
+      if (!part) return;
+      if (alts.length && CO_TAIL.test(part)) return; // 'ABC Foods, Inc.' 의 뒤쪽
+      const toks = (part.match(/"[^"]+"|\S+/g) || []).map((x) => {
+        let m = /^#?(\d{1,5})~(\d{1,5})$/.exec(x);
+        if (m) { const a = Number(m[1]), b = Number(m[2]); return {no: [Math.min(a, b), Math.max(a, b)], only: true}; }
+        if ((m = /^(#?)(\d{1,5})$/.exec(x))) return {no: [Number(m[2]), Number(m[2])], only: !!m[1], raw: m[2], v: m[2], t: m[2]};
+        let v = x.replace(/^"|"$/g, '');
+        const li = linkedinKey(v).key;
+        if (li) return {li, raw: v};
+        if (/^(https?:\/\/|www\.)/i.test(v)) v = v.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/[\/?#].*$/, '');
+        return {raw: v, v: fold(v), t: tight(v)};
+      }).filter((k) => k.no || k.li || k.v);
+      if (!toks.length) return;
+      if (toks.every((k) => k.no)) toks.forEach((k) => alts.push([k])); else alts.push(toks); // 번호만 여럿이면 각각
+    });
+    return alts;
+  }
+  const isWordCh = (c) => /[\p{L}\p{N}]/u.test(c || '');
+  function fieldHit(k, f) {
+    if (f.v === k.v) return 4;
+    let best = 0;
+    for (let i = f.v.indexOf(k.v); i >= 0; i = f.v.indexOf(k.v, i + 1)) {
+      best = Math.max(best, i === 0 ? 3 : !isWordCh(f.v[i - 1]) ? 2.5 : k.v.length >= 3 || /[가-힣]/.test(k.v) ? 1.2 : 0);
+      if (best >= 2.5) break;
+    }
+    if (!best && k.t.length >= 3 && f.t.includes(k.t)) best = f.t.startsWith(k.t) ? 2 : 1;
+    return best;
+  }
+  // 글자 하나 빠짐·더함·바뀜·자리바꿈 수
+  function typoDist(a, b) {
+    const d = Array.from({length: a.length + 1}, (_, i) => [i]);
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+    return d[a.length][b.length];
+  }
+  const near = (k, r) => k.t && k.t.length >= 4 && searchIndex(r).some((f) => (f.k === 'company' || f.k === 'name') && f.v.split(/[^\p{L}\p{N}]+/u).concat(f.t).some((w) => w.length >= 4 && Math.abs(w.length - k.t.length) <= 2 && typoDist(w, k.t) <= (k.t.length >= 8 ? 2 : 1)));
+  function altScore(r, toks, loose, why) {
+    const ix = searchIndex(r), no = Number(r.no);
+    let sum = 0;
+    for (const k of toks) {
+      let best = 0, at = '';
+      if (k.no && no >= k.no[0] && no <= k.no[1]) { best = 100; at = 'no'; }
+      else if (k.li) { if (r.liKey === k.li) { best = 100; at = 'linkedin'; } }
+      // 번호처럼 쓴 숫자는 번호가 아니면 이름 속 단어로만 봅니다
+      else if (k.v && !k.only) ix.forEach((f) => { const h = !k.no ? fieldHit(k, f) : (f.k === 'company' || f.k === 'name') && f.v.split(/[^\p{L}\p{N}]+/u).includes(k.v) ? 2.5 : 0; if (h * f.w > best) { best = h * f.w; at = f.k; } });
+      if (!best && loose && near(k, r)) { best = 1; at = 'near'; }
+      if (!best) return 0;
+      sum += best; why.push(at);
+    }
+    const whole = toks.length > 1 && toks.every((k) => k.v) ? toks.map((k) => k.t).join('') : '';
+    const nm = whole ? ix.filter((f) => f.k === 'company' || f.k === 'name').map((f) => f.t) : [];
+    return sum + (nm.includes(whole) ? 60 : nm.some((t) => t.startsWith(whole)) ? 30 : 0);
+  }
+  // 돌려줌: list [{r, s 점수, why 맞은 항목}] 점수순(번호만 물으면 번호순) · near 똑같은 것이 없어 비슷한 이름을 찾았는지 · words 강조할 말
+  function search(rows, q) {
+    const alts = parseQuery(q), numeric = alts.length > 0 && alts.every((a) => a.every((k) => k.no));
+    const run = (loose) => rows.map((r) => alts.reduce((b, a) => { const why = [], s = altScore(r, a, loose, why); return s > b.s ? {r, s, why} : b; }, {r, s: 0, why: []})).filter((x) => x.s > 0);
+    let list = alts.length ? run(false) : rows.map((r) => ({r, s: 1, why: []})), loose = false;
+    if (alts.length && !list.length) { list = run(true); loose = list.length > 0; }
+    list.sort((a, b) => b.s - a.s || (numeric ? Number(a.r.no) - Number(b.r.no) : 0));
+    return {list, near: loose, numeric, words: [...new Set(alts.flat().filter((k) => k.v && !k.li).map((k) => k.raw))]};
+  }
+
   /* ---------- 판정 ---------- */
 
   const RX = {
@@ -586,6 +714,7 @@
       if (res.missing.length) missing.push({sheet: s.name, cols: res.missing});
       rows = rows.concat(res.rows);
     }
+    applyOrigin(rows, memo.entries);
     const draftText = memo.entries.filter((e) => /초안/.test(e.text)).map((e) => e.text).join('\n');
     const gm = norm.gmail && norm.gmail.ok ? norm.gmail : null;
     const ctx = {today};
@@ -968,6 +1097,7 @@
     PRIORITY, PRIORITY_BY, STAGES, isValid, priorityOf, stagesOf, addrKey, applyGmail, fuPick,
     build, classify, followup, mapHeader, shortLabel, normalizeResponse, readMemo, productKeys, companyKey, linkedinKey,
     personKey, mailKey, checklist, linkedinNote, category, domainMatches, lawHint,
+    search, parseQuery, applyOrigin,
     todayKST, addBiz, bizDays, dayDiff, md2, isEmail, ktClean, ktNameWhy, ktCountry, ktHs, ktFood
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LKPipeline = api;
