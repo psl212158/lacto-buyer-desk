@@ -1518,6 +1518,32 @@ td.c-se{white-space:nowrap;font-variant-numeric:tabular-nums} td.c-se small{disp
 .xt-a{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .xt-a .btn svg{width:15px;height:15px}
 .xt + .scs{margin-top:0}
+/* 수출 정보 안의 세 화면: 한국 수출 · 나라별 수입 · 통관 문제 */
+.xv{display:flex;gap:22px;border-bottom:1px solid var(--line-2);margin-top:-22px}
+.xv a{display:inline-flex;align-items:center;gap:6px;min-height:42px;margin-bottom:-1px;border-bottom:2px solid transparent;color:var(--ink-2);font-size:13.5px;font-weight:600;text-decoration:none;white-space:nowrap;transition:color .12s,border-color .12s}
+.xv a svg{width:16px;height:16px;color:var(--ink-3)} .xv a:hover{color:var(--ink)} .xv a:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+.xv a[aria-current="page"]{color:var(--accent);border-bottom-color:var(--accent)} .xv a[aria-current="page"] svg{color:inherit}
+.xv + .scs,.xv + .xcs .scs{margin-top:0}
+/* 나라별 수입 */
+.xct .x-s{width:104px} .xfm-p{padding:10px 18px} .xs-v{font-weight:650;white-space:nowrap}
+.xby-y{font-size:11px;font-variant-numeric:tabular-nums}
+.dtb.xfm tbody tr:first-child th,.dtb.xfm tbody tr:first-child td{border-top:0}
+.dtb.xfm tbody th{max-width:none;padding-right:12px} .dtb.xfm .xr{min-height:30px;padding:0;gap:8px} .dtb.xfm button.xr:hover span{color:var(--accent)} .dtb.xfm th small{display:inline;margin-left:4px}
+.dtb.xfm tr:not(.me) .fn-bar i{background:color-mix(in srgb,var(--accent) 34%,var(--surface-2))} .dtb.xfm tr.me th,.dtb.xfm tr.me .num b{color:var(--accent)}
+.xcl-a{display:flex;align-items:center;gap:11px;padding:10px 12px 10px 16px;border-top:1px solid var(--line-2);color:inherit;text-decoration:none;transition:background .12s}
+.xcl-a:hover{background:var(--sunk)} .xcl-a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.xcl-a > svg{flex:none;width:17px;height:17px;color:var(--warn)} .xcl-a > svg:last-child{width:16px;height:16px;color:var(--ink-3)} .xcl-a span{flex:1;min-width:0;display:grid;gap:1px;font-size:13px} .xcl-a b{font-weight:600} .xcl-a small{font-size:12px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 통관 문제 */
+.xcs .sc-v{font-size:26px}
+.xcc thead th:first-child{width:24%} .xcc .x-u{width:30%} .xcc .x-k2{width:78px} .xcc .xu{grid-template-columns:minmax(30px,1fr) 58px}
+.ht.xtb thead th:not(:has(.th-s)){font-size:12.5px;font-weight:600;color:var(--ink-3)}
+.xrw{display:block;font-size:13px;line-height:1.4;word-break:keep-all} .xrw small{margin-left:6px;color:var(--ink-3);font-size:12px;white-space:nowrap}
+.xwy{list-style:none;margin:0;padding:0;display:grid;gap:13px} .xwy li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;align-items:baseline}
+.xwy-t{font-size:13px} .xwy-t b{font-weight:600;word-break:keep-all} .xwy-t small{margin-left:7px;font-size:12px;color:var(--ink-3);white-space:nowrap} .xwy-n{font-size:12.5px;color:var(--ink-3);font-variant-numeric:tabular-nums} .xwy-n b{font-weight:700;color:var(--ink);margin-right:1px} .xwy .fn-bar{grid-column:1/-1;height:6px}
+.xwy + .xh-f{margin-top:12px;padding:0;border:0}
+.xl.xkc li{align-items:flex-start;padding-block:12px} .xkc .flag{margin-top:3px;flex:none;border-radius:2px} .xkc .xl-t{gap:3px} .xkc .xl-t b{white-space:normal} .xkc .tn{margin-left:4px;background:var(--surface-2)} .xkc-o{font-size:12.5px;line-height:1.5;color:var(--ink-2);word-break:keep-all;overflow-wrap:anywhere} .xkc .bdg{flex:none}
+.xgs{max-width:860px}
+@media (max-width:1080px){ .xcg > .hg-side{display:contents} .xcg section{order:1} .xcg section[aria-labelledby="ex-cc"]{order:0} .xcg section[aria-labelledby="ex-kc"]{order:2} }
 .xg > .hg-side{grid-template-columns:minmax(0,1fr)}
 .xo-s{display:none}
 .ht.xtb .n{text-align:right;font-variant-numeric:tabular-nums}
@@ -1738,6 +1764,9 @@ td .pill{margin-left:6px}
   .xu{grid-template-columns:1fr;gap:5px} .xb-v{justify-content:flex-start} .xct .xb-v small{display:none} .x-u{width:34%} .xov-m{grid-template-columns:minmax(0,1fr)}
   .ht-bar .tabs:has([data-act="ex-tab"]){display:flex;width:100%} .ht-bar .tabs:has([data-act="ex-tab"]) button{flex:1 1 auto;min-width:max-content;gap:4px;padding:0 5px} .sh:has(#ex-fd){flex-wrap:wrap;gap:0 12px} .sh #ex-fd{white-space:nowrap}
   .x-w{display:none} .ht.xtb .th-s{gap:1px;padding-inline:2px}
+  .xv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin-top:-6px} .xv a{justify-content:center;min-height:46px}
+  .sc-h{white-space:nowrap} .xt:not(:has(.seg2)){flex-wrap:nowrap} .xt:not(:has(.seg2)) > div:first-child{min-width:0}
+  .xct:has(.x-s) .x-y{display:none} .xct .x-s{width:84px} .xcc .x-r{display:none} .xcc thead th:first-child{width:38%} .xcc .x-u{width:auto} .xcc .x-k2{width:64px} .xcs .sc-v{font-size:21px} .xl.xkc li{flex-wrap:wrap}
   .ht.xcl .x-b,.ht.xcl .x-s{display:none} .xo-s{display:block;margin-top:2px} .ht.xcl tbody th{max-width:none;padding-block:8px} .xcl .xo .mono{overflow:visible;white-space:nowrap}
   .sh:has(.xt-a){flex-wrap:wrap;gap:8px} .sh:has(.xt-a) h2{flex:1 0 100%} .sh .xt-a{width:100%} .sh .xt-a .sub{margin-right:auto}
   .xi{min-height:44px} .xl li .x-reg{display:none} .xby-b .btn{flex:1 1 auto;height:44px} .xby-f{grid-template-columns:repeat(2,auto);justify-content:start;gap:10px 32px}
@@ -1847,6 +1876,6 @@ mark{padding:0 1px;border-radius:3px;background:color-mix(in srgb,#FFC83D 42%,tr
 
 <script src="config.js?v=02c088b"></script>
 <script src="pipeline.js?v=ad83386"></script>
-<script src="app.js?v=f772026"></script>
+<script src="app.js?v=1852641"></script>
 </body>
 </html>
