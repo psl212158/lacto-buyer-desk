@@ -1532,6 +1532,14 @@ td.c-se{white-space:nowrap;font-variant-numeric:tabular-nums} td.c-se small{disp
 .dtb.xfm tr:not(.me) .fn-bar i{background:color-mix(in srgb,var(--accent) 34%,var(--surface-2))} .dtb.xfm tr.me th,.dtb.xfm tr.me .num b{color:var(--accent)}
 .xcl-a{display:flex;align-items:center;gap:11px;padding:10px 12px 10px 16px;border-top:1px solid var(--line-2);color:inherit;text-decoration:none;transition:background .12s}
 .xcl-a:hover{background:var(--sunk)} .xcl-a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+/* 라벨 규정: 그 나라 표시 안내와 식약처 자료(새 탭) */
+.xlb{display:flex;align-items:flex-start;gap:6px 14px;padding:11px 14px 12px 16px;border-top:1px solid var(--line-2)} .xlb-p .xlb{border-top:0}
+.xlb-h{flex:none;margin:0;display:flex;align-items:center;gap:11px;min-height:30px;font-size:13px;white-space:nowrap} .xlb-h svg{width:17px;height:17px;color:var(--accent)} .xlb-h b{font-weight:600}
+.xlb-l{flex:1;min-width:0;list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.xlb-l a{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:4px 9px 4px 11px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px;font-weight:550;text-decoration:none;transition:background .12s,border-color .12s}
+.xlb-l a:hover{background:var(--sunk);border-color:var(--ink-3)} .xlb-l a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.xlb-l small{font-size:11px;font-weight:500;color:var(--ink-3)} .xlb-l i{font-style:normal;font-size:12px;color:var(--ink-3)}
+@media (pointer:coarse){ .xlb-l a{min-height:44px} }
 .xcl-a > svg{flex:none;width:17px;height:17px;color:var(--warn)} .xcl-a > svg:last-child{width:16px;height:16px;color:var(--ink-3)} .xcl-a span{flex:1;min-width:0;display:grid;gap:1px;font-size:13px} .xcl-a b{font-weight:600} .xcl-a small{font-size:12px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* 통관 문제 */
 .xcs .sc-v{font-size:26px}
@@ -1769,6 +1777,8 @@ td .pill{margin-left:6px}
   .xct:has(.x-s) .x-y{display:none} .xct .x-s{width:84px} .xcc .x-r{display:none} .xcc thead th:first-child{width:38%} .xcc .x-u{width:auto} .xcc .x-k2{width:64px} .xcs .sc-v{font-size:21px} .xl.xkc li{flex-wrap:wrap}
   .ht.xcl .x-b,.ht.xcl .x-s{display:none} .xo-s{display:block;margin-top:2px} .ht.xcl tbody th{max-width:none;padding-block:8px} .xcl .xo .mono{overflow:visible;white-space:nowrap}
   .sh:has(.xt-a){flex-wrap:wrap;gap:8px} .sh:has(.xt-a) h2{flex:1 0 100%} .sh .xt-a{width:100%} .sh .xt-a .sub{margin-right:auto}
+  .xlb{flex-direction:column;gap:2px;padding:10px 0 2px} .xlb-h{padding:0 16px} .xlb-l{display:grid;gap:0;width:100%}
+  .xlb-l a{display:flex;min-height:44px;padding:0 16px 0 44px;border:0;border-radius:0;background:none;font-size:13.5px} .xlb-l a > span:first-child{flex:1;min-width:0} .xlb-l li + li a{border-top:1px solid var(--line-2)}
   .xi{min-height:44px} .xl li .x-reg{display:none} .xby-b .btn{flex:1 1 auto;height:44px} .xby-f{grid-template-columns:repeat(2,auto);justify-content:start;gap:10px 32px}
   .xfw{grid-template-columns:auto minmax(0,1fr)} .xfw-b{grid-column:1/-1} .xfw-b .btn{flex:1 1 auto;height:44px}
   .xs li{flex-wrap:wrap;gap:2px 10px} .xs .link{white-space:nowrap} .ht.xtb:not(.xcl) td:not(.x-u){padding-left:2px} .ht.xtb thead th .th-s{font-size:12px;letter-spacing:-.02em}
@@ -1875,7 +1885,7 @@ mark{padding:0 1px;border-radius:3px;background:color-mix(in srgb,#FFC83D 42%,tr
 </div>
 
 <script src="config.js?v=02c088b"></script>
-<script src="pipeline.js?v=ad83386"></script>
-<script src="app.js?v=3bdd413"></script>
+<script src="pipeline.js?v=020f7a2"></script>
+<script src="app.js?v=22e0a26"></script>
 </body>
 </html>

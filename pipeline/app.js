@@ -3646,7 +3646,7 @@
     const list = r.cos.slice(0, 5).map((c) => `<li><a class="xby-a" href="${buyerHref(c.r.id)}" data-act="go"><span class="xl-t"><b translate="no">${esc(c.name)}</b><small>${[c.r.name ? `<span translate="no">${esc(c.r.name)}</span>${c.n > 1 ? ` 외 ${fmt(c.n - 1)}명` : ''}` : '담당자 찾기 전', esc(P.STAGES[c.r.cur].ko)].join(' · ')}</small></span>${c.bdg}${icon('chev')}</a></li>`).join('');
     return `<section id="ex-buy" aria-labelledby="ex-by">${secH('ex-by', `<span class="xby-t">${ccFlag(r.c)}${esc(r.n)} 바이어${r.buyers ? `<span class="pill">${fmt(r.buyers)}곳</span>` : ''}</span>`, `<button type="button" class="lk" data-act="ex-sel" data-c="${r.c}">닫기${icon('x')}</button>`)}<div class="pnl">${facts}
       ${r.buyers ? `<ul class="xl xby">${list}</ul>` : '<p class="xby-n">아직 이 나라에 우리 바이어가 없습니다.</p>'}
-      ${m.kind === 'cases' ? '' : exCaseLink(r.c)}<div class="xby-b">${r.buyers > 5 ? `<a class="lk" href="#/?q=${encodeURIComponent(r.bq)}" data-act="go">${fmt(r.buyers)}곳 모두 보기${icon('chev')}</a>` : ''}${exRegBtn(r)}${exFindBtn(r, !r.buyers)}</div></div></section>`;
+      ${m.kind === 'cases' ? '' : exCaseLink(r.c)}${exLabelHtml(r.c)}<div class="xby-b">${r.buyers > 5 ? `<a class="lk" href="#/?q=${encodeURIComponent(r.bq)}" data-act="go">${fmt(r.buyers)}곳 모두 보기${icon('chev')}</a>` : ''}${exRegBtn(r)}${exFindBtn(r, !r.buyers)}</div></div></section>`;
   }
   function exItemsHtml(t) {
     const x = exState();
@@ -3725,6 +3725,30 @@
     const m = exCaseModel(d, exHs6()), r = m.rows.find((q) => q.c === c); if (!r || !r.u) return '';
     return `<a class="xcl-a" href="#/export/hs/${x.hs}/cases">${icon('alert')}<span><b>통관 문제 사례 ${fmt(r.u)}건</b><small>가장 많은 이유: ${esc(exWhyName(d, exWhyTop(r.why)[0][0]))}</small></span>${icon('chev')}</a>`;
   }
+  /* 나라별 라벨 규정: 그 나라 정부의 표시 안내 + 식약처 '수출국 표시규정 개정 소식'을 나라 이름으로 검색한 목록.
+     주소는 2026-12-21 내장 브라우저로 모두 열어 확인. 식약처 게시판은 [나라] 괄호로 찾으면 글을 놓쳐서 이름만 넣습니다 */
+  const LB_EU = 'AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE'.split(' ');
+  const MFDS = 'https://www.mfds.go.kr/brd/', LB_EN = '영어', LB_KO = '한국어';
+  const LB = {
+    EU: [['EU 표시 안내 (FLIS)', 'https://food.ec.europa.eu/food-safety/labelling-and-nutrition/food-labelling-information-system-flis_en', LB_EN], ['EU 규정 1169/2011', 'https://eur-lex.europa.eu/eli/reg/2011/1169/oj', LB_EN]],
+    US: [['FDA 표시 가이드', 'https://www.fda.gov/regulatory-information/search-fda-guidance-documents/guidance-industry-food-labeling-guide', LB_EN], ['영양성분표 자료', 'https://www.fda.gov/food/nutrition-food-labeling-and-critical-foods/industry-resources-changes-nutrition-facts-label', LB_EN], ['식약처 미국 표시기준 정보집', MFDS + 'm_1143/view.do?seq=163', LB_KO]],
+    CA: [['CFIA 표시 안내', 'https://inspection.canada.ca/en/food-labels/labelling/industry', LB_EN], ['영양표·원재료 서식', 'https://www.canada.ca/en/health-canada/services/technical-documents-labelling-requirements/design-templates-nutrition-facts-list-ingredients.html', LB_EN]],
+    GB: [['GOV.UK 표시 안내', 'https://www.gov.uk/guidance/food-labelling-giving-food-information-to-consumers', LB_EN]],
+    AU: [['FSANZ 표시 안내', 'https://www.foodstandards.gov.au/business/labelling', LB_EN]],
+    NZ: [['MPI 표시 규칙', 'https://www.mpi.govt.nz/food-business/labelling-composition-food-drinks/food-and-drink-labelling-and-composition-rules', LB_EN], ['FSANZ 표시 안내', 'https://www.foodstandards.gov.au/business/labelling', LB_EN]],
+    SG: [['SFA 표시 요건', 'https://www.sfa.gov.sg/regulatory-standards-frameworks-guidelines/food-labelling-packaging-guidelines/labelling-requirements-for-food', LB_EN]],
+    HK: [['CFS 표시 FAQ', 'https://www.cfs.gov.hk/english/faq/faq_03.html', LB_EN], ['영양표시 안내', 'https://www.cfs.gov.hk/english/programme/programme_nifl/programme_nifl.html', LB_EN]],
+    JP: [['소비자청 식품표시', 'https://www.caa.go.jp/policies/policy/food_labeling/', '일본어']],
+    CN: [['식약처 GB 7718-2025 문답', MFDS + 'm_1148/view.do?seq=1004', LB_KO]]
+  };
+  // 표시규정 소식에 그 나라 글이 2건 넘게 있는 곳(게시판 제목에 쓰는 이름). 없으면 해외 규제 정보 게시판으로
+  const LB_MF = {US: '미국', JP: '일본', CA: '캐나다', GB: '영국', DE: '독일', CN: '중국', FR: '프랑스', AU: '호주', TW: '대만', NZ: '뉴질랜드', IE: '아일랜드', BE: '벨기에', HK: '홍콩', ES: '스페인', IN: '인도', CH: '스위스', AR: '아르헨티나', ID: '인도네시아', MX: '멕시코', TH: '태국', VN: '베트남', PH: '필리핀', AT: '오스트리아', EU: '유럽연합'};
+  const LB_MG = {SG: '싱가포르', RU: '러시아', KZ: '카자흐스탄', SA: '사우디', MN: '몽골', MY: '말레이시아'};
+  function exLabelLinks(c) {
+    const eu = LB_EU.includes(c), mf = LB_MF[c] || (eu ? LB_MF.EU : ''), q = (b, w) => `${MFDS}${b}/list.do?srchTp=0&srchWord=${encodeURIComponent(w)}`;
+    return [...(LB[c] || (eu ? LB.EU : [])), mf ? ['식약처 표시규정 소식', q('m_1148', mf), LB_KO] : ['식약처 해외 규제 정보', LB_MG[c] ? q('m_1143', LB_MG[c]) : MFDS + 'm_1143/list.do', LB_KO]];
+  }
+  const exLabelHtml = (c) => `<div class="xlb"><p class="xlb-h">${icon('tag')}<b>라벨 규정</b></p><ul class="xlb-l">${exLabelLinks(c).map(([t, u, lang]) => `<li><a href="${u}" target="_blank" rel="noopener noreferrer"><span>${esc(t)}</span><small>${lang}</small><i aria-hidden="true">↗</i><span class="sr">, 새 탭에서 열림</span></a></li>`).join('')}</ul></div>`;
   function exCasesHtml(src) {
     const x = exState(), d = x.cases, hs = exHs6();
     if (x.caseErr) return `${exTitle('', '', hs)}${exErrHtml('', {err: x.caseErr, code: ''})}${src}`;
@@ -3740,7 +3764,7 @@
       {ic: 'stamp', l: '가장 많은 유형', v: esc(cats[0][0]), f: `${fmt(cats[0][1])}건 · 전체의 ${exPct(cats[0][1] / m.total)}`},
       {ic: 'tag', l: '한국산', v: fmt(m.krN), small: '건', f: m.krN ? `전체의 ${exPct(m.krN / m.total)}` : '이 품목에는 없습니다'}
     ]);
-    return `${head}<div class="xcs">${cards}</div><div class="hg xg xcg"><div class="hg-side"><section aria-labelledby="ex-cc">${exCaseTable(d, m)}</section>${exKrHtml(d, m, r)}</div><div class="hg-side">${exWhyHtml(d, m, r)}${r && r.c !== 'EU' ? exBuyHtml(m) : ''}</div></div>${src}`;
+    return `${head}<div class="xcs">${cards}</div><div class="hg xg xcg"><div class="hg-side"><section aria-labelledby="ex-cc">${exCaseTable(d, m)}</section>${exKrHtml(d, m, r)}</div><div class="hg-side">${exWhyHtml(d, m, r)}${!r ? '' : r.c !== 'EU' ? exBuyHtml(m) : `<section class="pnl xlb-p" aria-label="${esc(r.n)} 라벨 규정">${exLabelHtml('EU')}</section>`}</div></div>${src}`;
   }
   function exCaseTable(d, m) {
     const x = exState(), list = m.rows.filter((r) => r.u), shown = exShown(list, 8);
