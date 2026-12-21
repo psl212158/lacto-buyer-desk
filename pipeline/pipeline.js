@@ -75,7 +75,7 @@
   const PRIORITY = [
     {k: 'p1', n: 1, ko: '1순위', title: '유효 바이어 · A등급', desc: 'Apollo·LinkedIn 재직 일치 + 업무용 이메일 Verified + A등급(80점 이상)'},
     {k: 'p2', n: 2, ko: '2순위', title: '유효 바이어 · B등급', desc: 'Apollo·LinkedIn 재직 일치 + 업무용 이메일 Verified + B등급(60~79점)'},
-    {k: 'p3', n: 3, ko: '3순위', title: '재직 확인 · 이메일 미확보', desc: 'A·B등급, 재직 일치. 이메일 미열람·없음·미검증 → Apollo 열람 승인 또는 LinkedIn 접촉'},
+    {k: 'p3', n: 3, ko: '3순위', title: '재직 확인 · 이메일 미확보', desc: 'A·B등급, 재직 일치. 이메일 미열람·없음 → Apollo 열람 승인 또는 LinkedIn 접촉, Unverified → 경고 보고 발송'},
     {k: 'p4', n: 4, ko: '4순위', title: '검증·평가 진행 중', desc: 'LinkedIn 재직 교차 검증 전이거나 등급 미평가'},
     {k: 'hold', n: 5, ko: '보류', title: '보류·중단', desc: 'C등급, Mismatch·Left Company, 반송·수신 거부·거래 의사 없음, 2차 팔로우업 뒤 미회신'}
   ];
@@ -543,7 +543,8 @@
     const pk = personKey(r.person), mk = mailKey(r.mail);
     const sm = hist.match(RX.sent);
     const sent = sm ? {date: sm[1], time: sm[2] || '', src: r.sentSrc || 'sheet', to: r.addrDiff || ''} : null;
-    const usable = mk === 'verified' && r.emailOk;
+    // 재직이 확인됐으면(담당자 상태 Verified) Unverified 주소로도 보냅니다. 화면은 경고를 붙입니다 (사용자 결정 2026-12-21)
+    const usable = r.emailOk && (mk === 'verified' || (mk === 'unverified' && !r.freeMail));
     const c = {pk, mk, sent, fu: null, li: 'none', sales: '', action: '', note: '', priorNote: ''};
 
     if (/연결|수락|connected|accepted/i.test(r.liCell) || RX.liConnected.test(hist)) c.li = 'connected';
@@ -596,7 +597,7 @@
       case 'researching': a = 'verify'; note = pk === 'pending_more' ? '정보 상충 — 추가 확인' : 'LinkedIn 재직 교차 검증'; break;
       case 'drafted':
         if (r.sheetOnly) { a = 'recheck'; note = '시트엔 발송 기록, Gmail 보낸편지함엔 없음 — 확인'; }
-        else { a = 'send'; note = r.draft ? '임시보관함 초안 있음(안 보냄) → 발송' : '콜드메일 발송 승인'; }
+        else { a = 'send'; note = (mk === 'unverified' ? 'Unverified 주소 — 반송 위험 확인 · ' : '') + (r.draft ? '임시보관함 초안 있음(안 보냄) → 발송' : '콜드메일 발송 승인'); }
         break;
       case 'li_pending': a = 'wait'; note = '1촌 수락 대기'; break;
       case 'li_connected': a = 'linkedin'; note = '1촌 연결됨 — LinkedIn 메시지로 제품 소개'; break;
@@ -618,6 +619,8 @@
 
   // 유효 바이어: LinkedIn 재직 Verified + Apollo 이메일 Verified + 업무용 주소 있음
   function isValid(r, c) { return c.pk === 'verified' && c.mk === 'verified' && r.emailOk && !r.freeMail; }
+  // 재직 확인 + Unverified 업무용 주소: 유효 바이어는 아니지만 경고를 보고 보낼 수 있음
+  function isUnv(r, c) { return c.pk === 'verified' && c.mk === 'unverified' && r.emailOk && !r.freeMail; }
 
   function priorityOf(r, c) {
     if (['bounced', 'dnc', 'not_interested', 'hold'].includes(c.sales) || r.grade === 'C' || c.pk === 'mismatch' || c.pk === 'left') return 'hold';
@@ -642,6 +645,8 @@
     if (valid) o.email = st('done', 'Verified · ' + r.email);
     else if (c.mk === 'verified' && r.freeMail) o.email = st('alt', '개인 메일 — 업무용 이메일만 사용');
     else if (c.mk === 'verified') o.email = st('now', '상태는 Verified인데 주소 칸이 비어 있음');
+    else if (isUnv(r, c)) o.email = st('done', 'Unverified · ' + r.email + ' — 반송 위험, 경고 보고 발송');
+    else if (c.mk === 'unverified' && r.emailOk && !r.freeMail) o.email = st('todo', 'Unverified 주소 — 재직 확인 뒤 발송 가능');
     else if (c.mk === 'unverified') o.email = st('alt', 'Unverified — 발송 보류, 추가 검증');
     else if (c.mk === 'noemail') o.email = st('alt', 'No email — LinkedIn으로 접촉');
     else if (c.mk === 'oldco') o.email = st('alt', '이전 회사 메일만 있음 — 사용 금지');
@@ -651,8 +656,9 @@
     const mailRoute = o.email.state === 'done', noEmail = o.email.state === 'alt';
 
     o.linkedin = c.li === 'connected' ? (noEmail && !c.sent ? st('now', '1촌 연결 — LinkedIn 메시지로 제품 소개') : st('done', '1촌 연결'))
-      : c.li === 'pending' ? st('wait', '1촌 신청 — 수락 대기')
-      : c.li === 'declined' ? st('fail', '1촌 신청 거절')
+      // 이메일로 갈 수 있으면 1촌 수락을 기다리지 않습니다. 재직 확인이 핵심이고 1촌은 이메일이 없을 때의 경로입니다 (2026-12-21)
+      : c.li === 'pending' ? (mailRoute || c.sent ? st('skip', '1촌 신청 대기 — 수락 없이 이메일로 진행') : st('wait', '1촌 신청 — 수락 대기'))
+      : c.li === 'declined' ? (mailRoute || c.sent ? st('skip', '1촌 신청 거절 — 이메일로 접촉') : st('fail', '1촌 신청 거절'))
       : noEmail && c.pk === 'verified' ? st('now', r.liKey ? '1촌 신청 (메시지 지침 8-2)' : 'LinkedIn 프로필 URL부터 찾기')
       : mailRoute || c.sent ? st('skip', '선택 — 이메일로 접촉')
       : st('todo', '');
@@ -661,7 +667,7 @@
     o.mail = c.sales === 'bounced' ? st('fail', '반송' + (c.sent ? ' — ' + md2(c.sent.date) + ' 발송분' : ''))
       : c.sent ? st('done', sentTxt)
       : r.sheetOnly ? st('now', '시트엔 발송 기록(' + md2(r.sheetOnly.date) + '), Gmail 보낸편지함엔 없음 — 확인 필요')
-      : mailRoute ? st('now', r.draft ? '임시보관함 초안 있음(아직 안 보냄) → 발송' : r.draftNoted ? '메모에 C/L 초안 기록 → 발송 승인' : '템플릿 확인 → 발송 승인')
+      : mailRoute ? st('now', (isUnv(r, c) ? 'Unverified 주소 — ' : '') + (r.draft ? '임시보관함 초안 있음(아직 안 보냄) → 발송' : r.draftNoted ? '메모에 C/L 초안 기록 → 발송 승인' : '템플릿 확인 → 발송 승인'))
       : noEmail ? st('skip', '쓸 수 있는 이메일 없음') : st('todo', '');
 
     const fu = c.fu;
@@ -726,10 +732,11 @@
       r.draftNoted = r.c.sales === 'drafted' && nm.length >= 4 && draftText.includes(nm);
       r.prio = priorityOf(r, r.c);
       r.valid = isValid(r, r.c);
+      r.unv = isUnv(r, r.c);
       const sg = stagesOf(r, r.c);
       r.stages = sg.list; r.cur = sg.cur;
-      // 대시보드에서 바로 보낼 수 있는 사람: Gmail 연동 + 유효 바이어 A·B + Gmail 발송 없음 + 시트 발송 기록 없음
-      r.canSend = !!gm && r.valid && (r.prio === 'p1' || r.prio === 'p2') && r.c.sales === 'drafted' && !r.sheetOnly;
+      // 대시보드에서 바로 보낼 수 있는 사람: Gmail 연동 + (유효 바이어 A·B 또는 재직 확인된 Unverified A·B) + Gmail 발송 없음 + 시트 발송 기록 없음
+      r.canSend = !!gm && (r.valid ? r.prio === 'p1' || r.prio === 'p2' : r.unv && r.prio === 'p3') && r.c.sales === 'drafted' && !r.sheetOnly;
       // 대시보드에서 바로 팔로우업할 수 있는 사람: Gmail 보낸편지함에 원래 메일 있음 + 팔로우업 기간 시작(지남 포함) + 회신·반송 없음
       r.fuStep = r.c.fu && r.c.fu.win ? r.c.fu.step : 0;
       r.canFollow = !!gm && apiFu && r.sentSrc === 'gmail' && r.c.sales === 'followup' && r.fuStep > 0 && r.fuStep <= 2 && !r.addrDiff;
@@ -946,7 +953,7 @@
     const it = (ok, label, detail) => items.push({ok, label, detail: detail || ''});
     it(c.pk === 'verified' ? true : false, '현재 재직 확인', PERSON[c.pk] ? '담당자 상태 ' + (r.person || '빈 칸') : '');
     it(r.grade === 'A' || r.grade === 'B' ? true : false, '적합성 A·B 등급', r.grade ? r.grade + '등급 ' + (r.score == null ? '' : r.score + '점') : '미평가');
-    it(c.mk === 'verified' && r.emailOk, 'Apollo 이메일 Verified', r.emailOk ? r.email : (r.mail || '미열람'));
+    it(c.mk === 'verified' && r.emailOk ? true : isUnv(r, c) ? null : false, 'Apollo 이메일 Verified', r.emailOk ? r.email + (isUnv(r, c) ? ' · Unverified — 반송될 수 있음' : '') : (r.mail || '미열람'));
     it(r.emailOk ? (r.freeMail ? false : domainMatches(r) ? true : null) : null, '업무용 도메인', r.emailOk ? (r.freeMail ? '개인 메일' : domainMatches(r) ? r.email.split('@')[1] : '회사명과 도메인 다름 — 확인') : '');
     it(!c.sent && !r.sheetOnly, '이 담당자 기존 발송 없음', c.sent ? (c.sent.src === 'gmail' ? 'Gmail 발송 ' : '시트 기록 ') + c.sent.date : r.sheetOnly ? '시트에 발송 기록 ' + r.sheetOnly.date + ' (Gmail엔 없음)' : '');
     it(!['dnc', 'bounced', 'not_interested'].includes(c.sales), '수신 거부·반송 없음', '');
@@ -1094,7 +1101,7 @@
 
   const api = {
     SALES, SALES_BY, PHASES, ACTIONS, ACTION_BY, PRODUCTS, PRODUCT_BY, PERSON, MAIL, LI, MANAGED, MANUAL_CHECKS, COLD_MAIL, REPLY_SALES,
-    PRIORITY, PRIORITY_BY, STAGES, isValid, priorityOf, stagesOf, addrKey, applyGmail, fuPick,
+    PRIORITY, PRIORITY_BY, STAGES, isValid, isUnv, priorityOf, stagesOf, addrKey, applyGmail, fuPick,
     build, classify, followup, mapHeader, shortLabel, normalizeResponse, readMemo, productKeys, companyKey, linkedinKey,
     personKey, mailKey, checklist, linkedinNote, category, domainMatches, lawHint,
     search, parseQuery, applyOrigin,

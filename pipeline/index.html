@@ -1214,6 +1214,27 @@ h1[tabindex="-1"]:focus{outline:none}
 .bk-rail .s-err i{background:var(--bad);border-color:var(--bad);color:#fff}
 .bk-rail .s-saving i{border-color:var(--accent);color:var(--accent)}
 .bk-grid.rv .bk-rail{max-height:min(48vh,440px)}
+/* 재직 확인(v32): 목록 줄의 버튼은 링크 밖에 겹쳐 둡니다 */
+.brow-w{position:relative}
+.brow-w:hover > .brow{background:var(--sunk)}
+.grp-h + .brow-w > .brow,.grp-f .brow-w:first-child > .brow{border-top:0}
+.brow.has-vf .prog-t{padding-right:120px}
+.vf-b{position:absolute;right:58px;top:calc(50% + var(--vf-dy,12px));transform:translateY(-50%);display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 12px 0 9px;border:1px solid color-mix(in srgb,var(--accent) 32%,var(--line));border-radius:999px;background:var(--surface);color:var(--accent);font:inherit;font-size:12.5px;font-weight:650;white-space:nowrap;cursor:pointer;transition:background .12s,border-color .12s}
+.vf-b svg{width:16px;height:16px;flex:none}
+.vf-b:hover{background:var(--accent-soft);border-color:var(--accent)}
+.vf-b:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.vf-b:disabled{cursor:progress;opacity:.75}
+.vf-b .spin{width:12px;height:12px;border-width:1.5px}
+.who-e.is-unv svg{color:var(--warn)}
+.unv-t{flex:none;font-size:10.5px;font-weight:700;letter-spacing:.02em;line-height:1.5;color:var(--warn);background:var(--warn-soft);border-radius:4px;padding:0 5px}
+.unv-p{margin-top:6px;display:inline-flex;align-items:center;gap:4px} .unv-p svg{width:13px;height:13px}
+.bk-vf .kv{margin:0 0 10px}
+.bk-rail .s-x i{background:var(--ink-3);border-color:var(--ink-3);color:#fff}
+.vf-alt{align-items:center}
+.btn.pm-b svg{width:15px;height:15px;flex:none}
+@media (max-width:560px),(pointer:coarse){ .btn.pm-b,.dlg-bk .dlg-f .btn{min-height:44px} }
+@media (max-width:900px){ .vf-b{right:16px;top:auto;bottom:9px;transform:none} .brow.has-vf .prog-t{padding-right:116px} }
+@media (pointer:coarse){ .vf-b{height:40px;padding-inline:12px 15px} .brow.has-vf{padding-bottom:20px} }
 .bk-grid.rv .bk-rail > li{grid-template-columns:22px minmax(0,1fr) auto}
 .bk-grid.rv .bk-rail em{font-style:normal;font-size:11.5px;color:var(--ink-3);max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bk-grid.rv .bk-rail .s-done em{color:var(--good)}
@@ -1970,7 +1991,7 @@ mark{padding:0 1px;border-radius:3px;background:color-mix(in srgb,#FFC83D 42%,tr
 </div>
 
 <script src="config.js?v=02c088b"></script>
-<script src="pipeline.js?v=ad83386"></script>
-<script src="app.js?v=4d5fee7"></script>
+<script src="pipeline.js?v=f103038"></script>
+<script src="app.js?v=8c51fdd"></script>
 </body>
 </html>
