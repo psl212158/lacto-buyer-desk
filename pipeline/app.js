@@ -4317,12 +4317,13 @@
       const t = cm.tpl;
       const src = t.source === 'recipient-draft' ? '이 바이어 앞으로 쓴 임시보관함 초안' : t.source === 'draft' ? '임시보관함 템플릿 초안' : '보낸편지함의 같은 제목 메일';
       const imgs = (t.images || []).map((im) => im.src ? `<img src="${esc(im.src)}" alt="${esc(im.name)}" style="width:${im.width ? Math.min(im.width, 420) + 'px' : 'auto'}">` : `<span class="reqc">${esc(im.name)}</span>`).join('');
+      const ff = t.fixedFrom;
       const att = (t.attachments || []).map((a) => `<span class="reqc">📎 ${esc(a.name)} <span class="muted">${fmt(Math.round(a.size / 1024))}KB</span></span>`).join('');
       mail = `<dl class="kv cm-meta"><dt>보내는 계정</dt><dd>${esc(t.from || '')}</dd><dt>참조(CC)</dt><dd>${esc((t.cc || []).join(', ') || '없음')}</dd><dt>원본</dt><dd>${esc(src)} · ${esc(t.sourceAt || '')}</dd></dl>
         <div class="fld"><label for="cm-subj">제목</label><input id="cm-subj" type="text" value="${esc(cm.subject)}" maxlength="250"></div>
-        <div class="fld"><label for="cm-text">본문 <span class="muted">· 빈 줄로 문단을 나눕니다 · {{first_name}} {{name}} {{company}} 는 사람마다 바꿔 넣습니다</span></label><textarea id="cm-text" rows="14">${esc(cm.text)}</textarea></div>
+        <div class="fld"><label for="cm-text">본문 <span class="muted">· 빈 줄로 문단을 나눕니다 · **글자** 는 굵게 · {{first_name}} {{name}} {{company}} 는 사람마다 바꿔 넣습니다${t.polished ? ' · 초안의 표기 오류는 바로잡아 두었습니다' : ''}</span></label><textarea id="cm-text" rows="14">${esc(cm.text)}</textarea></div>
         <div class="msgbar"><span class="spacer" id="cm-edited"></span><button class="btn btn-sm" type="button" data-act="cm-reset">원문으로 되돌리기</button></div>
-        <div class="cm-fixed"><p class="sub"><b>고정 영역</b> — 본문 아래에 원본 그대로 붙습니다 (서식 Arial · 줄 간격도 원본과 같게)</p><div class="cm-imgs">${imgs || '<span class="muted">이미지 없음</span>'}</div><div class="tagrow">${att || '<span class="muted">첨부 없음</span>'}</div></div>`;
+        <div class="cm-fixed"><p class="sub"><b>고정 영역</b> — 본문 아래에 원본 그대로 붙습니다 (서식·굵은 글씨·줄 간격도 원본과 같게)${ff ? ` · <b>${ff.attachments && ff.images ? '배너·명함·PDF' : ff.attachments ? 'PDF' : '배너·명함'}는 보낸편지함 ${esc(ff.at || '')} 콜드메일에서</b> 가져옵니다 (초안에 없음)` : ''}</p><div class="cm-imgs">${imgs || '<span class="muted">이미지 없음</span>'}</div><div class="tagrow">${att || '<span class="pill bad">PDF 첨부 없음 — 템플릿 초안에 회사소개서·제품설명서를 붙여 주세요</span>'}</div></div>`;
     }
     const needCode = d.api && d.api.sendCode;
     dlg.innerHTML = `<div class="dlg-in">${head}<div class="dlg-b"><div class="cm-grid${one ? ' one' : ''}"><section class="cm-to" aria-label="받는 사람"><h3>받는 사람 <span class="sub" id="cm-count"></span></h3>${toHtml}</section><section class="cm-mail" aria-label="메일 내용">${mail}</section></div></div>
@@ -4344,6 +4345,7 @@
     let why = '';
     if (!t) why = '';
     else if (fu && t.gmailApi === false) why = 'Gmail API를 추가한 뒤 보낼 수 있습니다';
+    else if (!fu && !(t.attachments || []).length) why = 'PDF 첨부가 없어 보낼 수 없습니다';
     else if (!n) why = '받는 사람을 고르세요';
     else if (fu ? !cm.text.trim() : !cm.subject.trim() || !cm.text.trim()) why = fu ? '본문을 비울 수 없습니다' : '제목과 본문을 비울 수 없습니다';
     else if (n > maxMails) why = `오늘 남은 한도로는 ${maxMails}명까지 보낼 수 있습니다`;
