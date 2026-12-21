@@ -1235,6 +1235,20 @@ h1[tabindex="-1"]:focus{outline:none}
 @media (max-width:560px),(pointer:coarse){ .btn.pm-b,.dlg-bk .dlg-f .btn{min-height:44px} }
 @media (max-width:900px){ .vf-b{right:16px;top:auto;bottom:9px;transform:none} .brow.has-vf .prog-t{padding-right:116px} }
 @media (pointer:coarse){ .vf-b{height:40px;padding-inline:12px 15px} .brow.has-vf{padding-bottom:20px} }
+/* 목록에서 고르기 → 콜드메일 일괄 발송 (v34) */
+.brow-w.pk > .brow{padding-left:50px}
+.pk-c{position:absolute;left:8px;top:0;bottom:0;z-index:1;display:grid;place-items:center;width:40px;cursor:pointer}
+.pk-c input,.pk-all input{width:18px;height:18px;margin:0;cursor:pointer;accent-color:var(--accent)}
+.brow-w.on > .brow{background:color-mix(in srgb,var(--accent-soft) 72%,transparent)}
+.brow-w.on:hover > .brow{background:var(--accent-soft)}
+.pk-all{display:inline-grid;place-items:center;width:30px;height:30px;margin:0 0 0 -6px;cursor:pointer;border-radius:8px}
+.pk-all:hover{background:var(--sunk)}
+#pk-slot{position:sticky;bottom:16px;z-index:6}
+.pk-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-top:12px;padding:10px 10px 10px 18px;border:1px solid color-mix(in srgb,var(--accent) 28%,var(--line));border-radius:14px;background:var(--surface);box-shadow:0 10px 30px -8px rgba(15,23,42,.22)}
+.pk-bar .pk-n{font-size:14px}
+.pk-bar .pk-n b,.pk-bar .sub b{font-variant-numeric:tabular-nums}
+@media (pointer:coarse){ .pk-c input,.pk-all input{width:22px;height:22px} .brow-w.pk > .brow{padding-left:54px} }
+@media (max-width:560px){ .brow-w.pk > .brow{padding-left:46px} .pk-c{left:4px} .pk-bar{padding:10px 12px} .pk-bar .spacer{display:none} }
 .bk-grid.rv .bk-rail > li{grid-template-columns:22px minmax(0,1fr) auto}
 .bk-grid.rv .bk-rail em{font-style:normal;font-size:11.5px;color:var(--ink-3);max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bk-grid.rv .bk-rail .s-done em{color:var(--good)}
@@ -1991,7 +2005,7 @@ mark{padding:0 1px;border-radius:3px;background:color-mix(in srgb,#FFC83D 42%,tr
 </div>
 
 <script src="config.js?v=02c088b"></script>
-<script src="pipeline.js?v=f103038"></script>
-<script src="app.js?v=24396e3"></script>
+<script src="pipeline.js?v=871e761"></script>
+<script src="app.js?v=954fea7"></script>
 </body>
 </html>

@@ -43,7 +43,7 @@
   };
   const HOME_LIMIT = 5; // 첫 화면은 순위마다 5명만, 나머지는 순위별 목록 화면(#/list/<순위>)에서
   const EMPTY_F = {q: '', view: '', prio: '', country: '', mail: '', product: '', stage: '', sheet: '', act: ''};
-  const S = {data: null, creds: null, loadedAt: 0, loading: false, page: '', f: Object.assign({}, EMPTY_F), more: {}, memoOpen: {}, back: null, plist: '', lastIds: [], cm: null};
+  const S = {data: null, creds: null, loadedAt: 0, loading: false, page: '', f: Object.assign({}, EMPTY_F), more: {}, memoOpen: {}, back: null, plist: '', lastIds: [], cm: null, pick: new Set()};
 
   // 같은 우선순위 안에서는 급한 일(회신 → 팔로우업 → 발송 승인 → 열람 …) → 김치전믹스 추천 → 점수 순
   const AI = Object.fromEntries(P.ACTIONS.map((a, i) => [a.k, i]));
@@ -168,11 +168,11 @@
     const meta = [`시트 ${esc(hm(d.fetchedAt))} 기준`, d.gmailOk ? `Gmail ${esc(hm(d.gmail.checkedAt))} 대조` : 'Gmail 미연동', q != null ? `남은 발송 한도 ${fmt(q)}` : ''].filter(Boolean).join(' · ');
     const note = [dr ? `<a class="link" href="#/a/send">임시보관함 초안 ${fmt(dr)}건 · 아직 안 보냄</a>` : '', k.sheetOnly ? `<a class="link" href="#/check">시트·Gmail 불일치 ${fmt(k.sheetOnly)}명</a>` : ''].filter(Boolean).join('');
     $('#main').innerHTML = `<header class="ph" aria-labelledby="ph-h"><div><h1 id="ph-h">파이프라인</h1><p class="ph-meta">${meta}</p>${note ? `<p class="ph-note">${note}</p>` : ''}</div>
-        ${d.gmailOk ? `<div class="ph-act"><button class="btn btn-primary" data-act="compose-bulk"${ready.length ? '' : ' disabled title="지금 보낼 바이어가 없습니다"'}>${icon('send')}콜드메일 보내기<span class="bn">${fmt(ready.length)}</span></button></div>` : ''}</header>
+        ${d.gmailOk ? `<div class="ph-act"><button class="btn btn-primary" id="ph-send" data-n="${ready.length}" data-act="compose-bulk"${ready.length ? '' : ' disabled title="지금 보낼 바이어가 없습니다"'}>${icon('send')}콜드메일 보내기<span class="bn">${fmt(ready.length)}</span></button></div>` : ''}</header>
       <section class="blk" aria-labelledby="h-cyc"><div class="blk-h"><h2 id="h-cyc">발굴 사이클</h2></div><div id="cyc"></div></section>
       <section class="blk" aria-labelledby="h-mx"><details class="mxd" id="mxd"${store.get('lkp-mx') ? ' open' : ''}><summary><span class="mxd-ic">${icon('chev')}</span><h2 id="h-mx">우선순위 × 추천 품목</h2><span class="mxd-s">유효 바이어 ${fmt(k.valid)}명 · 1순위 ${fmt(s.matrix[0].n)} · 2순위 ${fmt(s.matrix[1].n)}${vOther > 0 ? ` · 기타 ${fmt(vOther)}` : ''}</span></summary><div id="mx"></div></details></section>
       <section class="blk" id="list-blk" aria-labelledby="h-list"><div class="blk-h"><h2 id="h-list">바이어별 진행</h2></div>
-        ${toolbarHtml()}<div class="resbar"><div class="chips" id="fchips" aria-live="polite"></div><div class="rb-r"><span id="bk-slot" class="bk-slot"></span><details class="lgd-d"><summary>${icon('chev')}표시 설명</summary>${legendHtml()}</details><button class="btn btn-sm" data-act="csv">CSV 내보내기</button></div></div><div id="plist"></div></section>`;
+        ${toolbarHtml()}<div class="resbar"><div class="chips" id="fchips" aria-live="polite"></div><div class="rb-r"><span id="bk-slot" class="bk-slot"></span><details class="lgd-d"><summary>${icon('chev')}표시 설명</summary>${legendHtml()}</details><button class="btn btn-sm" data-act="csv">CSV 내보내기</button></div></div><div id="plist"></div><div id="pk-slot"></div></section>`;
     bindToolbar();
     $('#mxd').addEventListener('toggle', (e) => store.set('lkp-mx', e.target.open ? '1' : ''));
     refreshHome();
@@ -527,7 +527,7 @@
     $('#main').innerHTML = `<nav class="crumb" aria-label="이동"><a class="btn btn-sm" href="#/">← 파이프라인</a><span class="spacer"></span><div class="segsm" role="group" aria-label="순위">${tabs}</div></nav>
       <section class="page-head"><div><h1 class="ph-tier">${tierChip(k)}${esc(p.title)}</h1><p class="lede">${esc(p.desc)}</p></div></section>
       <section class="blk" id="list-blk" aria-labelledby="h-list"><div class="blk-h"><h2 id="h-list">${hIcon('list')}바이어 목록</h2><p>행을 누르면 바이어 상세 페이지로 갑니다</p></div>
-        ${toolbarHtml()}<div class="resbar"><div class="chips" id="fchips" aria-live="polite"></div><div class="rb-r"><span id="bk-slot" class="bk-slot"></span><details class="lgd-d"><summary>${icon('chev')}표시 설명</summary>${legendHtml()}</details><button class="btn btn-sm" data-act="csv">CSV 내보내기</button></div></div><div id="plist"></div></section>`;
+        ${toolbarHtml()}<div class="resbar"><div class="chips" id="fchips" aria-live="polite"></div><div class="rb-r"><span id="bk-slot" class="bk-slot"></span><details class="lgd-d"><summary>${icon('chev')}표시 설명</summary>${legendHtml()}</details><button class="btn btn-sm" data-act="csv">CSV 내보내기</button></div></div><div id="plist"></div><div id="pk-slot"></div></section>`;
     bindToolbar();
     syncToolbar();
     renderList();
@@ -734,14 +734,14 @@
     { const bs = $('#bk-slot'); if (bs) bs.innerHTML = bkBar(list); }
     const active = Object.keys(EMPTY_F).filter((k) => f[k] && !(solo && k === 'prio'));
     $('#f-sort').options[0].text = f.q ? '잘 맞는 순' : f.view === 'got' || f.view === 'add' ? '최근 순' : '추천순';
-    $('#fchips').innerHTML = `<b>${fmt(list.length)}명</b>` + (active.length
+    $('#fchips').innerHTML = (list.length ? `<label class="pk-all" data-tip="이 목록 ${fmt(list.length)}명 모두 고르기 · Shift+클릭으로 여러 줄"><input type="checkbox" id="pk-all" aria-label="이 목록 ${fmt(list.length)}명 모두 선택"></label>` : '') + `<b>${fmt(list.length)}명</b>` + (active.length
       ? active.map((k) => `<button class="fchip" data-act="clear" data-k="${k}" aria-label="필터 해제: ${esc(FLABEL[k](f[k]))}">${esc(FLABEL[k](f[k]))}<b>×</b></button>`).join('') + (active.length > 1 ? '<button class="fchip" data-act="clear" data-k="*">모두 지우기<b>×</b></button>' : '')
       : '<span class="muted">필터 없음</span>');
     const note = (hit && hit.near ? `<p class="fnote">${icon('search')}<span>“${esc(f.q)}”와 똑같은 곳이 없어 <b>비슷한 이름</b>을 보여 줍니다</span></p>` : '') + (S.rest && (f.q || f.view || f.country || f.mail) ? `<p class="fnote">${icon('users')}<span>다른 순위에 <b>${fmt(S.rest)}명</b>이 더 있습니다</span><a class="lk" href="${esc(listHref())}">전체에서 보기${icon('chev')}</a></p>` : '');
     if (flat && list.length) {
       const n = Math.max(FLAT_N, S.flatN || 0), many = !!(hit && hit.numeric) && new Set(list.map((r) => r.sheet)).size > 1; // 번호로 찾을 때만 어느 시트의 번호인지 함께
       $('#plist').innerHTML = `${note}<div class="groups"><section class="grp grp-f">${list.slice(0, n).map((r) => rowHtml(r, {tier: true, sheet: many})).join('')}${list.length > n ? `<button type="button" class="more" data-act="flat-more">${fmt(Math.min(FLAT_N, list.length - n))}명 더 보기 <span class="muted">${fmt(n)} / ${fmt(list.length)}</span></button>` : ''}</section></div>`;
-      syncUrl();
+      syncPick(); syncUrl();
       return;
     }
     const groups = P.PRIORITY.filter((p) => !solo || p.k === solo).map((p) => {
@@ -757,7 +757,7 @@
     $('#plist').innerHTML = note + (groups ? `<div class="groups">${groups}</div>` : `<div class="empty"><b>조건에 맞는 바이어가 없습니다</b><span>필터를 하나씩 풀어 보세요</span><div class="chips">${active.map((k) => `<button class="fchip" data-act="clear" data-k="${k}">${esc(FLABEL[k](f[k]))}<b>×</b></button>`).join('')}</div><button class="btn btn-sm" data-act="clear" data-k="*">필터 모두 지우기</button></div>`);
     const hd = $('#plist details[data-grp="hold"]');
     if (hd) hd.addEventListener('toggle', () => { S.more.holdOpen = hd.open; });
-    syncUrl();
+    syncPick(); syncUrl();
   }
   const FLAT_N = 30;
   // 지금 조건 그대로 순위 구분 없는 전체 목록으로
@@ -785,9 +785,77 @@
         <span class="who-m"><span class="bno">${o && o.sheet ? `<span class="bno-s">${esc(r.label)}</span>` : ''}No.${esc(r.no)}</span>${r.emailOk ? `<span class="who-e${unv ? ' is-unv' : ''}" translate="no"${unv ? ` data-tip="${esc(UNV_TIP)}"` : ''}>${icon(unv ? 'alert' : 'mail')}<span>${hl(r.email, w)}</span>${unv ? '<b class="unv-t">Unverified</b>' : ''}</span>` : `<span class="muted">${mailNote(r)}</span>`}</span>${S.hit ? whyHtml(r, S.hit.why.get(r.id), w) : ''}</div></div>
       <div class="fit"><span class="fit-g">${o && o.tier ? tierChip(r.prio) : ''}${gradeBadge(r.grade)}${r.score != null ? `<span class="mono muted">${r.score}점</span>` : ''}${when ? `<span class="who-t"${v !== 'add' && r.gotBy ? ` title="${esc(r.gotBy)}에서 확보"` : ''}>${when}</span>` : ''}</span><span class="tagrow">${prodTags(r)}</span></div>
       <div class="prog">${track(r)}${curText(r)}</div><span class="chev">${icon('chev')}</span></a>`;
-    // 줄 전체가 링크라 버튼은 링크 밖(같은 자리 위)에 둡니다
-    return vf ? `<div class="brow-w">${a}<button class="vf-b" type="button" data-act="pm" data-st="verified" data-id="${esc(r.id)}" aria-label="${esc(adPlain(r.name))} 재직 확인 완료" data-tip="LinkedIn 현재 회사·직책이 맞으면 눌러 주세요 · 시트 담당자 상태 Verified">${icon('ucheck')}<span>재직 확인</span></button></div>` : a;
+    // 줄 전체가 링크라 고르기 칸·버튼은 링크 밖(같은 자리 위)에 둡니다
+    const on = S.pick.has(r.id), no = pickWhy(r);
+    const ck = `<label class="pk-c"${no ? ` data-tip="지금은 콜드메일을 못 보냄 · ${esc(no)}"` : ''}><input type="checkbox" data-pk value="${esc(r.id)}"${on ? ' checked' : ''} aria-label="${esc(adPlain(r.name || r.company))} 선택"></label>`;
+    return `<div class="brow-w pk${on ? ' on' : ''}">${ck}${a}${vf ? `<button class="vf-b" type="button" data-act="pm" data-st="verified" data-id="${esc(r.id)}" aria-label="${esc(adPlain(r.name))} 재직 확인 완료" data-tip="LinkedIn 현재 회사·직책이 맞으면 눌러 주세요 · 시트 담당자 상태 Verified">${icon('ucheck')}<span>재직 확인</span></button>` : ''}</div>`;
   }
+
+  /* ---------- 목록에서 고르기 → 콜드메일 일괄 발송 (v34) ----------
+     바이어 줄 왼쪽 칸으로 고르면 아래 막대와 위 ‘콜드메일 보내기’ 버튼이 고른 사람 기준으로 바뀝니다.
+     보내기 창은 고른 사람 중 지금 보낼 수 있는 사람만 모두 체크한 채로 열립니다(서버 발송 기준은 그대로). */
+  function pickWhy(r) {
+    if (r.canSend) return '';
+    if (r.c.sent) return '이미 보냄';
+    if (!r.emailOk) return '이메일 없음';
+    if (!S.data.gmailOk) return 'Gmail 미연동';
+    if (r.freeMail) return '개인 메일 주소';
+    if (r.prio === 'hold') return '보류';
+    if (r.c.pk !== 'verified') return '재직 확인 전';
+    if (r.grade !== 'A' && r.grade !== 'B') return '등급 없음';
+    if (r.c.mk !== 'verified' && r.c.mk !== 'unverified') return '이메일 확인 전';
+    if (r.sheetOnly) return '시트 발송 기록 확인 필요';
+    return '지금 단계에선 못 보냄';
+  }
+  function syncPick() {
+    const d = S.data;
+    if (!d) return;
+    for (const id of [...S.pick]) if (!d.byId[id]) S.pick.delete(id);
+    const sel = [...S.pick].map((id) => d.byId[id]), ok = sel.filter((r) => r.canSend);
+    document.querySelectorAll('#plist input[data-pk]').forEach((el) => { const on = S.pick.has(el.value); el.checked = on; el.closest('.brow-w').classList.toggle('on', on); });
+    const all = $('#pk-all');
+    if (all) { const ids = S.lastIds || [], n = ids.filter((id) => S.pick.has(id)).length; all.checked = !!ids.length && n === ids.length; all.indeterminate = n > 0 && n < ids.length; }
+    const b = $('#ph-send');
+    if (b) {
+      const n = sel.length ? ok.length : Number(b.dataset.n) || 0;
+      b.dataset.act = sel.length ? 'pk-send' : 'compose-bulk';
+      b.innerHTML = `${icon('send')}${sel.length ? '선택한 바이어에게 보내기' : '콜드메일 보내기'}<span class="bn">${fmt(n)}</span>`;
+      b.disabled = !n;
+      if (n) b.removeAttribute('title'); else b.title = sel.length ? '고른 바이어 중 지금 보낼 수 있는 사람이 없습니다' : '지금 보낼 바이어가 없습니다';
+    }
+    const slot = $('#pk-slot');
+    if (!slot) return;
+    if (!sel.length) { slot.innerHTML = ''; return; }
+    const why = {};
+    sel.forEach((r) => { const w = pickWhy(r); if (w) why[w] = (why[w] || 0) + 1; });
+    const whyTxt = Object.entries(why).sort((x, y) => y[1] - x[1]).map(([w, n]) => `${esc(w)} ${fmt(n)}`).join(' · ');
+    slot.innerHTML = `<div class="pk-bar" role="region" aria-label="고른 바이어"><span class="pk-n"><b>${fmt(sel.length)}명</b> 선택</span>
+      <span class="sub">${ok.length === sel.length ? '모두 지금 보낼 수 있습니다' : `보낼 수 있음 <b>${fmt(ok.length)}명</b>${whyTxt ? ` · 못 보냄 ${whyTxt}` : ''}`}</span><span class="spacer"></span>
+      <button class="btn btn-sm" type="button" data-act="pk-clear">선택 해제</button><button class="btn btn-primary btn-sm" type="button" data-act="pk-send"${ok.length ? '' : ' disabled'}>${icon('send')}${ok.length ? `${fmt(ok.length)}명에게 콜드메일` : '보낼 수 있는 사람 없음'}</button></div>`;
+  }
+  function pickSend() {
+    const d = S.data, sel = [...S.pick].map((id) => d.byId[id]).filter(Boolean), ok = sel.filter((r) => r.canSend);
+    if (!ok.length) return toast('고른 바이어 중 지금 보낼 수 있는 사람이 없습니다', true);
+    openCompose('bulk', null, null, null, ok.map((r) => r.id), {picked: sel.length});
+  }
+  // 줄 고르기: Shift+클릭이면 앞서 누른 줄부터 이 줄까지 (화면 순서)
+  document.addEventListener('click', (e) => {
+    const t = e.target;
+    if (!t.matches || !t.matches('#plist input[data-pk]')) return;
+    const all = [...document.querySelectorAll('#plist input[data-pk]')], i = all.indexOf(t);
+    const set = (el) => { if (t.checked) S.pick.add(el.value); else S.pick.delete(el.value); };
+    if (e.shiftKey && S.pkLast != null && all[S.pkLast] && S.pkLast !== i) all.slice(Math.min(i, S.pkLast), Math.max(i, S.pkLast) + 1).forEach(set);
+    else set(t);
+    S.pkLast = i;
+    syncPick();
+  });
+  document.addEventListener('change', (e) => {
+    if (e.target.id !== 'pk-all') return;
+    const on = e.target.checked;
+    (S.lastIds || []).forEach((id) => { if (on) S.pick.add(id); else S.pick.delete(id); });
+    S.pkLast = null;
+    syncPick();
+  });
 
   /* ---------- 바이어 찾기 창 (Ctrl K · 어느 화면에서든) ---------- */
   const FD_N = 7;
@@ -4237,7 +4305,7 @@
   }
 
   // kind: 'cold' 콜드메일 · 'fu' 팔로우업(step 1·2, 원래 스레드에 답장)
-  async function openCompose(mode, id, kind, step, ids) {
+  async function openCompose(mode, id, kind, step, ids, o) {
     const d = S.data, dlg = $('#compose'), fu = kind === 'fu';
     const one = mode === 'one' ? d.byId[id] : null;
     if (fu && one) step = one.fuStep;
@@ -4247,7 +4315,7 @@
     const only = !one && ids ? new Set(ids) : null, keep = (r) => !only || only.has(r.id); // ids: 단계 한 번에 진행에서 고른 사람만
     const pool = one ? [one] : fu ? d.rows.filter((r) => r.canFollow && r.fuStep === step && keep(r)).sort(byWin) : d.rows.filter((r) => r.canSend && keep(r)).sort(rank);
     if (!pool.length) return toast('보낼 수 있는 바이어가 없습니다', true);
-    S.cm = {mode, kind: fu ? 'fu' : 'cold', step: fu ? step : 0, pool: pool.map((r) => r.id), only: only ? [...only] : null, sel: new Set(one ? [one.id] : only ? pool.map((r) => r.id) : []), tpl: null, err: '', subject: '', text: '', ok: false, sendCode: '', sending: false, results: null};
+    S.cm = {mode, kind: fu ? 'fu' : 'cold', step: fu ? step : 0, pool: pool.map((r) => r.id), only: only ? [...only] : null, sel: new Set(one ? [one.id] : only ? pool.map((r) => r.id) : []), tpl: null, err: '', subject: '', text: '', ok: false, sendCode: '', sending: false, results: null, picked: (o && o.picked) || 0};
     const mine = S.cm;
     renderCompose();
     if (!dlg.open) dlg.showModal();
@@ -4281,7 +4349,7 @@
     const cm = S.cm, d = S.data, dlg = $('#compose');
     if (!cm) return;
     const one = cm.mode === 'one', rows = cm.pool.map((id) => d.byId[id]), fu = cm.kind === 'fu';
-    const head = `<header class="dlg-h"><div><h2 id="cm-title">${fu ? cm.step + '차 팔로우업 보내기' : '콜드메일 보내기'}</h2><p class="sub">${one ? '바이어 1명' : '받는 사람을 골라 한 번에 보냅니다'} · ${fu ? '원래 콜드메일 스레드에 답장으로 ' : ''}실제 Gmail로 발송됩니다${d.demo ? ' <b>(가상 데이터: 실제로는 보내지 않음)</b>' : ''}</p></div>
+    const head = `<header class="dlg-h"><div><h2 id="cm-title">${fu ? cm.step + '차 팔로우업 보내기' : '콜드메일 보내기'}</h2><p class="sub">${one ? '바이어 1명' : cm.picked ? `목록에서 고른 ${fmt(cm.pool.length)}명${cm.picked > cm.pool.length ? ` <span class="muted">(고른 ${fmt(cm.picked)}명 중 ${fmt(cm.picked - cm.pool.length)}명은 아직 보낼 수 없어 뺌)</span>` : ''}` : '받는 사람을 골라 한 번에 보냅니다'} · ${fu ? '원래 콜드메일 스레드에 답장으로 ' : ''}실제 Gmail로 발송됩니다${d.demo ? ' <b>(가상 데이터: 실제로는 보내지 않음)</b>' : ''}</p></div>
       <button class="btn btn-sm" type="button" data-act="cm-close"${cm.sending ? ' disabled' : ''} aria-label="닫기">닫기</button></header>`;
 
     if (cm.results) {
@@ -4392,6 +4460,7 @@
     const dlg = $('#compose');
     if (S.cm && S.cm.sending) return;
     const sent = S.cm && S.cm.results && S.cm.results.some((x) => x.ok);
+    if (sent) S.cm.results.forEach((x) => { if (x.ok) S.pick.delete(x.id); });
     S.cm = null;
     if (dlg.open) dlg.close();
     dlg.innerHTML = '';
@@ -4952,7 +5021,9 @@
       case 'cm-done': closeCompose(true); break;
       case 'cm-send': sendCompose(); break;
       case 'cm-pick': pickCompose(el.dataset.k); break;
-      case 'cm-retry': openCompose(S.cm.mode, S.cm.pool[0], S.cm.kind, S.cm.step, S.cm.only); break;
+      case 'cm-retry': openCompose(S.cm.mode, S.cm.pool[0], S.cm.kind, S.cm.step, S.cm.only, {picked: S.cm.picked}); break;
+      case 'pk-send': pickSend(); break;
+      case 'pk-clear': S.pick.clear(); S.pkLast = null; syncPick(); break;
       case 'cm-reset': if (S.cm && S.cm.tpl) { S.cm.subject = S.cm.tpl.subject || ''; S.cm.text = S.cm.tpl.text; if ($('#cm-subj')) $('#cm-subj').value = S.cm.subject; $('#cm-text').value = S.cm.text; syncCompose(); } break;
       default: break;
     }

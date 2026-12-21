@@ -243,9 +243,11 @@
   }
 
   function sheetKind(s) {
-    if (/^SIAL/i.test(s.name)) return 'sial'; // 전시회 바이어 탭(SIAL Paris 2026 Top Buyer·Buyer): 파이프라인과 따로 보여 줌
-    if (/메모|memo/i.test(s.name)) return 'memo';
     const idx = mapHeader((s.values[0] || []).map(str));
+    // 전시회 카탈로그 탭(SIAL Paris 2026 우선순위·Top Buyer·Buyer): 파이프라인과 따로 보여 줌.
+    // 'SIAL…' 이라도 바이어 탭 양식(이메일 주소·담당자 상태 열)이면 바이어 탭 (예: SIAL K-할랄 쇼케이스 바이어, v34). Code.gs sialCatalog_ 와 같음
+    if (s.sial || (/^SIAL/i.test(s.name) && !(idx.email != null && idx.person != null))) return 'sial';
+    if (/메모|memo/i.test(s.name)) return 'memo';
     if (idx.company != null && idx.name != null) return 'buyers';
     if (idx.company != null && /후보|HMRC/i.test(s.name)) return 'cand'; // HMRC 등으로 찾은 회사 후보 (담당자 찾기 전)
     return 'other';
