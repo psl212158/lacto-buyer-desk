@@ -1274,39 +1274,116 @@
     return [...by.values()].filter((r) => isYmd(r.d));
   }
 
-  /* ---------- 영양성분표 계산 (호주·뉴질랜드) ----------
-     셈법: FSANZ 'Calculations in the NPC' (2026). 표시: 식품기준코드 Standard 1.2.8 (2026-04-30 판을 읽음)
-       1.2.8—7(3) 유효숫자 3자리까지, (4)~(6) 아주 적으면 'LESS THAN', 1.2.8—8 하루 기준치, 1.2.8—11 물에 개어 먹는 제품은 갠 상태 기준
-     값 순서는 NIP 와 같음: 열량·단백질·지방·포화지방·탄수화물·당류·나트륨 */
+  /* ---------- 영양정보표 계산 (호주·뉴질랜드) ----------
+     FSANZ Nutrition Panel Calculator 와 같은 숫자가 나오도록 셈하는 순서와 반올림까지 그대로 따름(그 화면의 build-recipe.js 를 읽고 맞춤, 2026-12-22).
+       원료마다 100g당 몫을 소수 둘째 자리로 → 더해서 둘째 자리로 → 무게 변화 반영 → 둘째 자리 → 첫째 자리(절반이면 짝수 쪽) → 유효숫자 3자리. 나트륨은 정수
+     규정: Standard 1.2.8 의 유효숫자 3자리 이하(1.2.8—7(3)), 하루 기준치(—8), 물에 개어 먹는 제품은 갠 상태 기준(—11)
+     값 순서는 NIP 와 같음: 열량·단백질·지방·포화지방·탄수화물·당류·나트륨. 공식 결과와의 비교는 tests/npc-official.json */
   const NIP = [
     {k: 'kj', ko: '열량', en: 'Energy', u: 'kJ', di: 8700}, {k: 'pro', ko: '단백질', en: 'Protein', u: 'g', di: 50}, {k: 'fat', ko: '지방', en: 'Fat, total', u: 'g', di: 70},
-    {k: 'sat', ko: '포화지방', en: '– saturated', u: 'g', di: 24, sub: true}, {k: 'cho', ko: '탄수화물', en: 'Carbohydrate', u: 'g', di: 310}, {k: 'sug', ko: '당류', en: '– sugars', u: 'g', di: 90, sub: true}, {k: 'na', ko: '나트륨', en: 'Sodium', u: 'mg', di: 2300}
+    {k: 'sat', ko: '포화지방', en: '- saturated', u: 'g', di: 24}, {k: 'cho', ko: '탄수화물', en: 'Carbohydrate', u: 'g', di: 310}, {k: 'sug', ko: '당류', en: '- sugars', u: 'g', di: 90}, {k: 'na', ko: '나트륨', en: 'Sodium', u: 'mg', di: 2300}
   ];
-  // rows: [{g: 넣은 양(g), v: 100g당 값 7개}], o: {water: 믹스 100g에 넣는 물(g), serve: 1회분에 쓰는 믹스(g), pack: 한 봉지(g)}
+  const nipR2 = (v) => Math.round(v * 100) / 100;
+  const nipBank = (v, d) => { const m = 10 ** d, n = Number((v * m).toFixed(8)), i = Math.floor(n), f = n - i; return (Math.abs(f - 0.5) < 1e-8 ? (i % 2 ? i + 1 : i) : Math.round(n)) / m; };
+  const nipEnd = (v, k) => { const y = nipBank(Number(Number(v).toFixed(2)), 1); if (!(y > 0)) return 0; const m = 10 ** (3 - Math.floor(Math.log(y) / Math.LN10) - 1), z = Math.round(y * m) / m; return k === 6 ? nipBank(z, 0) : z; };
+  // rows: [{g: 넣은 양(g), v: 100g당 값 7개}], o: {wc: 무게 변화(%), serve: 1회분(완성된 상태의 g), pack: 한 봉지(serve 와 같은 상태의 g)}
   function nipCalc(rows, o) {
-    const use = rows.map((r) => (r.g > 0 && r.v ? r : null)), g = use.reduce((t, r) => t + (r ? r.g : 0), 0); if (!g) return null;
-    const sum = NIP.map((_, k) => use.reduce((t, r) => t + (r ? r.v[k] * r.g : 0), 0));
-    const water = o.water > 0 ? o.water : 0, thin = 100 / (100 + water), mix = sum.map((v) => v / g), unit = mix.map((v) => v * thin);
-    const serve = o.serve > 0 ? o.serve : 0, pack = o.pack > 0 ? o.pack : 0;
-    return {g, water, mix, unit, per: serve ? mix.map((v) => (v * serve) / 100) : null, serve, made: serve / thin, serves: serve && pack ? pack / serve : 0,
-      w: use.map((r) => (r ? r.g / g : 0)), from: use.map((r) => NIP.map((_, k) => (r && sum[k] ? (r.v[k] * r.g) / sum[k] : 0)))};
+    const use = rows.map((r) => (r.g > 0 && r.v ? r : null)), g = nipR2(use.reduce((t, r) => t + (r ? r.g : 0), 0)); if (!(g > 0)) return null;
+    const part = use.map((r) => NIP.map((_, k) => (r ? (r.v[k] * r.g) / g : 0))), mix = NIP.map((_, k) => nipR2(part.reduce((t, p) => t + nipR2(p[k]), 0))), sum = NIP.map((_, k) => part.reduce((t, p) => t + p[k], 0));
+    const wc = o.wc > -100 ? o.wc : 0, end = mix.map((v) => (v * 100) / (100 + wc)), serve = o.serve > 0 ? o.serve : 0, pack = o.pack > 0 ? o.pack : 0;
+    return {g, wc, mix, unit: end.map((v, k) => nipEnd(v, k)), per: serve ? end.map((v, k) => nipEnd((v / 100) * serve, k)) : null, serve, serves: serve && pack ? pack / serve : 0,
+      w: use.map((r) => (r ? r.g / g : 0)), from: part.map((p) => p.map((v, k) => (sum[k] ? v / sum[k] : 0)))};
   }
-  // 시험성적서 값(100g당, 모르면 null) → 계산에 쓰는 값 7개. 열량은 Schedule 11 의 계수(단백질·탄수화물 17, 지방 37, 식이섬유 8 kJ/g)로 셈.
+  // 시험성적서 값(100g당, 모르면 null) → 계산에 쓰는 값 7개. 열량(kJ)을 비우면 Schedule 11 의 계수(단백질·탄수화물 17, 지방 37, 식이섬유 8 kJ/g)로 셈.
   // 한국 성적서의 탄수화물에는 식이섬유가 들어 있고 호주식 탄수화물(S11—3)은 식이섬유를 뺀 값이라 여기서 뺌
   function nipOwn(o) {
     if (['pro', 'fat', 'sat', 'cho', 'sug', 'na'].some((k) => o[k] == null)) return null;
-    const fib = o.fib || 0, cho = Math.max(0, Math.round((o.cho - fib) * 1000) / 1000), v = [17 * o.pro + 37 * o.fat + 17 * cho + 8 * fib, o.pro, o.fat, o.sat, cho, o.sug, o.na];
+    const fib = o.fib || 0, cho = Math.max(0, Math.round((o.cho - fib) * 1000) / 1000), v = [o.kj == null ? 17 * o.pro + 37 * o.fat + 17 * cho + 8 * fib : o.kj, o.pro, o.fat, o.sat, cho, o.sug, o.na];
     const bad = o.sat > o.fat ? '포화지방이 지방보다 많습니다.' : fib > o.cho ? '식이섬유가 탄수화물보다 많습니다.' : o.sug > cho ? '당류가 식이섬유를 뺀 탄수화물보다 많습니다.' : o.pro + o.fat + o.cho > 100 ? '단백질, 지방, 탄수화물의 합이 100g을 넘습니다.' : '';
     return {v, bad};
   }
-  // 표에 적는 글자. 0 은 아니지만 반올림하면 0 이 되는 값은 'LESS THAN'(1.2.8—7(4)~(6))
-  function nipFmt(v, k) {
-    const u = NIP[k].u, sig = v ? Number(Number(v).toPrecision(3)) : 0, n = u === 'g' ? Math.round(sig * 10) / 10 : Math.round(sig);
-    return v > 0 && !n ? `LESS THAN ${u === 'kJ' ? 40 : u === 'mg' ? 5 : 1} ${u}` : `${n} ${u}`;
+  const nipFmt = (v, k) => `${v} ${NIP[k].u}`;
+
+  /* ---------- 라벨 그림: 그릴 것 목록 {W, H, it} 하나로 SVG(화면·PNG)와 PDF(인쇄, 선으로 된 벡터)를 만듦 ----------
+     it: {d: 경로, x, y, k: 배율, fill, stroke, sw} 또는 {s: 글자, x, y, z: 크기, b: 굵게, a: 'r' 이면 오른쪽 맞춤, tr: 자간} */
+  const lbRound = (x, y, w, h, r) => { const c = r * 0.4477; return r ? `M${x + r} ${y}L${x + w - r} ${y}C${x + w - c} ${y} ${x + w} ${y + c} ${x + w} ${y + r}L${x + w} ${y + h - r}C${x + w} ${y + h - c} ${x + w - c} ${y + h} ${x + w - r} ${y + h}L${x + r} ${y + h}C${x + c} ${y + h} ${x} ${y + h - c} ${x} ${y + h - r}L${x} ${y + r}C${x} ${y + c} ${x + c} ${y} ${x + r} ${y}Z` : `M${x} ${y}L${x + w} ${y}L${x + w} ${y + h}L${x} ${y + h}Z`; };
+  const lbX = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  function labelSvg(L, alt) {
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${L.W}" height="${L.H}" viewBox="0 0 ${L.W} ${L.H}" role="img" aria-label="${lbX(alt || '')}">${L.it.map((i) => (i.s != null ? `<text x="${i.x}" y="${i.y}" font-family="Arial, Helvetica, sans-serif" font-size="${i.z}"${i.b ? ' font-weight="700"' : ''}${i.a === 'r' ? ' text-anchor="end"' : ''}${i.tr ? ` letter-spacing="${i.tr}"` : ''} fill="#000">${lbX(i.s)}</text>`
+      : `<path d="${i.d}"${i.x || i.y || i.k ? ` transform="translate(${i.x || 0} ${i.y || 0}) scale(${i.k || 1})"` : ''} fill="${i.fill || 'none'}"${i.stroke ? ` stroke="${i.stroke}" stroke-width="${i.sw}"` : ''}/>`)).join('')}</svg>`;
+  }
+  // 색: 화면은 정부 도구 그림의 색, 인쇄(PDF)는 스타일 가이드의 CMYK 값(Pantone 341 녹색, 137 금색, 먹 100%)
+  const LB_C = {green: '#008265', gold: '#fcb034', ink: '#000000'}, LB_K = {'#008265': '1 0 0.67 0.29', '#fcb034': '0 0.35 0.9 0', '#000000': '0 0 0 1', '#ffffff': '0 0 0 0'};
+  const lbW = (s, z) => [...s].reduce((t, c) => t + ({'.': 278, ',': 278, ' ': 278, '%': 889, '<': 584}[c] || 556), 0) * z / 1000; // Helvetica 숫자 폭(오른쪽 맞춤은 숫자에만 씀)
+  function labelPdf(L, scale) {
+    const n = (v) => String(Math.round(v * 1000) / 1000), z = scale || 1, out = [`${n(z)} 0 0 ${n(-z)} 0 ${n(L.H * z)} cm`];
+    L.it.forEach((i) => {
+      if (i.s != null) { out.push(`BT /F${i.b ? 2 : 1} ${n(i.z)} Tf ${n(i.tr || 0)} Tc 0 0 0 1 k 1 0 0 -1 ${n(i.a === 'r' ? i.x - lbW(i.s, i.z) : i.x)} ${n(i.y)} Tm (${i.s.replace(/[\\()]/g, '\\$&').replace(/[^\x20-\x7e]/g, '?')}) Tj ET`); return; }
+      const k = i.k || 1, X = (v) => n((i.x || 0) + v * k), Y = (v) => n((i.y || 0) + v * k); let cx = 0, cy = 0, sx = 0, sy = 0; const p = [];
+      (i.d.match(/[MLHVQCZ][^MLHVQCZ]*/g) || []).forEach((q) => {
+        const a = (q.slice(1).match(/-?[\d.]+/g) || []).map(Number), to = (x, y, op) => { p.push(`${X(x)} ${Y(y)} ${op}`); cx = x; cy = y; }, st = {M: 2, L: 2, H: 1, V: 1, Q: 4, C: 6}[q[0]] || 0;
+        if (q[0] === 'Z') { p.push('h'); cx = sx; cy = sy; return; }
+        for (let j = 0; j < a.length; j += st) { const b = a.slice(j, j + st); if (q[0] === 'M' && !j) { to(b[0], b[1], 'm'); sx = cx; sy = cy; } else if (q[0] === 'M' || q[0] === 'L') to(b[0], b[1], 'l'); else if (q[0] === 'H') to(b[0], cy, 'l'); else if (q[0] === 'V') to(cx, b[0], 'l');
+          else if (q[0] === 'Q') { p.push(`${X(cx + (2 / 3) * (b[0] - cx))} ${Y(cy + (2 / 3) * (b[1] - cy))} ${X(b[2] + (2 / 3) * (b[0] - b[2]))} ${Y(b[3] + (2 / 3) * (b[1] - b[3]))}`); to(b[2], b[3], 'c'); } else { p.push(`${X(b[0])} ${Y(b[1])} ${X(b[2])} ${Y(b[3])}`); to(b[4], b[5], 'c'); } }
+      });
+      if (i.fill) out.push(`${LB_K[i.fill]} k`); if (i.stroke) out.push(`${LB_K[i.stroke]} K ${n(i.sw)} w`); out.push(p.join(' ') + (i.fill && i.stroke ? ' B' : i.fill ? ' f' : ' S'));
+    });
+    const c = out.join('\n'), f = (b) => `<</Type/Font/Subtype/Type1/BaseFont/Helvetica${b ? '-Bold' : ''}/Encoding/WinAnsiEncoding>>`;
+    const ob = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>', `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${n(L.W * z)} ${n(L.H * z)}]/Contents 4 0 R/Resources<</Font<</F1 5 0 R/F2 6 0 R>>>>>>`, `<</Length ${c.length}>>stream\n${c}\nendstream`, f(0), f(1)];
+    let s = '%PDF-1.4\n'; const at = ob.map((o, i) => { const v = s.length; s += `${i + 1} 0 obj\n${o}\nendobj\n`; return v; }), xr = s.length;
+    return s + `xref\n0 ${ob.length + 1}\n0000000000 65535 f \n${at.map((v) => String(v).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<</Size ${ob.length + 1}/Root 1 0 R>>\nstartxref\n${xr}\n%%EOF`;
+  }
+  // 영양정보표 그림: FSANZ 계산기의 표와 같은 모양(가로 282, 줄 높이 31). l: {serves, size: [수, 단위], note, di, rows: [{en, u, per, unit, di}]}
+  function nipLabel(l) {
+    const di = !!l.di, W = di ? 352 : 282, it = [], t = (s, x, y, o) => it.push(Object.assign({s: String(s), x, y, z: 14}, o)), line = (y) => it.push({d: `M0 ${y}L${W} ${y}`, stroke: LB_C.ink, sw: 1}), c1 = 181, u1 = 188, c2 = di ? 322 : 246, u2 = c2 + 7, cd = 256;
+    it.push({d: lbRound(0, 0, W, 1000, 0), fill: '#ffffff'});
+    t('NUTRITION INFORMATION', (W - 244.4) / 2, 21, {z: 16, b: 1, tr: 2}); t('Servings per package:', 4, 52); t(l.serves || '-', 150, 52); t('Serving size:', 4, 83); t(l.size ? l.size[0] : '-', 150, 83); if (l.size) t(l.size[1], 150 + lbW(l.size[0], 14) + 7, 83);
+    let y = 93; if (l.note) { t(l.note, 4, 106, {z: 11}); y = 114; }
+    line(y + 0.5); [['Average', 'Quantity per', 'Serving', 150]].concat(di ? [['% Daily', 'Intake*', '(per serving)', 222]] : [], [['Average', 'Quantity per', '100 g', di ? 290 : 217]]).forEach((h) => h.slice(0, 3).forEach((s, i) => t(s, h[3], y + 15 + i * 14, {z: 11}))); y += 49; line(y + 0.5);
+    l.rows.forEach((r, i) => { const b = y + 21 + i * 31; t(r.en, 4, b); [[r.per, c1, u1], [r.unit, c2, u2]].forEach(([v, x, u]) => { t(v == null || v === '' ? '-' : v, x, b, {a: 'r'}); t(r.u, u, b); }); if (di) t(r.di || '-', cd, b, {a: 'r'}); });
+    y += l.rows.length * 31; line(y + 0.5); if (di) { t('* Percentage daily intakes are based on an average', 4, y + 16, {z: 11}); t('adult diet of 8 700 kJ.', 4, y + 30, {z: 11}); y += 36; }
+    const H = y + 1; it[0].d = lbRound(0, 0, W, H, 0); return {W, H, it};
+  }
+
+  /* ---------- 호주 원산지 라벨 (외국에서 만들고 포장한 식품) ----------
+     근거: Country of Origin Food Labelling Information Standard 2016 15·16·26조, 스타일 가이드 v2.1, business.gov.au 원산지 도구가 내주는 그림의 치수(2026-12-22)
+     호주에서 만들거나 포장한 식품(캥거루 로고)은 다루지 않음. 문구 {c} 나라, {a} 나라 형용사, {f} 식품 종류, {v} 고르는 말, {c2} {c3} 다른 나라, {p} 비율 */
+  const ORIGIN = {
+    one: [['made', '{v} {c}', ['Made in', 'Grown in', 'Produced in']], ['prod', '{v} {c}', ['Product of', 'Produce of']], ['kind', '{a} {f}'], ['adj', '{a} {v}', ['made', 'grown', 'produced', 'product']]],
+    many: [['imp', 'Packed in {c} from imported ingredients'], ['pmul', 'Packed in {c} from multiple origins'], ['mul', '{v} multiple origins', ['Made in', 'Grown in', 'Produced in']], ['two', '{v} {c} and {c2}', ['Made in', 'Grown in', 'Produced in']], ['ptwo', 'Packed in {c} with ingredients from {c2} and {c3}'], ['pone', 'Packed in {c} from {c2} and imported ingredients'], ['fwith', '{f} with ingredients from {c} and {c2}']],
+    oneAu: [['made', '{v} in {c} from {p} Australian ingredients', ['Made', 'Packed']], ['adj', '{a} made from {p} Australian ingredients'], ['kind', '{a} {f} from {p} Australian ingredients']],
+    oneFull: [['made', 'Made in {c} from {p} Australian ingredients']],
+    manyAu: [['pack', 'Packed in {c} from {p} Australian ingredients']]
+  };
+  // au: 호주 원료 비율(%). mark: 막대 표시를 쓸지. 막대는 호주 원료가 있을 때만 쓸 수 있음(26·29조)
+  const originForms = (many, au, mark) => (mark && au > 0 ? (many ? ORIGIN.manyAu : au >= 100 ? ORIGIN.oneFull : ORIGIN.oneAu) : many ? ORIGIN.many : ORIGIN.one);
+  const originPct = (au) => (au >= 100 ? '100%' : au < 10 ? 'less than 10%' : `at least ${Math.floor(au + 1e-9)}%`);
+  // 막대: 10% 단위로 내려 채우고, 10% 미만은 5%, 95~99% 는 95%
+  const originBar = (au) => (au >= 100 ? 100 : au >= 95 ? 95 : au < 10 ? 5 : Math.floor((au + 1e-9) / 10) * 10);
+  function originText(t, x) { const m = String(t).replace(/\{(\w+)\}/g, (_, k) => String(x[k] || '').trim()).replace(/\s+/g, ' ').trim(); return m && x.w && /Australian ingredients$/.test(m) ? `${m} with ${String(x.w).trim()}` : m; }
+  // o: {au: 막대 비율 또는 null, land: 가로형, mono: 흑백}, F: assets/label/origin-font.json
+  function originLabel(text, o, F) {
+    const cap = 26.5, max1 = 233, base = cap / F.cap, tr = 0.01 * F.upm, bar = o.au != null, LH = 45.67, adv = (s) => [...s].reduce((t, c) => t + (F.g[c] || F.g['?'])[0] + tr, -tr) * base, words = String(text).split(/\s+/).filter(Boolean);
+    const col = o.mono ? LB_C.ink : LB_C.green, bd = bar ? col : LB_C.ink, it = []; let lines = [], k = 1;
+    if (o.land) { // 가로형: 세 줄까지, 가장 긴 줄이 가장 짧아지게
+      const n = Math.min(bar ? 3 : words.length > 4 ? 2 : 1, words.length); let best = null;
+      const go = (i, left, a) => { if (left === 1) { const l = a.concat([words.slice(i).join(' ')]), w = Math.max(...l.map(adv)); if (!best || w < best.w - 0.01) best = {w, l}; return; } for (let j = i + 1; j <= words.length - left + 1; j++) go(j, left - 1, a.concat([words.slice(i, j).join(' ')])); };
+      if (words.length) go(0, n, []); lines = best ? best.l : [];
+    } else { k = Math.min(1, max1 / Math.max(1, ...words.map(adv))); words.forEach((w) => { const n = lines.length ? lines[lines.length - 1] + ' ' + w : w; if (lines.length && adv(n) * k <= max1) lines[lines.length - 1] = n; else lines.push(w); }); }
+    const max = Math.max(0, ...lines.map(adv)), x0 = bar ? 142 : 24, W = o.land ? Math.round(x0 + max + (bar ? 28 : 24)) : 255, H = o.land && bar ? 156 : Math.round((bar && !o.land ? 131 : 31.6) + LH * lines.length);
+    it.push({d: lbRound(3.5, 3.5, W - 7, H - 7, bar ? 10 : 0), fill: '#ffffff', stroke: bd, sw: 7});
+    if (bar) {
+      const [x, y, w, h, s, r] = o.land ? [27.6, 58.6, 92.4, 39.8, 3.2, 2.5] : [41.5, 28.5, 173, 68.5, 5, 5], fill = originBar(o.au) / 100;
+      it.push({d: lbRound(x, y, w, h, r), fill: '#ffffff'}, {d: `M${x} ${y}L${x + w * fill} ${y}L${x + w * fill} ${y + h}L${x} ${y + h}Z`, fill: o.mono ? '#000000' : LB_C.gold});
+      [1, 2, 3, 4].forEach((n) => it.push({d: `M${x + (w * n) / 5} ${y + h * 0.6}L${x + (w * n) / 5} ${y + h}`, stroke: o.mono && fill > n / 5 ? '#ffffff' : col, sw: s})); it.push({d: lbRound(x, y, w, h, r), stroke: col, sw: s});
+    }
+    const y0 = o.land && bar ? 42.5 + (3 - lines.length) * LH / 2 : bar ? 149.7 : 49.7;
+    lines.forEach((s, n) => { let x = o.land ? x0 : (W - adv(s) * k) / 2; [...s].forEach((c) => { const g = F.g[c] || F.g['?']; if (g[1]) it.push({d: g[1], x: Math.round(x * 100) / 100, y: Math.round((y0 + n * LH) * 100) / 100, k: base * k, fill: LB_C.ink}); x += (g[0] + tr) * base * k; }); });
+    return {W, H, it, lines};
   }
 
   const api = {
-    NIP, nipCalc, nipOwn, nipFmt, labelRev, labelState, labelAllergens, labelFda, labelFsa,
+    NIP, nipCalc, nipOwn, nipFmt, nipLabel, labelSvg, labelPdf, ORIGIN, originForms, originPct, originBar, originText, originLabel, labelRev, labelState, labelAllergens, labelFda, labelFsa,
     BOXES, PALLETS, PL_GAP, PL_TOP, PL_LCL, packFloor, loadOne, palStack, palMost, palOne, loadPlan, ceil4, PRICE_HOME, priceQuote,
     SALES, SALES_BY, PHASES, ACTIONS, ACTION_BY, PRODUCTS, PRODUCT_BY, PERSON, MAIL, LI, MANAGED, MANUAL_CHECKS, COLD_MAIL, REPLY_SALES,
     PRIORITY, PRIORITY_BY, STAGES, isValid, isUnv, priorityOf, stagesOf, addrKey, applyGmail, fuPick,
