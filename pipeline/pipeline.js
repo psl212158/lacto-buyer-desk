@@ -1108,6 +1108,8 @@
     {k: '40', n: '40ft', l: 1203, w: 235, h: 239, dw: 234, dh: 228, kg: 27600},
     {k: '40h', n: '40ft HC', l: 1203, w: 235, h: 270, dw: 234, dh: 258, kg: 28560}];
   const flo = (a, b) => Math.floor(a / b + 1e-9);
+  // CBM·R/T 표시: 소수 넷째 자리까지, 그 아래는 올림 (1e-6 은 부동소수 오차만 걸러냄)
+  const ceil4 = (n) => Math.ceil(n * 1e4 - 1e-6) / 1e4 || 0;
   // 바닥 한 층에 a×b 상자를 몇 개 놓나. 같은 방향으로 깐 구역을 두 번까지 나눠 가장 많은 배치를 고릅니다
   function packFloor(L, W, a, b) {
     const one = (x, y, l, w) => [[a, b], [b, a]].map(([p, q]) => ({x, y, p, q, nx: flo(l, p), ny: flo(w, q)})).map((r) => ({n: r.nx * r.ny, bl: r.nx * r.ny ? [r] : []})).reduce((m, r) => (r.n > m.n ? r : m));
@@ -1129,7 +1131,7 @@
     ways.forEach(([p, q, h]) => {
       if (h > ct.dh || Math.min(p, q) > ct.dw) return; // 문을 못 지나감
       const f = packFloor(ct.l, ct.w, p, q), lay = flo(ct.h, h), n = f.n * lay;
-      if (n && (!m || n > m.space)) m = {space: n, per: f.n, lay, bl: f.bl};
+      if (n && (!m || n > m.space)) m = {space: n, per: f.n, lay, top: lay * h, bl: f.bl};
     });
     if (!m) return null;
     const byKg = b.kg > 0 ? flo(ct.kg, b.kg) : Infinity;
@@ -1146,7 +1148,7 @@
       const o = Object.assign({each, need: 0, count: 0}, c);
       if (!has.length || has.some((r) => !each[r.id] || !each[r.id].n)) return o;
       const share = sum((r) => r.q / each[r.id].space);
-      o.need = has.length === 1 ? has[0].q / each[has[0].id].n : Math.max(share, kg / c.kg);
+      o.room = share; o.need = has.length === 1 ? has[0].q / each[has[0].id].n : Math.max(share, kg / c.kg);
       o.count = Math.ceil(o.need - 1e-9);
       o.left = (id) => { const e = each[id], r = ok.find((v) => v.id === id); if (!e) return 0; if (has.length === 1 && has[0].id === id) return e.n * o.count - r.q; return Math.max(0, Math.floor(Math.min((o.count - share) * e.space, r.kg > 0 ? (o.count * c.kg - kg) / r.kg : Infinity) + 1e-6)); };
       return o;
@@ -1155,8 +1157,29 @@
     return {n: ok.length, qty: sum((r) => r.q), cbm, kg, rt: Math.max(cbm, kg / 1000), noKg: has.some((r) => !(r.kg > 0)), cts, best};
   }
 
+  /* ---------- 수출 단가 (EXW·FOB·CFR·CIF) ----------
+     p: {usd: 공급가격 US$/팩 = FOB, per: 카톤당 팩, q: 카톤 수}
+     c: 그 선적 전체 비용. frt·hdl 은 US$, 나머지는 원. clr 가 비면 clrR(수출액의 %)로 셈해 1,000원 단위로 맞춥니다
+     o: {fx, up: 해상운임에 더할 %, clrR, inc: 국내 비용이 공급가격에 이미 들어 있는지, step: 최종 단가 올림 단위 US$}
+     inc=false: CFR·CIF 에 국내 비용을 따로 더하고 EXW 는 내륙운송비만 뺌 / inc=true: CFR = FOB + 운임, EXW = FOB - 국내 비용 전부 */
+  const PRICE_HOME = ['thc', 'whf', 'psm', 'pfs', 'doc', 'seal', 'trk', 'hdl', 'clr', 'etc'];
+  function priceQuote(p, c, o) {
+    const packs = (p.per || 0) * (p.q || 0), fx = o.fx || 0;
+    if (!(p.usd > 0 && packs > 0 && fx > 0)) return null;
+    const won = {}, base = p.usd * fx * packs;
+    PRICE_HOME.concat('ins').forEach((k) => { won[k] = (c[k] || 0) * (k === 'hdl' ? fx : 1); });
+    const auto = c.clr == null && o.clrR > 0; if (auto) won.clr = Math.round(base * o.clrR / 100 / 1000) * 1000;
+    won.frt = (c.frt || 0) * fx * (1 + (o.up || 0) / 100);
+    const home = PRICE_HOME.reduce((t, k) => t + won[k], 0), step = o.step || 0.01;
+    const cfr = base + won.frt + (o.inc ? 0 : home), all = {exw: base - (o.inc ? home : won.trk), fob: base, cfr, cif: cfr + won.ins};
+    const lack = {cfr: c.frt > 0 ? '' : 'frt'}; lack.cif = lack.cfr || (c.ins > 0 ? '' : 'ins');
+    const terms = {};
+    Object.keys(all).forEach((k) => { const raw = all[k] / fx / packs, usd = Math.round(Math.ceil(raw / step - 1e-6) * step * 1e4) / 1e4; terms[k] = {lack: lack[k] || (raw > 0 ? '' : 'minus'), raw, usd, won: all[k] / packs, ctn: usd * p.per, total: usd * packs}; });
+    return {packs, base, won, home, clrAuto: auto, terms};
+  }
+
   const api = {
-    BOXES, packFloor, loadOne, loadPlan,
+    BOXES, packFloor, loadOne, loadPlan, ceil4, PRICE_HOME, priceQuote,
     SALES, SALES_BY, PHASES, ACTIONS, ACTION_BY, PRODUCTS, PRODUCT_BY, PERSON, MAIL, LI, MANAGED, MANUAL_CHECKS, COLD_MAIL, REPLY_SALES,
     PRIORITY, PRIORITY_BY, STAGES, isValid, isUnv, priorityOf, stagesOf, addrKey, applyGmail, fuPick,
     build, classify, followup, mapHeader, shortLabel, normalizeResponse, readMemo, productKeys, companyKey, linkedinKey,
