@@ -4516,7 +4516,7 @@
         <section><h3>실제 사례</h3><ul class="hp-u"><li>미국은 FDA 리콜 가운데 제품 설명에 Korea가 들어가고 라벨 때문에 걸린 식품입니다. I등급이 가장 위험합니다.</li><li>영국은 FSA가 낸 최근 알레르기 경보이고, 모든 나라 제품이 들어 있습니다.</li><li>통관 건수는 aT 통관문제 사례에서 라벨 표기만 센 값입니다.</li></ul></section>
         <section><h3>쓰기 전에</h3><ul class="hp-u"><li>자동으로 바뀌는 것은 판 날짜, 소식, 사례입니다. 설명 글은 사람이 공식 문서를 읽고 고칩니다.</li><li>포장 가공식품에 공통인 항목만 담았습니다. 육류·유제품·건강 강조 문구는 규칙이 더 있습니다.</li><li>인쇄 전에는 바이어나 현지 표시 전문가의 확인을 받으세요.</li></ul></section>
         <section><h3>정부 제작 도구</h3><p>홍콩·대만·사우디 도구는 이용 동의나 가입이 필요하고 다른 사이트에서 부르는 방법을 공개하지 않습니다. 그래서 넣을 값과 순서만 보여 주고 공식 화면으로 연결합니다.</p></section>`],
-    origin: () => ['원산지 라벨', `<section><h3>내려받는 파일</h3><ul class="hp-u"><li>모두 호주 정부 원산지 도구가 만든 원본입니다. 그 도구에서 한 장씩 만들어 받아 고치지 않고 담았습니다(2026-12-22).</li><li>담긴 문구: ‘Made in South Korea’와 나라 표현 5가지, 수입·여러 나라 원료 포장 2가지, ‘Korean pancake mix’ 같은 제품 문구 6가지, 호주산 비율 10–99%·100%·10% 미만의 세로형과 가로형.</li><li>PNG는 화면과 메일용(가로 255px), PDF는 인쇄용 벡터(CMYK)라 키워도 깨지지 않습니다.</li><li>그 밖의 문구는 정부 도구에서 고를 답을 순서대로 보여 줍니다. 호주 정부가 다른 사이트에서 라벨을 만들 수 있는 공개 API를 내주지 않기 때문입니다.</li></ul></section>
+    origin: () => ['원산지 라벨', `<section><h3>내려받는 파일</h3><ul class="hp-u"><li>모두 호주 정부 원산지 도구가 만든 원본입니다. 그 도구에서 한 장씩 만들어 받아 고치지 않고 담았습니다(2026-12-22, ‘Packed in’은 12-23).</li><li>담긴 문구: ‘Made in South Korea’와 나라 표현 5가지, 수입·여러 나라 원료 포장 2가지, ‘Korean pancake mix’ 같은 제품 문구 6가지, 호주산 비율 10–99%·100%·10% 미만은 ‘Made in’과 ‘Packed in’ 모두 세로형과 가로형으로.</li><li>PNG는 화면과 메일용(가로 255px), PDF는 인쇄용 벡터(CMYK)라 키워도 깨지지 않습니다.</li><li>그 밖의 문구는 정부 도구에서 고를 답을 순서대로 보여 줍니다. 호주 정부가 다른 사이트에서 라벨을 만들 수 있는 공개 API를 내주지 않기 때문입니다.</li></ul></section>
         <section><h3>막대에 적는 비율</h3>${hpTb('호주산 비율과 막대', ['호주산 비율', '문구', '막대'], [['100%', 'from 100%', '가득'], ['95–99%', 'from at least 95–99%', '95%'], ['10–94%', 'from at least + 내림한 정수', '10% 단위로 내림'], ['10% 미만', 'from less than 10%', '5%']])}<p>넣은 원료의 무게로 셉니다. 여러 나라 원료가 섞인 원료는 그 안의 호주산 몫만 셉니다.</p></section>
         <section><h3>붙이는 곳, 크기, 색</h3><p>‘원산지 라벨’ 제목 옆 도움말에 정부 가이드를 그림과 함께 정리했습니다.</p></section>
         <section><h3>자료 출처</h3><ul class="hp-u"><li>${HA(OG_T, '호주 정부 원산지 도구')} · ${HA(OG_G, '스타일 가이드 v2.1(PDF)')} · ${HA(OG_L, 'Country of Origin Food Labelling Information Standard 2016')}<small>© Commonwealth of Australia 2020, CC BY 3.0 AU. 호주 정부가 이 화면을 보증하는 것은 아닙니다.</small></li></ul></section>`],
@@ -5061,6 +5061,8 @@
      내려받는 파일은 모두 호주 정부 도구(business.gov.au)가 만든 원본. 2026-12-22 에 그 도구의 화면에서 한 장씩 만들어 받아 assets/label/cool/ 에 고치지 않고 둠(CC BY 3.0 AU, 목록은 pipeline.js originGov).
      원본이 없는 문구는 모양만 미리 보여 주고, 정부 도구에서 고를 답을 알려 줌. 정부 도구의 그림 생성 주소는 공개 API 가 아니라 부르지 않습니다.
      근거: Country of Origin Food Labelling Information Standard 2016, 스타일 가이드 v2.1. 넣은 값은 이 브라우저(lkp-origin)에만 저장 */
+  // ‘만든 것’으로 볼지의 예시(가루를 섞기만 한 쌀·허브 제품은 아니라고 봄): ACCC 식품 원산지 가이드, 2021년 3월판
+  const OG_A = 'https://www.accc.gov.au/system/files/Country%20of%20origin%20food%20labelling.pdf';
   const OG_T = 'https://business.gov.au/products-and-services/product-labelling/country-of-origin-labelling-for-food/country-of-origin-labelling-tool', OG_L = NP_L + 'F2016L00528/latest/text', OG_G = 'https://business.gov.au/-/media/Grants-and-programs/CoOL/Label-artwork/Country-of-Origin-Labelling-style-guide-pdf.pdf';
   // 9조의 '우선 표시 대상이 아닌 식품'. 그 밖은 모두 네모 상자가 필수(15조 4항)
   const OG_K = [['', '부침가루·튀김가루·김치 등 일반 식품'], ['s', '조미료 (소금, 향신료, 시즈닝)'], ['b', '과자·스낵'], ['c', '사탕·초콜릿·빙과'], ['w', '생수'], ['d', '탄산음료·이온음료'], ['t', '차·커피'], ['a', '술']];
@@ -5090,11 +5092,11 @@
   // 정부 도구에서 고를 답(원본이 없는 문구일 때). 물음과 답은 그 화면의 영어 그대로
   function ogSteps(n) {
     const s = n.s, pct = !s.has ? '0%' : n.au >= 100 ? '100%' : n.au < 10 ? 'Less than 10%' : 'From 10% to 99%', kind = {'': 'None of these foods', s: 'Seasoning', b: 'Biscuits or snack foods', c: 'Confectionery', w: 'Bottled water', d: 'Soft drinks or sports drinks', t: 'Tea or coffee', a: 'Alcoholic beverages'}[s.kind];
-    return `<ol class="og-s">${[['Place of sale', 'Yes → No'], ['Packaging and food type', `Yes → In another country → ${kind}`], ['Country of origin', `${s.many ? 'In 2 or more countries' : 'In a single overseas country'} → ${pct}`], ['Your product label', n.bar ? 'Create standard mark' : 'Create country of origin statement']].map(([a, b]) => `<li><b lang="en">${a}</b><span lang="en">${b}</span></li>`).join('')}</ol><p class="og-t"><span lang="en">${esc(n.text)}</span><button type="button" class="btn btn-sm" data-act="og-dl" data-k="txt">${icon('copy')}문구 복사</button><a class="btn btn-sm btn-primary" href="${OG_T}" target="_blank" rel="noopener noreferrer">정부 도구 열기 ↗<span class="sr">, 새 탭에서 열림</span></a></p>`;
+    return `<ol class="og-s">${[['Place of sale', 'Yes → No'], ['Packaging and food type', `Yes → In another country → ${kind}`], ['Country of origin', `${s.many ? 'In 2 or more countries' : 'In a single overseas country'} → ${pct}${pct === 'From 10% to 99%' ? ' → Yes, always the same' : ''}`], ['Your product label', n.bar ? 'Create standard mark' : 'Create country of origin statement']].map(([a, b]) => `<li><b lang="en">${a}</b><span lang="en">${b}</span></li>`).join('')}</ol><p class="og-t"><span lang="en">${esc(n.text)}</span><button type="button" class="btn btn-sm" data-act="og-dl" data-k="txt">${icon('copy')}문구 복사</button><a class="btn btn-sm btn-primary" href="${OG_T}" target="_blank" rel="noopener noreferrer">정부 도구 열기 ↗<span class="sr">, 새 탭에서 열림</span></a></p>`;
   }
   function ogOut0(n) {
     if (!n.okAu) return '<p class="og-need" role="status">호주산 비율을 1에서 100 사이로 넣어 주세요.</p>';
-    if (n.gov) return `<div class="og-v"><img src="${LA_DIR}cool/${n.gov}.png" alt="${esc(n.text)}" id="og-img"></div><p class="og-src"><span class="pill ok">${icon('check')}정부 도구가 만든 원본</span><small>호주 정부 원산지 도구에서 2026-12-22에 받은 파일 그대로. PDF는 인쇄용 벡터(CMYK)입니다.</small></p>`;
+    if (n.gov) return `<div class="og-v"><img src="${LA_DIR}cool/${n.gov}.png" alt="${esc(n.text)}" id="og-img"></div><p class="og-src"><span class="pill ok">${icon('check')}정부 도구가 만든 원본</span><small>호주 정부 원산지 도구에서 ${/^k[pl]/.test(n.gov) ? '2026-12-23' : '2026-12-22'}에 받은 파일 그대로. PDF는 인쇄용 벡터(CMYK)입니다.</small></p>`;
     if (n.need.length) return `<p class="og-need" role="status">${n.need.map((k) => OG_F[k][0]).join(', ')} 칸을 채워 주세요.</p>`;
     if (n.odd) return `<p class="nil" role="status">라벨은 영어로 적습니다. 쓸 수 없는 글자: ${esc(n.odd)}</p>`;
     return `<p class="og-need" role="status"><b>이 문구의 원본은 아직 담겨 있지 않습니다.</b> 아래 답대로 고르면 정부 도구에서 원본을 바로 받을 수 있습니다.</p>${ogSteps(n)}${n.L ? `<div class="og-v og-dim"><small>모양 미리보기</small>${P.labelSvg(n.L, n.text)}</div>` : ''}`;
@@ -5104,8 +5106,8 @@
     return `<ul class="og-r">${n.box ? li(1, '네모 상자 필수', '일반 식품은 원산지 문구를 상자 안에 넣어야 합니다(15조).') : li(1, '네모 상자 선택', '이 식품은 상자가 의무는 아니지만 넣어도 됩니다(9조·15조).')}
       ${n.bar ? li(1, '막대 표시는 선택', `호주산 원료가 있을 때만 쓸 수 있고, 비율은 내림한 정수로 적습니다(26조).`) : ''}
       ${n.s.has ? li(1, '캥거루는 넣을 수 없음', '호주에서 재배·생산·제조한 식품에만 쓰는 로고입니다. 수입식품은 원료가 모두 호주산이어도 쓸 수 없습니다(26조·29조).') : li(1, '막대와 캥거루는 쓰지 않음', '막대는 호주산 원료가 있을 때만, 캥거루는 호주에서 만든 식품에만 씁니다.')}
-      ${own ? li(0, `‘${esc(n.v)}’은 조건이 있습니다`, '주요 원료가 모두 그 나라 것이고 거의 모든 공정을 그 나라에서 했을 때만 씁니다. 수입 밀가루를 쓰면 ‘Made in’이 맞습니다(8조).') : ''}
-      ${n.s.many ? '' : li(1, '‘Made in’의 기준', '원료를 새로운 식품으로 바꾼 마지막 공정을 한 나라입니다(8조).')}</ul>`;
+      ${own ? li(0, `‘${esc(n.v)}’은 조건이 있습니다`, '주요 원료가 모두 그 나라 것이고 거의 모든 공정을 그 나라에서 했을 때만 씁니다. 수입 원료를 쓰면 ‘Made in’이나 ‘Packed in’ 가운데서 고릅니다(8조).') : ''}
+      ${own ? '' : /^made/i.test(n.v) || n.fm[0] === 'kind' ? li(0, '가루를 섞기만 했다면 ‘Packed in’', `‘Made’는 원료와 근본적으로 다른 식품이 됐을 때 씁니다(8조). 호주 경쟁소비자위원회는 수입 쌀과 허브를 섞기만 한 제품을 만든 것으로 보지 않습니다. 부침가루처럼 섞어 포장한 제품은 ‘여러 나라 식품을 섞음’을 고르고 수입회사에 확인하세요. ${dcOut(OG_A, 'ACCC 가이드')}`) : /^Packed/.test(n.text) ? li(1, '섞거나 포장만 한 식품에 쓰는 말', `새로운 식품이 되지 않았을 때 씁니다(8조). 굽거나 발효해 다른 식품이 됐다면 ‘Made in’도 됩니다. ${dcOut(OG_A, 'ACCC 가이드')}`) : ''}</ul>`;
   }
   function ogForms(n) {
     const s = n.s, KO = OG_KO[s.many ? 'many' : 'one'], ex = Object.fromEntries(Object.keys(OG_F).map((k) => [k, s[k].trim() || OG_F[k][1]]));
@@ -5117,7 +5119,7 @@
   function ogRec() {
     const l = npState().rows.map((r) => ({r, g: npVal(r.g) || 0})).filter((q) => q.g > 0), sum = l.reduce((t, q) => t + q.g, 0), au = l.reduce((t, q) => t + (q.r.au ? q.g : 0), 0);
     if (!l.length) return '<p class="np-hint">영양정보표 화면에 배합비를 넣으면 여기서 호주산 원료를 고를 수 있습니다. <a class="link" href="#/export/customs/nip">배합비 넣기</a></p>';
-    return `<div class="og-rec"><p>호주산 원료를 고르세요</p><ul>${l.map(({r, g}) => `<li><label class="chk"><input type="checkbox" data-ogr="${r.id}"${r.au ? ' checked' : ''}> ${esc(npName(r))} <small>${npPct(g / sum)}</small></label></li>`).join('')}</ul><p><b>${dec1((100 * au) / sum)}%</b> 물은 넣은 나라 것으로 셉니다(12조).</p></div>`;
+    return `<div class="og-rec"><p>호주산 원료를 고르세요</p><ul>${l.map(({r, g}) => `<li><label class="chk"><input type="checkbox" data-ogr="${r.id}"${r.au ? ' checked' : ''}> ${esc(npName(r))} <small>${npPct(g / sum)}</small></label></li>`).join('')}</ul><p>${au ? `<b>${dec1((100 * au) / sum)}%</b> ` : '고르면 위 비율 칸이 그 값으로 바뀝니다. '}물은 넣은 나라 것으로 셉니다(12조).</p></div>`;
   }
   /* 원산지 라벨 가이드 (도움말 cool): 호주 정부 스타일 가이드 v2.1 을 그림과 함께 우리말로 정리. en 은 가이드 원문 그대로(테스트가 아니라 사람이 고칠 때도 바꾸지 말 것)
      그림은 assets/label/guide/ (가이드 3–9쪽에서 잘라 씀, CC BY 3.0 AU). 표지의 정부 문장과 10쪽 Australian Made 상표는 허락 대상이 아니라 넣지 않음. 조항 번호는 정보표준 2016 의 2017-08-12 판 */

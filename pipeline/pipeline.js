@@ -1374,8 +1374,8 @@
   const ORIGIN_GOV = {'Made in South Korea': 'made', 'Produced in South Korea': 'produced', 'Grown in South Korea': 'grown', 'Product of South Korea': 'product', 'Produce of South Korea': 'produce', 'Packed in South Korea from imported ingredients': 'imported', 'Packed in South Korea from multiple origins': 'multiple'};
   ['pancake mix', 'frying mix', 'tempura mix', 'fried chicken mix', 'kimchi pancake mix', 'kimchi'].forEach((f) => { ORIGIN_GOV['Korean ' + f] = 'kind-' + f.replace(/ /g, '-'); });
   function originGov(text, land) {
-    const m = /^Made in South Korea from (?:at least ([1-9]\d)%|(100)%|(less than 10)%) Australian ingredients$/.exec(text);
-    return m ? (land ? 'l' : 'p') + (m[1] || m[2] || '9') : land ? '' : ORIGIN_GOV[text] || '';
+    const m = /^(Made|Packed) in South Korea from (?:at least ([1-9]\d)%|(100)%|(less than 10)%) Australian ingredients$/.exec(text);
+    return m ? (m[1] === 'Packed' ? 'k' : '') + (land ? 'l' : 'p') + (m[2] || m[3] || '9') : land ? '' : ORIGIN_GOV[text] || '';
   }
   // 원본이 없는 문구의 모양 미리보기. o: {au: 막대 비율 또는 null, land: 가로형}, F: assets/label/origin-font.json
   function originLabel(text, o, F) {
