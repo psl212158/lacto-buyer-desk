@@ -3659,7 +3659,7 @@
   function exGo() {
     const x = exState();
     if (!exOn()) return;
-    if (x.sub === 'info') { if (x.view === 'market') { exLoadMarket(); exLoadFrom(); } else if (!x.view) exLoadTrade(); if (exMeta().market) exLoadCases(); if (x.view !== 'cases') { exLoadQ('fta'); exLoadQ('risk'); } if (!x.view) exLoadQ('req:' + x.hs); if (!EX_HS.some(([c]) => c === x.hs)) exLoadHs(); exDraw(); } else if (x.sub === 'quote') { ['kcci', 'ncfi', 'fx', 'sea'].forEach((k) => exLoadQ(k)); exDraw(); } else if (x.label) { if (exMeta().market) exLoadCases(); laLoad(); laCase(); if (x.tools) npLoad(); exDraw(); } else if (x.calc || x.docs || x.nip || x.origin) { if (!x.calc) laLoad(); if (x.nip || x.origin) npLoad(); if (x.origin) ogLoad(); exDraw(); } else { exLoadShips(); if (x.sub === 'customs') laLoad(); exDraw(); }
+    if (x.sub === 'info') { if (x.view === 'market') { exLoadMarket(); exLoadFrom(); } else if (!x.view) exLoadTrade(); if (exMeta().market) exLoadCases(); if (x.view !== 'cases') { exLoadQ('fta'); exLoadQ('risk'); } if (!x.view) exLoadQ('req:' + x.hs); if (!EX_HS.some(([c]) => c === x.hs)) exLoadHs(); exDraw(); } else if (x.sub === 'quote') { ['kcci', 'ncfi', 'fx', 'sea'].forEach((k) => exLoadQ(k)); exDraw(); } else if (x.label) { if (exMeta().market) exLoadCases(); laLoad(); laCase(); if (x.tools) { npLoad(); gnLoad(); } exDraw(); } else if (x.calc || x.docs || x.nip || x.origin) { if (!x.calc) laLoad(); if (x.nip || x.origin) npLoad(); if (x.origin) ogLoad(); exDraw(); } else { exLoadShips(); if (x.sub === 'customs') laLoad(); exDraw(); }
   }
   function exDraw() {
     if (S.page !== 'export') return;
@@ -4515,12 +4515,13 @@
     label: () => ['라벨링 규정', `<section><h3>변동을 확인하는 방법</h3><p>수출 통관 화면을 열면 각 나라 공식 자료에서 지금 판의 날짜를 받아, 아래 설명을 쓸 때의 판과 비교합니다. 받은 값은 6시간 동안 다시 묻지 않습니다. 새 판이 나오면 나라 이름과 ‘라벨링 규정’ 탭에 점이 붙습니다.</p>${hpTb('나라별 확인 방법', ['나라', '확인하는 곳', '방법'], [['미국', '연방규정집 eCFR 21 CFR 101', '바로 확인'], ['일본', 'e-Gov 법령 API', '바로 확인'], ['영국', 'GOV.UK 콘텐츠 API, 안내 문서 2개', '바로 확인'], ['호주·뉴질랜드', '호주 법령등록부 API, 표시 기준 8개', '바로 확인'], ['EU', 'EU 출판국 SPARQL', '서버가 확인'], ['대만', '전국법규자료고', '서버가 확인'], ['캐나다·홍콩·싱가포르·중국', '공개 API 없음', '식약처 소식']])}</section>
         <section><h3>실제 사례</h3><ul class="hp-u"><li>미국은 FDA 리콜 가운데 제품 설명에 Korea가 들어가고 라벨 때문에 걸린 식품입니다. I등급이 가장 위험합니다.</li><li>영국은 FSA가 낸 최근 알레르기 경보이고, 모든 나라 제품이 들어 있습니다.</li><li>통관 건수는 aT 통관문제 사례에서 라벨 표기만 센 값입니다.</li></ul></section>
         <section><h3>쓰기 전에</h3><ul class="hp-u"><li>자동으로 바뀌는 것은 판 날짜, 소식, 사례입니다. 설명 글은 사람이 공식 문서를 읽고 고칩니다.</li><li>포장 가공식품에 공통인 항목만 담았습니다. 육류·유제품·건강 강조 문구는 규칙이 더 있습니다.</li><li>인쇄 전에는 바이어나 현지 표시 전문가의 확인을 받으세요.</li></ul></section>
-        <section><h3>정부 제작 도구</h3><p>홍콩·대만·사우디 도구는 이용 동의나 가입이 필요하고 다른 사이트에서 부르는 방법을 공개하지 않습니다. 그래서 넣을 값과 순서만 보여 주고 공식 화면으로 연결합니다.</p></section>`],
+        <section><h3>정부 제작 도구</h3><p>홍콩·대만·사우디 정부 도구는 다른 사이트에서 부르는 방법을 공개하지 않습니다. 그래서 같은 셈과 서식으로 이 화면에서 표를 만듭니다. 홍콩과 사우디는 정부 계산기가 낸 결과와, 대만은 규정의 서식과 맞췄습니다.</p></section>`],
     origin: () => ['원산지 라벨', `<section><h3>내려받는 파일</h3><ul class="hp-u"><li>모두 호주 정부 원산지 도구가 만든 원본입니다. 그 도구에서 한 장씩 만들어 받아 고치지 않고 담았습니다(2026-12-22, ‘Packed in’은 12-23).</li><li>담긴 문구: ‘Made in South Korea’와 나라 표현 5가지, 수입·여러 나라 원료 포장 2가지, ‘Korean pancake mix’ 같은 제품 문구 6가지, 호주산 비율 10–99%·100%·10% 미만은 ‘Made in’과 ‘Packed in’ 모두 세로형과 가로형으로.</li><li>PNG는 화면과 메일용(가로 255px), PDF는 인쇄용 벡터(CMYK)라 키워도 깨지지 않습니다.</li><li>그 밖의 문구는 정부 도구에서 고를 답을 순서대로 보여 줍니다. 호주 정부가 다른 사이트에서 라벨을 만들 수 있는 공개 API를 내주지 않기 때문입니다.</li></ul></section>
         <section><h3>막대에 적는 비율</h3>${hpTb('호주산 비율과 막대', ['호주산 비율', '문구', '막대'], [['100%', 'from 100%', '가득'], ['95–99%', 'from at least 95–99%', '95%'], ['10–94%', 'from at least + 내림한 정수', '10% 단위로 내림'], ['10% 미만', 'from less than 10%', '5%']])}<p>넣은 원료의 무게로 셉니다. 여러 나라 원료가 섞인 원료는 그 안의 호주산 몫만 셉니다.</p></section>
         <section><h3>붙이는 곳, 크기, 색</h3><p>‘원산지 라벨’ 제목 옆 도움말에 정부 가이드를 그림과 함께 정리했습니다.</p></section>
         <section><h3>자료 출처</h3><ul class="hp-u"><li>${HA(OG_T, '호주 정부 원산지 도구')} · ${HA(OG_G, '스타일 가이드 v2.1(PDF)')} · ${HA(OG_L, 'Country of Origin Food Labelling Information Standard 2016')}<small>© Commonwealth of Australia 2020, CC BY 3.0 AU. 호주 정부가 이 화면을 보증하는 것은 아닙니다.</small></li></ul></section>`],
     cool: () => ['호주 원산지 라벨 가이드', ogGuide()],
+    gnHK: () => ['홍콩 영양표시 규정', gnGuide('HK')], gnTW: () => ['대만 영양표시 규정', gnGuide('TW')], gnSA: () => ['사우디 영양표시 규정', gnGuide('SA')],
     nip: () => {
       const s = npState(), c = npCalc(), r = c.r, ex = (f) => (r ? f() : ''), n2 = (v) => v.toLocaleString('en-US', {maximumFractionDigits: 2});
       return ['영양정보표 계산', `<section><h3>정부 계산기와 같은 점</h3><ul class="hp-u"><li>원료 1,500종의 값이 FSANZ 계산기와 같고, 셈하는 순서와 반올림도 그대로 따릅니다. 같은 배합 20가지를 두 곳에 넣어 280칸이 모두 같은 것을 확인했습니다(2026-12-22).</li><li>정부가 따로 발급하는 표는 없고, 계산기도 넣은 배합으로 숫자를 셈해 보여 줍니다. 하루 기준치 % 칸만 이 화면에서 더할 수 있습니다.</li><li>정부 계산기 화면에서 나온 표와 PDF 보고서가 필요하면 ‘배합비 파일 받기’를 쓰세요. 그 계산기의 Restore recipes가 읽는 파일이라 원료를 다시 넣지 않아도 됩니다.</li></ul></section>
@@ -4791,28 +4792,8 @@
       <section aria-labelledby="la-c2">${secH('la-c2', '꼭 적어야 하는 알레르기 원료', '<span class="la-lg"><i class="on"></i>필수 <i></i>필수 아님</span>')}<div class="pnl"><div class="hp-s"><table class="dtb la-ax"><caption class="sr">나라별 필수 알레르기 원료</caption><thead><tr><th scope="col">나라</th>${LA_ALC.map((c) => `<th scope="col">${c}</th>`).join('')}</tr></thead><tbody>${al}</tbody></table></div><p class="la-src">밀은 글루텐이 든 곡물을 함께 적는 나라가 많습니다. 중국은 2027-03-16부터 필수입니다. 아황산염은 정한 양을 넘을 때 적습니다.</p></div></section>`;
   }
   /* ---------- 정부 도구와 가이드 (#/export/customs/label/tools[/HK]) ----------
-     LA_TL: 정부 사이트에서 영양성분표를 만드는 곳. 모두 동의나 가입, 사람의 입력이 필요해 대신 부르지 않고 넣을 값과 순서만 보여 줌. 2026-12-23 에 화면을 열어 확인
-       val: [그 도구의 칸 이름, 우리말, P.NIP 순서 번호 또는 null(배합비로는 알 수 없음), 덧붙일 말]
      LA_GL: 정부가 낸 가이드와 서식 파일. 그림은 다시 써도 되는 곳만 assets/label/gov/ 에 잘라 둠(뉴질랜드 CC BY 4.0, 영국 OGL).
        일본 소비자청 가이드는 뒤표지에 무단 전재 금지라고 적혀 있어 링크만 */
-  const LA_TL = [
-    {k: 'HK', n: '홍콩', t: '영양성분표 제작기', by: '홍콩 식품안전센터(CFS)', u: 'https://www.cfs.gov.hk/english/programme/programme_nifl/nlc-intro.html', g: ['사용법', 'https://www.cfs.gov.hk/english/programme/programme_nifl/nlc-user_guide.html'],
-      fact: [['결과물', '영양성분표. 인쇄하거나 HTML로 저장'], ['표 언어', '영어, 중국어, 둘 다'], ['들어가기', '가입 없이 이용 동의만']],
-      step: [['이용 동의', '규정과 지침을 읽었다는 동의입니다. <span lang="en">Agree</span>를 누르면 시작합니다.'], ['영양소 고르기', '필수 8가지는 이미 골라져 있습니다. 탄수화물은 식이섬유를 뺀 <span lang="en">Available</span>이 기본입니다.'], ['값 넣기', '<span lang="en">Add Ingredient(s)</span>를 누르고 100g당 값을 넣습니다. 시험성적서가 있으면 제품 전체를 원료 하나로 넣으면 됩니다.'], ['표 받기', '100g당, 한 봉지당, 1회분당 가운데 골라 인쇄하거나 저장합니다.']],
-      val: [['Energy', '열량', 0], ['Protein', '단백질', 1], ['Total fat', '지방', 2], ['Saturated fatty acids', '포화지방', 3], ['Trans fatty acids', '트랜스지방', null], ['Carbohydrates (Available)', '탄수화물', 4], ['Sugars', '당류', 5], ['Sodium', '나트륨', 6]],
-      tip: '김치처럼 발효하거나 구운 제품은 원료로 계산한 값이 어긋날 수 있어, 시험성적서 값을 쓰는 편이 안전합니다.'},
-    {k: 'TW', n: '대만', t: '식품 표시 서식 만들기', by: '대만 식품약물관리서(TFDA)', u: 'https://foodlabel.fda.gov.tw/FdaFrontEndApp/', g: ['영양표시 문답', 'https://www.mohw.gov.tw/dl-78104-abdef231-e94f-49ed-9f80-a2f659f21c28.html'],
-      fact: [['결과물', '영양표시, 앞면 영양정보, 유제품, 초콜릿 등 서식 7종'], ['표 언어', '중국어 번체'], ['들어가기', '무료 회원가입. 회사가 있는 현·시(縣市)를 고르는 칸이 있음']],
-      step: [['회원가입', '<span lang="zh-Hant">會員註冊</span>에서 이메일로 가입하고, 받은 메일로 계정을 엽니다. 현지 수입회사에 부탁하는 방법도 있습니다.'], ['서식 고르기', '<span lang="zh-Hant">標示模板專區</span>(표시 서식)에서 <span lang="zh-Hant">營養標示</span>(영양표시)를 누릅니다.'], ['값 넣기', '순서대로 채우면 영양표시 서식이 나옵니다. 로그인한 뒤의 화면은 아직 확인하지 못했습니다.']],
-      val: [['熱量', '열량', 0], ['蛋白質', '단백질', 1], ['脂肪', '지방', 2], ['飽和脂肪', '포화지방', 3], ['反式脂肪', '트랜스지방', null], ['碳水化合物', '탄수화물', 4, '+ 식이섬유'], ['糖', '당류', 5], ['鈉', '나트륨', 6]],
-      tip: '대만의 탄수화물은 식이섬유를 포함합니다. 위 값은 뺀 값이라 식이섬유를 더해야 하고, 열량도 탄수화물 1g을 4kcal로 다시 셉니다.'},
-    {k: 'SA', n: '사우디', t: '식품 라벨 계산기', by: '사우디 식약청(SFDA)', u: 'https://www.sfda.gov.sa/en/calculators/foodlabeling-calculator',
-      fact: [['결과물', '영양성분표'], ['입력 언어', '영어, 아랍어'], ['들어가기', '가입 없음. 사이트가 시험판이라 가끔 오류 화면이 나옴']],
-      step: [['제품 정보', '<span lang="en">Product reference number</span>(제품 번호), <span lang="en">Servings per container</span>(봉지당 횟수), <span lang="en">Serving size</span>(1회분)를 넣습니다.'], ['기준 양', '<span lang="en">Amount per</span>에서 100g이나 100ml를 고릅니다.'], ['영양값과 기준치', '칸마다 <span lang="en">Reference value</span>(하루 기준치)도 직접 넣어야 합니다. 기준치는 사우디 기술규정에서 확인하세요.'], ['계산', '<span lang="en">Calculate</span>를 누릅니다.']],
-      val: [['Calories', '열량', 0], ['Protein', '단백질', 1], ['Fats', '지방', 2], ['Saturated fatty acids', '포화지방', 3], ['Cholesterol', '콜레스테롤', null], ['Carbohydrates', '탄수화물', 4], ['Fiber', '식이섬유', null], ['Total sugars', '총 당류', 5], ['Added sugar', '첨가당', null], ['Sodium', '나트륨', 6], ['Trans Fats', '트랜스지방', null]],
-      tip: '위 탄수화물은 식이섬유를 뺀 값입니다. 식이섬유를 따로 적는 칸이 있으니 기준을 확인하고 넣으세요.'},
-    {k: 'AU', n: '호주·뉴질랜드', own: [['영양정보표', '#/export/customs/nip', '배합비를 넣으면 정부 계산기와 같은 표가 나옵니다. 정부 화면으로 배합비를 옮길 수도 있습니다.', '영양정보표 만들기'], ['원산지 라벨', '#/export/customs/origin', '정부 도구가 만든 원본 PNG와 PDF를 바로 받습니다.', '원산지 라벨 받기']]}
-  ];
   const LA_GL = [
     {c: 'JP', n: '일본', t: '알기 쉬운 식품표시 가이드(사업자용)', d: '표시 예시와 그림이 많은 소비자청 안내서', m: '일본어 · 2026년 10월판', u: 'https://www.caa.go.jp/policies/policy/food_labeling/information/pamphlets/assets/food_labeling_cms201_261120_01.pdf'},
     {c: 'HK', n: '홍콩', t: '식품 라벨과 영양표시 설명회 자료', d: '식품안전센터가 업계에 설명한 발표 자료', m: '영어·중국어 · 2025년', u: 'https://www.cfs.gov.hk/english/whatsnew/whatsnew_act/files/Food_Safety_Seminar_for_Trade_2025/10-food-labelling-nutrition-labelling-prepackaged-food-hong-kong.pdf'},
@@ -4824,26 +4805,11 @@
   ];
   const LA_NZ = {u: 'https://www.mpi.govt.nz/dmsdocument/2965/direct', pin: [5.1, 18.5, 62.4, 72.3, 80.8, 92.5], tip: [['영양 강조 문구', '‘98% fat free’처럼 강조하려면 근거가 있어야 하고, 그 영양소를 영양정보표에도 적습니다.'], ['영양정보표', '1회분과 100g당 두 칸. 겉면이 100cm²보다 작은 포장은 생략할 수 있습니다.'], ['원재료', '많이 쓴 순서대로. 알레르기 원료는 정해진 이름을 굵게 적고, 이름에 내세운 원료는 비율(94%)을 붙입니다.'], ['Contains 문구', '원재료 바로 옆에 따로. 문구 전체를 원재료의 알레르기 이름과 같은 글꼴과 크기로 굵게 씁니다.'], ['보관 방법', '지켜야 안전한 조건이 있으면 적습니다.'], ['회사 이름과 주소', '뉴질랜드나 호주에 있는 회사의 실제 주소. 사서함, 이메일, 웹사이트만으로는 안 됩니다.']]};
   const LA_UK = {u: 'https://assets.publishing.service.gov.uk/media/5a80cd03ed915d74e33fc7c5/FoP_Nutrition_labelling_UK_guidance.pdf', row: [['지방', '3.0g까지', '17.5g까지', '17.5g 초과', '21g 초과'], ['포화지방', '1.5g까지', '5.0g까지', '5.0g 초과', '6.0g 초과'], ['당류', '5.0g까지', '22.5g까지', '22.5g 초과', '27g 초과'], ['소금', '0.3g까지', '1.5g까지', '1.5g 초과', '1.8g 초과']]};
-  // 영양정보표 화면의 배합비로 계산한, 팔 때 상태의 값. 물에 갠 뒤로 표시하는 제품도 여기서는 가루 상태로
-  function laVals() {
-    const s = npState(), c = npCalc(), r = c.r; if (!r) return null;
-    const v = r.mix.map((q) => (s.wet === 2 ? (q * 100) / (100 + r.wc) : q)), g = npVal(s.serve) || 0, rd = (q, k) => (k === 6 ? Math.round(q) : Math.round(q * 10) / 10), one = (k, m) => (k ? `${rd(v[k] * m, k)} ${P.NIP[k].u}` : `${Math.round((v[0] * m) / 4.184)} kcal`);
-    return {g, ex: s.ex, miss: c.miss.length, at: (k) => [one(k, 1), g ? one(k, g / 100) : '']};
-  }
-  function laToolHtml(k) {
-    const t = LA_TL.find((q) => q.k === k) || LA_TL[0], pick = `<div class="seg2" role="group" aria-label="나라 고르기">${LA_TL.map((q) => `<button type="button" id="ex-la-tl-${q.k}" data-act="ex-la-tl" data-k="${q.k}" aria-pressed="${q === t}">${q.n}</button>`).join('')}</div>`, head = secH('la-tl', '정부 제작 도구', pick);
-    if (t.own) return `<section aria-labelledby="la-tl" class="tl">${head}<div class="tl-w">${t.own.map(([a, u, d, b]) => `<div class="pnl pad tl-o"><b>${a}</b><p>${d}</p><a class="btn btn-sm btn-primary" href="${u}">${b}</a></div>`).join('')}</div></section>`;
-    const v = laVals(), cell = (q, i) => { if (q[2] == null) return '<span class="sub">시험성적서</span>'; const x = v.at(q[2])[i]; return x ? `${x}${q[3] ? ` <small>${q[3]}</small>` : ''}` : '<span class="np-0">—</span>'; };
-    const val = v ? `<div class="hp-s"><table class="dtb tl-v"><caption class="sr">${t.n} 도구에 넣을 값</caption><thead><tr><th scope="col">도구의 칸</th><th scope="col" class="num">100g당</th><th scope="col" class="num">1회분${v.g ? ` ${dec1(v.g)}g` : ''}</th></tr></thead><tbody>${t.val.map((q) => `<tr><th scope="row"><span lang="${t.k === 'TW' ? 'zh-Hant' : 'en'}">${q[0]}</span><small>${q[1]}</small></th><td class="num">${cell(q, 0)}</td><td class="num">${cell(q, 1)}</td></tr>`).join('')}</tbody></table></div><p class="la-src">${v.miss ? '값이 빠진 원료가 있어 그만큼 적게 나옵니다. ' : ''}영양정보표 배합비로 계산한 참고값입니다. 인쇄할 라벨에는 시험성적서 값을 쓰세요.</p>`
-      : npDb.busy ? exQWait(4) : `<p class="nil">영양정보표에 배합비를 넣으면 이 도구에 넣을 값이 순서대로 나옵니다. <a class="link" href="#/export/customs/nip">배합비 넣기</a></p>`;
-    return `<section aria-labelledby="la-tl" class="tl">${head}<div class="tl-w"><div class="pnl"><div class="tl-h"><p><b><span class="la-hf">${ccFlag(t.k)}</span>${t.t}</b><small>${t.by}</small></p><span class="tl-a">${t.g ? `<a class="btn btn-sm" href="${t.g[1]}" target="_blank" rel="noopener noreferrer">${t.g[0]} ↗<span class="sr">, 새 탭에서 열림</span></a>` : ''}<a class="btn btn-sm btn-primary" href="${t.u}" target="_blank" rel="noopener noreferrer">도구 열기 ↗<span class="sr">, 새 탭에서 열림</span></a></span></div><dl class="tl-f">${t.fact.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><ol class="dq-o">${t.step.map(([a, b], i) => `<li><i class="dq-n">${i + 1}</i><div><b>${a}</b><p>${b}</p></div></li>`).join('')}</ol></div>
-      <div class="pnl"><div class="tl-h"><p><b>넣을 값</b>${v && v.ex ? '<span class="pill warn">지어낸 예시</span>' : ''}</p>${v ? `<span class="tl-a"><button type="button" class="btn btn-sm" data-act="ex-la-tv" data-k="${t.k}">${icon('copy')}값 복사</button></span>` : ''}</div>${val}${v ? `<p class="tl-t">${icon('alert')}<span>${t.tip}</span></p>` : ''}</div></div></section>`;
-  }
   const laNzHtml = () => { const no = (n) => `<i class="dq-n">${n}</i>`; return `<section aria-labelledby="la-nz">${secH('la-nz', '새 알레르기 기준에 맞춘 예시 (뉴질랜드)', dcOut(LA_NZ.u, '가이드 원문'))}<div class="pnl gv-n"><figure class="la-us"><span class="la-im"><img src="${LA_DIR}gov/nz-panel.webp" width="640" height="1406" loading="lazy" alt="쌀 시리얼 옆면 예시. 영양정보표, 원재료, 굵은 Contains: soy 문구, 보관 방법, 회사 주소가 있다">${LA_NZ.pin.map((y, i) => `<span class="la-pin" style="top:${y}%" data-n="${i + 1}">${no(i + 1)}</span>`).join('')}</span></figure><ol class="dq-o">${LA_NZ.tip.map(([a, b], i) => `<li data-n="${i + 1}">${no(i + 1)}<div><b>${a}</b><p>${b}</p></div></li>`).join('')}</ol><p class="la-src">그림 ${dcOut('https://www.mpi.govt.nz/about-this-site/mpi-copyright', 'Ministry for Primary Industries')} CC BY 4.0. 일부를 자르고 화살표를 뺐습니다.</p></div></section>`; };
   const laUkHtml = () => `<section aria-labelledby="la-uk">${secH('la-uk', '영국 앞면 영양표시 (선택)', dcOut(LA_UK.u, '가이드 원문'))}<div class="pnl"><ol class="gv-u">${[['1회분 값', '열량과 지방, 포화지방, 당류, 소금을 이 순서로 적습니다.'], ['하루 섭취 기준의 %', '성인 하루 기준에서 얼마를 차지하는지 더합니다.'], ['초록·주황·빨강', '아래 기준으로 칸에 색을 넣습니다. 열량에는 색을 쓰지 않습니다.']].map(([a, b], i) => `<li><span class="gd-i"><img src="${LA_DIR}gov/gb-${i + 1}.webp" width="812" height="345" loading="lazy" alt="햄버거 패티 앞면 표시 예시 ${i + 1}단계"></span><p><b>${i + 1}. ${a}</b>${b}</p></li>`).join('')}</ol><div class="hp-s"><table class="dtb gv-t"><caption class="sr">식품 100g당 색 기준</caption><thead><tr><th scope="col">100g당</th><th scope="col"><i class="g"></i>초록</th><th scope="col"><i class="a"></i>주황</th><th scope="col"><i class="r"></i>빨강</th><th scope="col"><i class="r"></i>1회분당</th></tr></thead><tbody>${LA_UK.row.map((q) => `<tr><th scope="row">${q[0]}</th>${q.slice(1).map((w) => `<td>${w}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="la-src">1회분이 100g보다 크면 1회분당 기준도 봅니다. 하나라도 넘으면 빨강입니다. 2016년 11월판. 그림 © Crown copyright, ${dcOut('https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/', 'OGL')}.</p></div></section>`;
   // 나라 화면에 붙는 짧은 목록
   function laGovHtml(c) {
-    const t = LA_TL.find((q) => q.k === c), l = (t && !t.own ? [`<li><a class="link" href="#/export/customs/label/tools/${c}">${t.t}</a><small>${t.by} · 넣을 값과 순서</small></li>`] : []).concat(LA_GL.filter((g) => g.c === c).map((g) => `<li>${dcOut(esc(g.u), g.t)}<small>${g.m}</small></li>`));
+    const t = LA_TL.find((q) => q.k === c), l = (t && !t.own ? [`<li><a class="link" href="#/export/customs/label/tools/${c}">${t.n} 영양성분표 만들기</a><small>PNG·PDF로 받기, 규정 도움말</small></li>`] : []).concat(LA_GL.filter((g) => g.c === c).map((g) => `<li>${dcOut(esc(g.u), g.t)}<small>${g.m}</small></li>`));
     return l.length ? `<section aria-labelledby="la-gv">${secH('la-gv', '정부 도구와 가이드', '<a class="lk" href="#/export/customs/label/tools">전체 보기' + icon('chev') + '</a>')}<div class="pnl"><ul class="dq-u">${l.join('')}</ul></div></section>` : '';
   }
   function laToolsHtml() {
@@ -5056,6 +5022,169 @@
     i.onload = () => { const k = 4, cv = document.createElement('canvas'); cv.width = L.W * k; cv.height = L.H * k; cv.getContext('2d').drawImage(i, 0, 0, cv.width, cv.height); URL.revokeObjectURL(u); cv.toBlob((b) => { if (!b) { bad(); return; } lbSave(b, file); toast('PNG로 저장했습니다'); }, 'image/png'); };
     i.onerror = bad; i.src = u;
   }
+
+  /* ---------- 홍콩·대만·사우디 영양성분표 만들기 (#/export/customs/label/tools/HK|TW|SA) ----------
+     계산과 그림은 pipeline.js(govNums, govText, govLabel). 글자는 assets/label/nip-font.json 의 윤곽선이라 글꼴이 없어도 같게 나옴. 넣은 값은 이 브라우저에만 둠(lkp-gov)
+     LA_TL: 정부 도구와 규정 주소. 홍콩·사우디는 도구가 낸 결과와, 대만은 가입해야 열리는 도구 대신 규정과 문답집의 서식과 맞춤(2026-12-23) */
+  const LA_TL = [
+    {k: 'HK', n: '홍콩', by: '홍콩 식품안전센터', u: 'https://www.cfs.gov.hk/english/programme/programme_nifl/nlc-intro.html', un: '정부 계산기', same: '숫자, 문구, 줄 순서를 정부 계산기 결과와 맞췄습니다.', law: 'https://www.cfs.gov.hk/english/food_leg/files/nl_technical_guidance_e.pdf'},
+    {k: 'TW', n: '대만', by: '대만 식품약물관리서', u: 'https://foodlabel.fda.gov.tw/FdaFrontEndApp/', un: '정부 서식 도구(회원가입)', same: '문구, 줄 순서, 반올림을 지금 규정의 서식과 맞췄습니다.', law: 'https://www.mohw.gov.tw/dl-78107-d363d71f-fd13-42e4-bfcc-5ad5f8ff003f.html', qa: 'https://www.fda.gov.tw/tc/includes/GetFile.ashx?id=f637914260682030864', br: 'https://www.fda.gov.tw/tc/includes/GetFile.ashx?id=f638255606792819690&type=4'},
+    {k: 'SA', n: '사우디', by: '사우디 식약청', u: 'https://www.sfda.gov.sa/en/calculators/foodlabeling-calculator', un: '정부 계산기', same: '문구, 줄 순서, 하루 기준치를 정부 계산기와 맞췄습니다.', law: 'https://apps.fas.usda.gov/newgainapi/api/Report/DownloadReportByFileName?fileName=FAIRS+Country+Report+Annual_Riyadh_Saudi+Arabia_SA2025-0013.pdf'},
+    {k: 'AU', n: '호주·뉴질랜드', own: [['영양정보표', '#/export/customs/nip', '배합비를 넣으면 정부 계산기와 같은 표가 나옵니다.', '영양정보표 만들기'], ['원산지 라벨', '#/export/customs/origin', '정부 도구가 만든 원본 PNG와 PDF를 바로 받습니다.', '원산지 라벨 받기']]}
+  ];
+  const GN_K = Object.keys(P.GOV_F), gnFont = {}, GN_B = ['pro', 'fat', 'sat', 'carb', 'sug', 'na']; // GN_B: 두 칸 이상이 채워 준 값 그대로면 ‘지어낸 예시’·‘배합비로 계산’ 표시를 남김
+  // 지어낸 값. 실제 제품의 값을 넣지 마세요(공개 저장소)
+  const GN_EX = {v: {kcal: '', pro: '8.4', fat: '1.6', sat: '0.4', trans: '0', chol: '0', carb: '76.2', fib: '3.1', sug: '6.5', add: '4', na: '920'}, serve: '50', pack: '500', cb: 't'};
+  const GN_O = {
+    HK: {lang: ['표 언어', [['B', '영어 + 중국어'], ['E', '영어'], ['C', '중국어']]], col: ['칸', [['1', '100g당'], ['2', '100g + 1회분'], ['3', '1회분당']]], nrv: ['하루 기준치 %', [['0', '빼기'], ['1', '넣기']]], lin: ['모양', [['0', '표'], ['1', '한 줄로']]]},
+    TW: {fm: ['칸', [['1', '1회분 + 100g'], ['2', '1회분 + 기준치 %']]], lin: ['모양', [['0', '표'], ['1', '한 줄로']]]},
+    SA: {tall: ['줄 간격', [['0', '좁게'], ['1', '정부 도구처럼']]]}
+  };
+  function gnState() {
+    const x = exState(); if (x.gn) return x.gn;
+    let d = null; try { d = JSON.parse(store.get('lkp-gov')); } catch (e) { d = null; } const had = d && typeof d === 'object' && d.v && typeof d.v === 'object'; d = had ? d : {v: {}};
+    const s = (v) => (typeof v === 'string' || typeof v === 'number' ? String(v).slice(0, 9) : ''), o = {v: Object.fromEntries(GN_K.map((k) => [k, s(d.v[k])])), serve: s(d.serve), pack: s(d.pack), cb: d.cb === 'a' ? 'a' : 't', fb: d.fb === true, src: d.src === 'ex' || d.src === 'np' ? d.src : '', base: d.base && typeof d.base === 'object' ? d.base : {}, had};
+    Object.keys(GN_O).forEach((k) => { o[k] = {}; Object.keys(GN_O[k]).forEach((q) => { const l = GN_O[k][q][1].map((v) => v[0]), v = d[k] && d[k][q]; o[k][q] = l.includes(v) ? v : k === 'HK' && q === 'col' ? '2' : l[0]; }); });
+    return (x.gn = o);
+  }
+  const gnSave = () => { const s = gnState(); s.had = true; store.set('lkp-gov', JSON.stringify(Object.assign({}, s, {had: undefined}))); };
+  async function gnLoad(force) {
+    if (gnFont.d || gnFont.busy || (gnFont.err && !force)) return; gnFont.busy = true; gnFont.err = false;
+    try { const r = await fetch(LA_DIR + 'nip-font.json', {signal: AbortSignal.timeout(20000)}); if (!r.ok) throw new Error(String(r.status)); gnFont.d = await r.json(); } catch (e) { gnFont.err = true; }
+    gnFont.busy = false; if (S.page === 'export' && exState().tools) gnOut();
+    const h = $('#help'), k = h && h.open ? String(h.dataset.k || '') : ''; if (/^gn/.test(k)) { const b = h.querySelector('.dlg-b'), y = b.scrollTop; b.innerHTML = gnGuide(k.slice(2)); b.scrollTop = y; } // 도움말을 먼저 열었으면 그림을 채움
+  }
+  // 영양정보표 배합비로 셈한, 팔 때 상태의 값. 탄수화물은 식이섬유를 뺀 값이고 트랜스지방·콜레스테롤·식이섬유·첨가당은 원료 자료에 없음
+  function gnNp() {
+    const s = npState(), c = npCalc(), r = c.r; if (!r || c.miss.length) return null;
+    const v = r.mix.map((q) => (s.wet === 2 ? (q * 100) / (100 + r.wc) : q)), n = (q, d) => String(Number(q.toFixed(d)));
+    return {v: {pro: n(v[1], 2), fat: n(v[2], 2), sat: n(v[3], 2), carb: n(v[4], 2), sug: n(v[5], 2), na: n(v[6], 1)}, serve: s.serve, pack: s.pack, ex: s.ex};
+  }
+  function gnFill(q) { const s = gnState(); Object.assign(s.v, q.v); s.v.kcal = ''; s.cb = 'a'; if (npVal(q.serve) > 0) s.serve = q.serve; if (npVal(q.pack) > 0) s.pack = q.pack; s.src = q.ex ? 'ex' : 'np'; s.base = Object.assign({}, s.v); }
+  const gnBlank = (s) => !s.serve.trim() && !s.pack.trim() && GN_K.every((q) => !s.v[q].trim());
+  const gnNm = (q) => (q === 'serve' ? '1회분' : q === 'pack' ? '한 봉지' : P.GOV_F[q][0]);
+  function gnNow(k) {
+    const s = gnState(), num = (t) => { const n = npVal(t); return n == null || Number.isNaN(n) ? null : n; }, fb = k !== 'SA' && s.fb, o = Object.assign({}, s[k], {fb, nrv: s[k].nrv === '1', lin: s[k].lin === '1', tall: s[k].tall === '1'});
+    const n = P.govNums(k, Object.fromEntries(GN_K.map((q) => [q, num(s.v[q])])), {cb: s.cb, serve: num(s.serve), pack: num(s.pack), fb});
+    return {s, k, o, n, need: (k === 'HK' && o.col === '1' ? [] : ['pack', 'serve'].filter((q) => !(num(s[q]) > 0))).concat(n.need), L: gnFont.d ? P.govLabel(n, o, gnFont.d) : null};
+  }
+  const gnRows = (k, s) => P.GOV[k].row.filter((q) => q !== 'fib').flatMap((q) => (q === 'carb' && (k === 'SA' || s.fb || (k === 'HK' ? s.cb === 't' : s.cb === 'a')) ? ['carb', 'fib'] : [q]));
+  function gnForm(c) {
+    const {k, s, n} = c, sub = P.GOV[k].sub, on = new Set(n.rows.map((r) => r.k));
+    return gnRows(k, s).map((q) => {
+      const [ko, u] = P.GOV_F[q], nm = P.GOV[k].n[q], alt = !on.has(q) ? '표에는 나오지 않음' : `<span lang="${k === 'HK' ? 'en' : k === 'TW' ? 'zh-Hant' : 'ar'}"${k === 'SA' ? ' dir="rtl"' : ''}>${k === 'HK' ? nm.join(' ') : nm.join(' … ')}</span>`;
+      return `<li class="${sub.includes(q) || q === 'fib' ? 'sb' : ''}"><label for="gn-${q}"><b>${ko}</b><small>${alt}</small></label>${q === 'carb' ? `<div class="seg2" role="group" aria-label="탄수화물 값의 기준">${[['t', '식이섬유 포함'], ['a', '식이섬유 뺀 값']].map(([v, l]) => `<button type="button" id="gn-cb-${v}" data-act="gn-cb" data-v="${v}" aria-pressed="${s.cb === v}">${l}</button>`).join('')}</div>` : ''}<span class="np-g"><input type="text" inputmode="decimal" id="gn-${q}" data-gn="${q}" class="hm-in num" maxlength="9" autocomplete="off" value="${esc(s.v[q])}"${q === 'kcal' ? ` placeholder="${n.auto ? Math.round(n.x.kcal) : '자동'}"` : ''}${npBad(s.v[q]) ? ' aria-invalid="true"' : ''}><i>${u}</i></span></li>`;
+    }).join('');
+  }
+  function gnOpts(c) {
+    const {k, s} = c, inp = (q, l, ph) => `<label class="pq-o"><span>${l} <small>g</small></span><input type="text" inputmode="decimal" id="gn-${q}" data-gn="${q}" class="hm-in num" maxlength="9" autocomplete="off" placeholder="${ph}" value="${esc(s[q])}"${npBad(s[q]) ? ' aria-invalid="true"' : ''}></label>`;
+    const seg = (q, l, list, on) => `<div class="pq-o${list.length > 2 ? ' gn-w' : ''}"><span>${l}</span><div class="seg2" role="group" aria-label="${l}">${list.map(([v, t]) => `<button type="button" id="gn-o-${q}-${v}" data-act="gn-o" data-k="${q}" data-v="${v}" aria-pressed="${v === on}">${t}</button>`).join('')}</div></div>`;
+    const hint = c.o.lin ? `한 줄 모양은 포장 겉면을 모두 더해 ${k === 'HK' ? 200 : 100}cm²보다 작을 때만 쓸 수 있습니다.` : '';
+    return `${inp('pack', '한 봉지', '1000')}${inp('serve', '1회분', '30')}${Object.keys(GN_O[k]).filter((q) => !(q === 'nrv' && c.o.lin)).map((q) => seg(q, ...GN_O[k][q], s[k][q])).join('')}${k === 'SA' ? '' : seg('fb', '식이섬유 줄', [['0', '빼기'], ['1', '넣기']], s.fb ? '1' : '0')}${hint ? `<p class="np-hint">${hint}</p>` : ''}`;
+  }
+  function gnPane(c) {
+    const {k, s, n, L, need} = c, t = LA_TL.find((q) => q.k === k), blank = gnBlank(s), li = [];
+    if (!L) return gnFont.err ? `<div class="la-al" role="alert">${icon('alert')}<p><b>글자 자료를 받지 못했습니다</b><span>인터넷 연결을 확인하고 다시 받아 주세요.</span></p><button type="button" class="btn btn-sm" data-act="gn-load">다시 받기</button></div>` : exQWait(5);
+    const z = n.rows.filter((r) => r.z), auto = n.auto && !blank;
+    if (z.length) li.push(`0으로 적은 값: ${z.map((r) => `${P.GOV_F[r.k][0]} ${n.x[r.k]}${P.GOV_F[r.k][1]}`).join(', ')}`);
+    if (auto) li.push(`열량 ${Math.round(n.x.kcal)}kcal은 단백질 4, 지방 9, 탄수화물 4kcal로 계산했습니다.${k === 'TW' && s.fb ? ' 식이섬유는 2kcal입니다.' : ''}`);
+    if (k === 'HK' && c.o.nrv && !c.o.lin && n.x.carb != null) { const w = c.o.col === '1' ? 100 : n.serve; if (w) li.push(`탄수화물 %는 정부 계산기처럼 300g으로 나눴습니다. 기술 지침의 식(275g)으로는 ${Math.round(((n.x.carb / 100) * w) / 2.75)}%입니다.`); }
+    if (s.src === 'np') li.push('배합비로 계산한 값입니다. 인쇄하기 전에 시험성적서 값으로 바꾸세요.');
+    const top = n.bad.length ? n.bad.map((q) => `<p class="og-need" role="status">${q}</p>`).join('') : blank ? '<p class="og-need gn-i">100g당 값을 넣으면 표가 채워집니다.</p>' : need.length ? `<p class="og-need" role="status"><b>${need.map(gnNm).join(', ')}</b> 값을 넣으면 내려받을 수 있습니다.</p>` : s.src === 'ex' ? '<p class="og-need" role="status"><b>지어낸 예시입니다.</b> 제품의 값으로 바꾸세요.</p>' : '';
+    const mm = (v) => Math.round((v * L.scale * 25.4) / 72);
+    return `${top}<div class="og-v gn-v">${P.labelSvg(L, `${t.n} 영양성분표. ${L.text.body.map((r) => `${P.GOV_F[r[0]][0]} ${r.slice(2).join(', ')}`).join('; ')}`)}</div>${li.length ? `<ul class="hp-u gn-n">${li.map((q) => `<li>${q}</li>`).join('')}</ul>` : ''}<p class="la-src">${t.same} 정부가 확인한 문서는 아닙니다. PDF 크기 ${mm(L.W)} × ${mm(L.H)}mm. ${dcOut(t.u, t.un)}</p>`;
+  }
+  function laToolHtml(k) {
+    const t = LA_TL.find((q) => q.k === k) || LA_TL[0], pick = `<div class="seg2" role="group" aria-label="나라 고르기">${LA_TL.map((q) => `<button type="button" id="ex-la-tl-${q.k}" data-act="ex-la-tl" data-k="${q.k}" aria-pressed="${q === t}">${q.n}</button>`).join('')}</div>`, top = `<div class="gn-top">${pick}</div>`;
+    if (t.own) return `${top}<section aria-label="호주와 뉴질랜드 도구" class="tl"><div class="tl-w">${t.own.map(([a, u, d, b]) => `<div class="pnl pad tl-o"><b>${a}</b><p>${d}</p><a class="btn btn-sm btn-primary" href="${u}">${b}</a></div>`).join('')}</div></section>`;
+    const s = gnState(); if (!s.had && gnBlank(s)) { const q = gnNp(); if (q) { gnFill(q); gnSave(); } }
+    const c = gnNow(t.k), np = gnNp(), b = (a, l, i) => `<button type="button" class="btn btn-sm" data-act="gn-${a}">${icon(i || 'download')}${l}</button>`;
+    return `${top}<div class="np-2 gn"><div class="hg-side"><section aria-labelledby="gn-h">${secH('gn-h', '100g당 값', `<span class="gn-a">${np ? '<button type="button" class="link" data-act="gn-np">배합비에서 가져오기</button>' : ''}<button type="button" class="link" data-act="gn-ex" id="gn-ex">예시로 채워 보기</button><button type="button" class="link" data-act="gn-clear" id="gn-clear">모두 지우기</button></span>`)}<form class="pnl" id="ex-gn" autocomplete="off"><ul class="gn-u">${gnForm(c)}</ul></form></section>
+      <section aria-labelledby="gn-s">${secH('gn-s', '제품과 표 모양')}<div class="pnl pad np-s">${gnOpts(c)}</div></section></div>
+      <section class="np-lb" aria-labelledby="gn-lh">${secT('gn-lh', `${t.n} 영양성분표`, 'gn' + t.k, `<div class="xt-a">${b('copy', '글자', 'copy')}${b('png', 'PNG')}${b('pdf', 'PDF')}</div>`)}<div class="pnl" id="gn-pv">${gnPane(c)}</div></section></div>`;
+  }
+  // 글자를 치는 동안에는 칸을 두고 표만 바꿉니다
+  function gnOut() {
+    const v = $('#gn-pv'); if (!v) return; const c = gnNow(exState().tl), i = document.getElementById('gn-kcal'); v.innerHTML = gnPane(c); if (i) i.placeholder = c.n.auto ? String(Math.round(c.n.x.kcal)) : '자동';
+  }
+  document.addEventListener('input', (e) => {
+    const t = e.target, q = t.dataset && t.dataset.gn; if (!q) return; const s = gnState(); if (q === 'serve' || q === 'pack') s[q] = t.value; else s.v[q] = t.value;
+    if (s.src && GN_B.filter((b) => s.v[b] === s.base[b]).length < 2) s.src = ''; if (npBad(t.value)) t.setAttribute('aria-invalid', 'true'); else t.removeAttribute('aria-invalid'); gnSave(); gnOut();
+  });
+  document.addEventListener('submit', (e) => { if (e.target.id === 'ex-gn') e.preventDefault(); });
+  function gnAct(a, d) {
+    const s = gnState(), k = exState().tl; let to = '';
+    if (a === 'gn-load') { gnLoad(true); gnOut(); return; }
+    if (/^gn-(copy|png|pdf)$/.test(a)) { gnExport(a.slice(3)); return; }
+    if (a === 'gn-cb') { s.cb = d.v === 'a' ? 'a' : 't'; to = 'gn-cb-' + s.cb; }
+    if (a === 'gn-o') { if (d.k === 'fb') s.fb = d.v === '1'; else if (GN_O[k] && GN_O[k][d.k]) s[k][d.k] = d.v; to = `gn-o-${d.k}-${d.v}`; }
+    if (a === 'gn-ex' || a === 'gn-np' || a === 'gn-clear') {
+      const old = JSON.stringify({v: s.v, serve: s.serve, pack: s.pack, cb: s.cb, src: s.src, base: s.base}), had = !gnBlank(s) && s.src !== 'ex';
+      if (a === 'gn-ex') Object.assign(s, JSON.parse(JSON.stringify(GN_EX)), {src: 'ex', base: Object.assign({}, GN_EX.v)}); else if (a === 'gn-clear') Object.assign(s, {v: Object.fromEntries(GN_K.map((q) => [q, ''])), serve: '', pack: '', src: ''}); else { const q = gnNp(); if (!q) return; gnFill(q); }
+      to = a === 'gn-clear' ? 'gn-pro' : 'gn-ex'; toast(a === 'gn-ex' ? '지어낸 값으로 채웠습니다' : a === 'gn-np' ? '배합비로 계산한 값을 가져왔습니다' : '값을 지웠습니다', false, had ? {label: '되돌리기', fn: () => { Object.assign(gnState(), JSON.parse(old)); gnSave(); if (S.page === 'export' && exState().tools) exDraw(); }} : undefined);
+    }
+    gnSave(); exDraw(); const el = document.getElementById(to); if (el) el.focus({preventScroll: true});
+  }
+  function gnExport(kind) {
+    const c = gnNow(exState().tl), {L, n, need, s} = c, t = LA_TL.find((q) => q.k === c.k);
+    if (!L) { toast('글자 자료를 받는 중입니다', true); return; }
+    if (need.length) { toast(`${need.map(gnNm).join(', ')} 값을 먼저 넣어 주세요`, true); const el = document.getElementById('gn-' + need[0]); if (el) el.focus(); return; }
+    if (n.bad.length || GN_K.concat('serve', 'pack').some((q) => npBad(q === 'serve' || q === 'pack' ? s[q] : s.v[q]))) { toast(n.bad[0] || '숫자가 아닌 값이 있습니다', true); return; }
+    const T = L.text; if (kind === 'copy') { copy((L.line ? [T.title, L.line] : [T.title].concat(T.head, T.cols.length ? [''].concat(T.cols.map((q) => q.join(' '))).join('\t') : [], T.body.map((r) => r.slice(1).join('\t')), T.foot)).join('\n').replace(/~/g, ''), '표의 글자를 복사했습니다'); return; }
+    lbFile(L, kind, `${{HK: 'hongkong', TW: 'taiwan', SA: 'saudi'}[c.k]}-nutrition-label${s.src === 'ex' ? '-example' : ''}`, `${t.n} 영양성분표`, L.scale);
+  }
+  /* 영양성분표 만들기 끝 */
+
+  /* ---------- 영양성분표 도움말: 규정을 그림과 우리말로 ----------
+     HK: 식품안전센터 Technical Guidance Notes on Nutrition Labelling and Nutrition Claims. 저작권이 정부에 있어 원문을 옮기지 않고 우리말로 요약하고 쪽 번호를 붙임
+     TW: 包裝食品營養標示應遵行事項(2022-06-23 개정, 2024-07-01 시행), 문답집, 식약서 설명 자료(그림은 政府資料開放授權條款第1版, fda.gov.tw/Tc/opendata.aspx)
+     SA: 규정 원문(SFDA.FD/GSO 2233:2021)은 받지 못함. 미국 농무부 보고서 SA2025-0013 의 비공식 번역과 정부 계산기의 셈으로 정리 */
+  const gnEx = (k, o) => { const v = Object.fromEntries(GN_K.map((q) => [q, npVal(GN_EX.v[q])])); return gnFont.d ? P.govLabel(P.govNums(k, v, {cb: 't', serve: 50, pack: 500, fb: !!o.fb}), o, gnFont.d) : null; };
+  const gnWait = () => `<small>${gnFont.err ? '그림을 받지 못했습니다. 화면에서 다시 받기를 누르세요.' : '그림을 받는 중'}</small>`;
+  const gnFig = (k, o, alt, cap) => { const L = gnEx(k, o); return `<figure><span class="gd-i gn-i2">${L ? P.labelSvg(L, alt) : gnWait()}</span><figcaption>${cap}</figcaption></figure>`; };
+  const gnPin = (k, o, alt, l) => { const L = gnEx(k, o), no = (i) => `<i class="dq-n">${i + 1}</i>`; return `<div class="gn-g"><figure><span class="la-im"${L ? ` style="max-width:${L.W + 34}px"` : ''}>${L ? P.labelSvg(L, alt) + l.map((q, i) => `<span class="la-pin" style="top:${((100 * (Array.isArray(q[0]) ? (L.at[q[0][0]] + L.at[q[0][1]]) / 2 : L.at[q[0]])) / L.H).toFixed(1)}%">${no(i)}</span>`).join('') : gnWait()}</span></figure><ol class="dq-o">${l.map((q, i) => `<li>${no(i)}<div><b>${q[1]}</b><p>${q[2]}</p></div></li>`).join('')}</ol></div>`; };
+  const gnUl = (l) => `<ul class="hp-u">${l.map((v) => `<li>${v}</li>`).join('')}</ul>`;
+  const GN_GD = {
+    HK: {top: '열량과 영양소 7가지를 영어나 중국어로 적습니다. 한 해 3만 개까지만 팔 제품은 신청해서 면제받을 수 있습니다.', src: (n) => [LA_TL[0].law + '#page=' + n, n + '쪽'], s: () => [
+      {k: 'read', n: '표 읽기', t: '표에 들어가는 것', p: [7, 9, 13], h: gnPin('HK', {lang: 'E', col: '2', nrv: true}, '번호를 붙인 홍콩 영양성분표 예시', [['title', '제목', 'Nutrition Information, Nutrition Label, Nutrition Facts 같은 제목을 답니다.'], ['head', '횟수와 1회분', '1회분당 값을 적으면 한 봉지의 횟수와 1회분 무게를 꼭 밝힙니다.'], ['cols', '기준량', '100g당, 1회분당, 한 봉지당(1회분 포장) 가운데 하나는 꼭 적습니다. % 칸은 선택입니다.'], ['kcal', '열량', 'kcal이나 kJ로 적습니다.'], ['fat', '지방', '포화지방과 트랜스지방까지 셋을 모두 적습니다. 지방을 강조한 제품은 콜레스테롤도 적습니다.'], ['carb', '탄수화물', '그냥 Carbohydrates라고 쓰면 식이섬유를 뺀 값입니다. Total로 쓰면 식이섬유도 함께 적어야 합니다.'], ['na', '나트륨', 'mg으로 적습니다. 단백질과 당류까지 더하면 꼭 적는 영양소가 7가지입니다.']])},
+      {k: 'zero', n: '0 표시', t: '0으로 적는 기준', p: [12, 13], h: hpTb('0으로 적는 기준', ['100g당', '이 값 이하면 0', '예시'], [['열량', '4kcal (17kJ)', '3.8kcal → 0'], ['단백질·지방·탄수화물·당류', '0.5g', '0.45g → 0'], ['포화지방', '0.5g', '0.4g → 0'], ['트랜스지방', '0.3g', '0.2g → 0'], ['나트륨', '5mg', '4.3mg → 0'], ['식이섬유 / 콜레스테롤', '1.0g / 5mg', '0.9g → 0']]) + gnUl(['1회분당 칸도 100g당 값으로 판단합니다. 100g당 0이면 1회분도 %도 0입니다.'])},
+      {k: 'round', n: '반올림', t: '숫자 맞추는 법', p: [9, 12, 13], h: hpTb('단위와 반올림', ['영양소', '단위', '자리'], [['열량', 'kcal 또는 kJ', '정수'], ['단백질·지방·탄수화물·당류', 'g', '소수 첫째 자리'], ['나트륨·콜레스테롤', 'mg', '정수'], ['하루 기준치 %', '%', '정수']]) + gnUl(['‘3g 이상’이나 ‘0.5mg 미만’ 같은 범위로는 적을 수 없습니다.', '숫자는 아라비아 숫자로 써도 됩니다.'])},
+      {k: 'nrv', n: '하루 기준치', t: '하루 기준치 (% 칸을 넣을 때)', p: [10, 11, 12], h: hpTb('중국 영양 기준치', ['영양소', '기준치'], [['열량', '2,000kcal'], ['단백질', '60g'], ['지방', '60g'], ['포화지방', '20g'], ['탄수화물', '300g'], ['식이섬유', '25g'], ['나트륨', '2,000mg']]) + gnUl(['트랜스지방과 당류에는 기준치가 없어 표에 -- 로 나옵니다.', '지침 19항은 식이섬유를 뺀 탄수화물을 275g(300 - 25)으로 나누라고 합니다. 정부 계산기는 300g으로 나누며, 이 화면은 계산기를 따릅니다.'])},
+      {k: 'form', n: '모양', t: '표 모양과 언어', p: [13, 14], h: `<div class="gd-f gd-2">${gnFig('HK', {lang: 'B', col: '1'}, '영어와 중국어를 함께 쓴 표', '<b>표</b>기본 모양. 포장에 영어와 중국어를 함께 쓰면 표도 두 언어로')}${gnFig('HK', {lang: 'E', col: '1', lin: true}, '한 줄로 이어 쓴 영양성분', '<b>한 줄로</b>겉면을 모두 더해 200cm²보다 작은 포장만')}</div>${gnUl(['포장에서 눈에 잘 띄는 곳에 둡니다.', '중국어는 번체와 간체 모두 됩니다.', '영양소 순서는 법으로 정해져 있지 않지만, 지방 아래 포화·트랜스, 탄수화물 아래 당류 순서를 권합니다.'])}`},
+      {k: 'free', n: '면제', t: '표를 넣지 않아도 되는 식품', p: [27, 29, 50], h: gnUl(['겉면을 모두 더해 100cm²보다 작은 포장', '다른 원료를 넣지 않은 과일과 채소(말린 것 포함)', '열량과 영양소가 모두 0 기준 아래인 식품', '한 해 판매량이 3만 개를 넘지 않는 제품. 자동이 아니라 신청해서 허가를 받습니다.']) + `<div class="gn-c"><b>3만 개 면제 신청</b>${gnUl(['수입 제품은 홍콩 수입회사가 제품마다 신청합니다.', '수수료는 처음 HK$345, 해마다 갱신 HK$335로 안내돼 있습니다. 바뀔 수 있습니다.', '정해진 스티커와 면제 번호를 붙이고, 판매량을 달마다 보고합니다.', '‘저지방’처럼 영양을 강조하면 면제가 사라집니다.'])}</div>`},
+      {k: 'tol', n: '허용 오차', t: '검사할 때의 허용 오차', p: [15], h: hpTb('허용 오차', ['영양소', '검사 값'], [['열량·지방·포화·트랜스·당류·나트륨·콜레스테롤', '적은 값의 120% 이하'], ['단백질·탄수화물·식이섬유', '적은 값의 80% 이상'], ['비타민·무기질 (넣은 것)', '적은 값 이상']])},
+      {k: 'claim', n: '강조 문구', t: '‘저’, ‘무’를 쓸 수 있는 기준', p: [44, 45, 46], h: hpTb('강조 문구 기준', ['고체 100g당', '저 (Low)', '무 (Free)'], [['열량', '40kcal 이하', '액체만 가능'], ['지방', '3g 이하', '0.5g 이하'], ['당류', '5g 이하', '0.5g 이하'], ['나트륨', '120mg 이하', '5mg 이하']]) + gnUl(['1회분당으로 적은 제품도 강조 문구는 100g당 값으로 판단합니다.', '포화지방, 트랜스지방, 콜레스테롤에는 조건이 더 붙습니다.'])}
+    ], ref: () => [HA(LA_TL[0].law, '영양표시와 강조 문구 기술 지침(영어, 54쪽)'), HA(LA_TL[0].u, '정부 계산기')], note: '그림은 이 화면이 지어낸 숫자로 그린 예시입니다. 설명은 지침을 줄여 옮긴 것이라, 다르면 원문을 따릅니다. 2026-12-23 확인.'},
+    TW: {top: '열량과 영양소 7가지를 중국어 번체로 적습니다. 글자의 가로와 세로는 2mm 이상이어야 합니다.', src: (n) => (n[0] === 'q' ? [LA_TL[1].qa + '#page=' + n.slice(1), `문답 ${n.slice(1)}쪽`] : n[0] === 'b' ? [LA_TL[1].br + '#page=' + n.slice(1), `설명 자료 ${n.slice(1)}쪽`] : [LA_TL[1].law, `규정 ${n}쪽`]), s: () => [
+      {k: 'read', n: '표 읽기', t: '표에 들어가는 것', p: ['1', 'q8'], h: gnPin('TW', {fm: '2'}, '번호를 붙인 대만 영양성분표 예시', [['title', '제목 營養標示', '표 맨 위에 ‘영양표시’라고 적습니다.'], ['head', '1회분과 횟수', '每一份量은 1회분 무게, 本包裝含은 한 봉지에 든 횟수입니다.'], ['cols', '칸 두 개', '1회분당 값은 꼭 넣고, 옆 칸은 100g당 값과 하루 기준치 % 가운데 고릅니다.'], ['kcal', '열량 大卡', '大卡는 kcal입니다.'], ['fat', '지방 脂肪', '포화지방(飽和)과 트랜스지방(反式)을 한 칸 들여 적습니다.'], ['carb', '탄수화물 碳水化合物', '식이섬유를 포함한 값입니다. 당류(糖)를 아래에 적습니다.'], ['foot', '기준치 설명', '% 칸을 쓰면 표 아래에 하루 기준치를 적습니다. ＊는 기준치가 없다는 뜻입니다.']]),
+        o: [['「營養標示」之標題。', '‘영양표시’라는 제목.'], ['每一份量(或每一份、每份)○公克(或毫升、顆、粒、錠)、本包裝(含)○份。', '1회분 ○g(또는 ml, 알, 정), 이 포장에 ○회분.'], ['「每份」、「每100公克(或毫升)」或「每份」、「每日參考值百分比」。', '‘1회분’과 ‘100g(또는 ml)당’, 아니면 ‘1회분’과 ‘하루 기준치 %’.'], ['熱量。蛋白質含量。脂肪、飽和脂肪、反式脂肪含量。碳水化合物、糖含量。鈉含量。', '열량, 단백질, 지방·포화지방·트랜스지방, 탄수화물·당류, 나트륨.']]},
+      {k: 'zero', n: '0 표시', t: '0으로 적을 수 있는 기준', p: ['3', '4', 'q21'], h: hpTb('0으로 적을 수 있는 기준', ['1회분과 100g당 모두', '이 값 이하'], [['열량', '4kcal, 그리고 아래 영양소가 모두 0일 때'], ['단백질·지방·탄수화물·당류', '0.5g'], ['포화지방', '0.1g'], ['트랜스지방', '0.3g, 또는 지방 전체가 1.0g'], ['나트륨', '5mg']]) + gnUl(['아래 항목이 0이 아니면 위 항목도 0으로 적을 수 없습니다. 예: 지방이 0.44g이라도 트랜스지방이 0.4g이면 둘 다 실제 값을 적습니다.', '‘미량(微量)’이라고 적을 수 없습니다.']),
+        o: [['蛋白質、脂肪或碳水化合物項下之個別營養素，其實際含量不得以「０」標示者，其蛋白質、脂肪或碳水化合物亦不得以「０」標示。', '단백질, 지방, 탄수화물 아래의 영양소를 0으로 적을 수 없으면 단백질, 지방, 탄수화물도 0으로 적을 수 없습니다.']]},
+      {k: 'round', n: '반올림', t: '숫자 맞추는 법', p: ['3', 'q23', 'b15'], h: `<div class="gd-f gd-1 gn-p"><figure><span class="gd-i"><img src="${LA_DIR}gov/tw-serve.webp" width="1100" height="434" alt="순중량 275g 과자. 1회분 20g에 13.7회분은 맞고, 25g에 11회분도 맞고, 20g에 14회분은 틀림"></span><figcaption><b>1회분 × 횟수는 순중량을 넘지 않게</b>275g 과자를 20g씩 나누면 13.7회분입니다. 14회분으로 올리면 280g이 되어 틀립니다.</figcaption></figure></div>${gnUl(['열량과 영양소, 횟수, %는 정수나 소수 첫째 자리까지 적습니다.', '반올림하거나 대만 국가표준 CNS 2925의 방식을 씁니다. 이 화면은 반올림하고, 횟수만 내립니다.', '1회분이 아주 적어 0.0이 되면 소수 둘째 자리까지 적을 수 있습니다.', '무게가 일정하지 않은 제품은 횟수를 정수로 맞추고 ‘約(약)’을 붙입니다.'])}`,
+        o: [['每一份量、份數、每日參考值百分比，以整數或至小數點後一位標示。', '1회분, 횟수, 하루 기준치 %는 정수나 소수 첫째 자리까지 적습니다.'], ['數據修整應參照中華民國國家標準CNS2925「規定極限值之有效位數指示法」規定或四捨五入法。', '숫자는 국가표준 CNS 2925나 반올림으로 맞춥니다.']]},
+      {k: 'kcal', n: '열량', t: '열량 계산', p: ['q27'], h: hpTb('열량 계산에 쓰는 값', ['1g당', 'kcal'], [['단백질', '4'], ['지방', '9'], ['탄수화물', '4'], ['식이섬유 (표에 따로 적을 때)', '2'], ['당알코올 / 에리스리톨', '2.4 / 0'], ['유기산 / 알코올', '3 / 7']]) + gnUl(['김치처럼 발효한 제품은 유기산이 있어 계산한 값이 시험성적서와 다를 수 있습니다.'])},
+      {k: 'dv', n: '하루 기준치', t: '하루 기준치 (4세 이상)', p: ['q9', 'b17'], h: hpTb('하루 기준치', ['영양소', '기준치'], [['열량', '2,000kcal'], ['단백질', '60g'], ['지방', '60g'], ['포화지방', '18g'], ['탄수화물', '300g'], ['식이섬유', '25g'], ['나트륨', '2,000mg']]) + gnUl(['트랜스지방과 당류는 기준치가 없어 ＊로 적습니다.'])},
+      {k: 'form', n: '모양', t: '표 모양과 글자 크기', p: ['2', 'q10', 'q17', 'b13'], h: `<div class="gd-f gd-3">${gnFig('TW', {fm: '1'}, '1회분과 100g당 칸이 있는 표', '<b>1회분 + 100g</b>기본 모양')}${gnFig('TW', {fm: '1', lin: true}, '한 줄로 이어 쓴 영양표시', '<b>한 줄로</b>겉면을 모두 더해 100cm²보다 작은 포장만')}<figure><span class="gd-i"><img src="${LA_DIR}gov/tw-face.webp" width="400" height="312" alt="상자를 펼쳐 여섯 면에 번호를 붙인 그림"></span><figcaption><b>겉면 넓이</b>여섯 면을 모두 더합니다</figcaption></figure></div>${gnUl(['글자의 가로와 세로는 각각 2mm 이상. 가장 넓은 면이 80cm²보다 작은 포장은 품명, 회사 이름, 유효기한만 2mm를 지키면 됩니다.', '용기나 포장 바깥의 눈에 띄는 곳에 인쇄합니다. 설명서로 대신할 수 없습니다.', '여러 맛이 표 하나를 함께 쓰면 칸을 옆으로 나눠 적을 수 있습니다.'])}`,
+        o: [['總表面積小於一百平方公分之包裝食品，得以表格框橫向方式依第一項所列各款之順序標示。', '겉면을 모두 더해 100cm²보다 작은 포장은 테두리 안에 가로로 이어서 같은 순서로 적을 수 있습니다.']]},
+      {k: 'free', n: '면제', t: '표를 넣지 않아도 되는 식품', p: ['b3'], h: gnUl(['물, 광천수, 얼음', '아무것도 넣지 않은 신선·냉장·냉동 과일, 채소, 고기, 달걀, 수산물', '원료를 더 넣지 않은 찻잎, 커피, 말린 콩, 허브와 꽃잎', '향신료와 조림용 향신료 주머니, 소금과 소금 대체품', '열량과 영양소가 모두 0 기준 아래인 식품', '소비자에게 바로 팔지 않는 식품과 원료']) + gnUl(['영양을 강조한 제품은 위에 해당해도 표를 넣어야 합니다.'])},
+      {k: 'tol', n: '오차·벌금', t: '허용 오차와 벌금', p: ['q29'], h: hpTb('허용 오차', ['영양소', '검사 값'], [['단백질·탄수화물', '적은 값의 80–120%'], ['열량·지방·포화·트랜스·당류·나트륨', '적은 값의 120% 이하'], ['식이섬유', '적은 값의 80% 이상']]) + gnUl(['표가 없거나 규정에 어긋나면 3만–300만 대만달러, 사실과 다르면 4만–400만 대만달러의 벌금이 있습니다.'])}
+    ], ref: () => [HA(LA_TL[1].law, '포장식품 영양표시 규정, 지금 판(중국어, 4쪽)'), HA(LA_TL[1].qa, '영양표시 문답집(중국어)'), HA(LA_TL[1].br, '식약서 설명 자료 2023년 6월(중국어)')], note: '과자 그림과 펼친 상자 그림은 대만 위생복리부 식품약물관리서 자료에서 잘라 썼습니다(政府資料開放授權條款 第1版). 나머지 그림은 이 화면이 지어낸 숫자로 그린 예시입니다. 규정은 2022-06-23 개정, 2024-07-01 시행 판이고 2026-12-23에 확인했습니다.'},
+    SA: {top: '아랍어로 적고, 첨가당까지 영양소 10가지를 넣습니다. 제조일과 유통기한은 스티커로 붙일 수 없습니다.', src: (n) => [LA_TL[2].law + '#page=' + n, `보고서 ${n}쪽`], s: () => [
+      {k: 'read', n: '표 읽기', t: '표에 들어가는 것', p: [13, 14], h: gnPin('SA', {}, '번호를 붙인 사우디 영양성분표 예시', [['title', '제목', '아랍어로 ‘영양 정보’. 글은 오른쪽에서 왼쪽으로 읽습니다.'], [['head', 'size'], '횟수와 1회분', '한 봉지에 든 횟수와 1회분 무게입니다.'], ['cols', '기준량', '아래 값은 100g당입니다.'], ['kcal', '열량', '가장 큰 글자로 적습니다. 단위는 kcal입니다.'], ['fat', '지방과 콜레스테롤', '지방, 포화지방, 트랜스지방, 콜레스테롤을 차례로 적습니다. 트랜스지방에는 %가 없습니다.'], ['na', '나트륨', 'mg으로 적습니다.'], ['carb', '탄수화물', '식이섬유를 포함한 값. 아래에 식이섬유와 총당류를 적습니다.'], ['add', '첨가당', '‘첨가당 ○g 포함’이라는 문구입니다. 총당류와 따로 꼭 적습니다.'], ['pro', '단백질', '표의 마지막 줄입니다.'], ['foot', '기준 설명', '%는 하루 2,000kcal 식단을 기준으로 한다는 문장입니다.']])},
+      {k: 'base', n: '기준량', t: '기준량과 적는 값', p: [14], h: gnUl(['열량은 100g이나 100ml당으로 적습니다. 1회분만 든 포장은 포장당으로 적어도 됩니다.', '단백질, 탄수화물, 지방은 100g이나 100ml당 g으로 적습니다.', '여러 번 나눠 먹는 포장은 1회분을 함께 밝힙니다.']) + `<div class="gn-c"><b>확인하지 못한 것</b>${gnUl(['0으로 적는 기준과 반올림 자리는 규정 원문을 받지 못해 확인하지 못했습니다.', '정부 계산기는 넣은 숫자를 그대로 찍습니다. 이 화면은 g을 소수 첫째 자리, 열량과 mg을 정수로 맞춥니다.'])}</div>`},
+      {k: 'dv', n: '하루 기준치', t: '하루 기준치', p: [], h: hpTb('정부 계산기의 하루 기준치', ['영양소', '기준치'], [['열량', '2,000kcal'], ['지방 / 포화지방', '70g / 20g'], ['콜레스테롤', '300mg'], ['나트륨', '2,400mg'], ['탄수화물 / 식이섬유', '260g / 28g'], ['총당류 / 첨가당', '90g / 50g'], ['단백질', '50g']]) + gnUl(['정부 계산기에 들어 있는 값입니다. 기준치를 직접 넣을 필요가 없고, %는 정수로 반올림합니다.', '미국 표의 기준치(지방 78g, 나트륨 2,300mg)와 달라 미국용 표를 옮겨 쓰면 %가 틀립니다.'])},
+      {k: 'lang', n: '아랍어·스티커', t: '아랍어와 스티커', p: [10, 11], h: gnUl(['라벨은 아랍어로 쓰거나 아랍어 번역을 함께 넣습니다.', '아랍어를 스티커로 붙일 때는 제조사가 만들어 인쇄한 스티커 한 장이어야 합니다.', '제조일과 유통기한은 포장에 직접 찍습니다. 스티커로 붙이거나 두 번 적을 수 없습니다.', '유통기한이 3개월보다 짧으면 일-월-년, 길면 월-년으로 적습니다.']),
+        o: [['Prepackaged food product labels should be in Arabic or include an Arabic language translation on the label.', '포장식품 라벨은 아랍어로 쓰거나 아랍어 번역을 함께 넣어야 합니다.'], ['Adding stickers for production and expiration dates is not permissible.', '제조일과 유통기한을 스티커로 붙이는 것은 허용되지 않습니다.']]},
+      {k: 'more', n: '함께 적을 것', t: '표 말고 라벨에 적을 것', p: [10], h: gnUl(['제품 이름, 포장한 회사, 원산지', '원재료를 많이 쓴 순서대로', '필요한 제품은 먹는 방법', '제조일과 유통기한'])}
+    ], ref: () => [HA(LA_TL[2].law, '미국 농무부 사우디 식품 규정 보고서 SA2025-0013(영어, 44쪽)'), HA(LA_TL[2].u, '사우디 식약청 계산기')], note: '영양표시 규정은 SFDA.FD/GSO 2233:2021이고 2021-04-01부터 시행됐습니다. 원문은 받지 못해 미국 농무부 보고서의 비공식 번역과 정부 계산기로 정리했습니다. 인쇄하기 전에 수입회사의 확인을 받으세요. 그림은 지어낸 숫자로 그린 예시입니다. 2026-12-23 확인.'}
+  };
+  function gnGuide(k) {
+    const g = GN_GD[k], l = g.s(), out = (n) => { const [u, t] = g.src(typeof n === 'number' ? n : String(n)); return `<a class="link" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${t} ↗<span class="sr">, 새 탭에서 열림</span></a>`; }, lang = k === 'TW' ? 'zh-Hant' : 'en';
+    return `<nav class="gd-n" aria-label="가이드 차례">${l.map((s) => `<button type="button" data-act="og-gd" data-k="${s.k}">${s.n}</button>`).join('')}</nav><p class="hp-f">${g.top}</p>
+      ${l.map((s) => `<section class="gd-s" id="gd-${s.k}" tabindex="-1" aria-labelledby="gdh-${s.k}"><div class="gd-h"><h3 id="gdh-${s.k}">${s.t}</h3><span>${s.p.map(out).join('')}</span></div>${s.h}${s.o ? `<details class="gd-o"><summary>원문과 번역</summary><dl class="gn-o">${s.o.map(([a, b]) => `<div><dt lang="${lang}">${a}</dt><dd>${b}</dd></div>`).join('')}</dl></details>` : ''}</section>`).join('')}
+      <section><h3>자료 출처</h3><ul class="hp-u"><li>${g.ref().join(' · ')}<small>${g.note}</small></li></ul></section>`;
+  }
+  /* 영양성분표 도움말 끝 */
 
   /* ---------- 원산지 라벨 (#/export/customs/origin) ----------
      내려받는 파일은 모두 호주 정부 도구(business.gov.au)가 만든 원본. 2026-12-22 에 그 도구의 화면에서 한 장씩 만들어 받아 assets/label/cool/ 에 고치지 않고 둠(CC BY 3.0 AU, 목록은 pipeline.js originGov).
@@ -5298,7 +5427,6 @@
       case 'ex-la-all': x.laAll = !x.laAll; exDraw(); break;
       case 'ex-la-ph': laPhoto(d.q); break;
       case 'ex-la-tl': { x.tl = d.k; history.replaceState(null, '', '#/export/customs/label/tools/' + d.k); exDraw(); const b = document.getElementById('ex-la-tl-' + d.k); if (b) b.focus({preventScroll: true}); break; }
-      case 'ex-la-tv': { const t = LA_TL.find((q) => q.k === d.k), v = laVals(); if (t && v) copy(['칸\t100g당\t1회분'].concat(t.val.map((q) => [q[0]].concat(q[2] == null ? ['시험성적서', ''] : v.at(q[2]).map((w) => (w && q[3] ? `${w} ${q[3]}` : w))).join('\t'))).join('\n'), '넣을 값을 복사했습니다'); break; }
       case 'ex-dc': x.dc = d.k; exDraw(); { const b = $('#ex-dc-' + d.k); if (b) b.focus({preventScroll: true}); } break;
       case 'cb-add': case 'cb-del': case 'cb-clear': case 'cb-pick': case 'cb-pl': cbAct(d.act, d); break;
       case 'ex-fxall': x.fxAll = !x.fxAll; exDraw(); break;
@@ -5968,6 +6096,7 @@
     if (act === 'bk-open') { bkOpened(); return; } // 링크 기본 동작(새 탭)은 그대로
     if (act === 'bk-vopen') { bkVOpened(); return; }
     if (el.tagName === 'A') return;
+    if (/^gn-/.test(act) && S.page === 'export') { gnAct(act, el.dataset); return; } // 홍콩·대만·사우디 영양성분표
     if (/^og-/.test(act) && S.page === 'export') { ogAct(act, el.dataset); return; } // 원산지 라벨
     if (/^np-/.test(act) && S.page === 'export') { npAct(act, el.dataset); return; } // 영양정보표
     if (/^pr-/.test(act) && S.page === 'export') { prAct(act, el.dataset); return; } // 수출 단가
@@ -6110,7 +6239,8 @@
   function openHelp(k) {
     const dl = $('#help');
     if (!dl || dl.open) return;
-    dl.classList.toggle('wide', k === 'cool');
+    dl.dataset.k = k || '';
+    dl.classList.toggle('wide', k === 'cool' || /^gn/.test(k || ''));
     if (HELP_T[k]) { const [t, body] = HELP_T[k](); dl.innerHTML = `<div class="dlg-in"><div class="dlg-h"><h2 id="help-t">${t}</h2><button class="btn btn-sm" type="button" data-act="help-close">닫기</button></div><div class="dlg-b hp ht-t">${body}</div></div>`; dl.showModal(); return; }
     const keys = [['G 다음 H', '홈'], ['G 다음 R', '주간 리포트'], ['G 다음 P', '파이프라인'], ['G 다음 F', '팔로우업'], ['G 다음 D', '바이어 발굴'], ['G 다음 E', '수출 업무'], ['G 다음 C', '데이터 점검'], ['Ctrl K', '바이어 찾기'], ['/', '이 화면의 검색 칸'], ['J · K', '다음 · 이전 줄'], ['Enter', '열기'], ['?', '이 도움말']];
     dl.innerHTML = `<div class="dlg-in"><div class="dlg-h"><h2 id="help-t">도움말</h2><button class="btn btn-sm" type="button" data-act="help-close">닫기</button></div>
