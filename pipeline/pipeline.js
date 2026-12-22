@@ -1139,14 +1139,58 @@
     m.fill = m.n * b.l * b.w * b.h / (ct.l * ct.w * ct.h);
     return m;
   }
-  // rows: [{id, l, w, h (cm), kg (한 카톤), q (카톤 수)}]
-  function loadPlan(rows, tip) {
+  /* 팔레트 치수(cm)·무게·최대 적재(kg). EUR·T12 는 EPAL 1·EPAL 2 공식 규격, T11 은 일본 NPC 1100×1100×150 제품(18.5~24kg, 1,000kg) 기준. 화면에서 고칠 수 있음 (2026-12-22 확인) */
+  const PALLETS = [
+    {k: 't11', n: 'T11', l: 110, w: 110, h: 15, kg: 20, cap: 1000},
+    {k: 't12', n: 'T12', l: 120, w: 100, h: 16.2, kg: 35, cap: 1250},
+    {k: 'eur', n: 'EUR', l: 120, w: 80, h: 14.4, kg: 25, cap: 1500}];
+  // 팔레트 사이 1cm(업계 안내 수량 T12 20~21장, EUR 23~24장과 맞는 값), 문 높이에서 2cm 뺀 총높이, 혼적(LCL) 총높이 지침 183cm(72인치)
+  const PL_GAP = 1, PL_TOP = 2, PL_LCL = 183;
+  // 팔레트 한 장 위에 카톤 쌓기. top: 팔레트까지 더한 총높이 한도(cm). 카톤은 팔레트 밖으로 나가지 않게
+  function palStack(b, tip, pl, top) {
+    const ways = tip ? [[b.l, b.w, b.h], [b.l, b.h, b.w], [b.w, b.h, b.l]] : [[b.l, b.w, b.h]], most = pl.cap > 0 && b.kg > 0 ? flo(pl.cap, b.kg) : Infinity;
+    let m = null;
+    ways.forEach(([p, q, h]) => {
+      const f = packFloor(pl.l, pl.w, p, q), room = flo(top - pl.h, h); if (!f.n || room < 1) return;
+      const capd = most < f.n * room, lay = capd ? Math.max(1, flo(most, f.n)) : room, n = Math.min(f.n * lay, most);
+      if (n && (!m || n > m.n)) m = {n, per: f.n, lay, bh: h, h: pl.h + lay * h, capd};
+    });
+    return m;
+  }
+  // 팔레트 pos 장까지 쓸 때 카톤을 가장 많이 싣는 장수 f. slack: 이미 있는 팔레트의 빈자리, avail: 남은 무게(kg)
+  function palMost(pos, per, slack, avail, kg, pkg) {
+    const at = (f) => Math.max(0, Math.min(f * per + slack, kg > 0 ? flo(avail - f * pkg, kg) : Infinity)), top = kg > 0 ? (avail - slack * kg) / (per * kg + pkg) : pos;
+    return [Math.floor(top), Math.ceil(top)].map((f) => Math.max(0, Math.min(pos, f))).map((f) => ({f, n: at(f)})).reduce((m, v) => (v.n > m.n ? v : m));
+  }
+  function palOne(ct, b, tip, pl) {
+    if (Math.min(pl.l, pl.w) > ct.dw) return null;
+    const tiers = pl.two ? 2 : 1, s = palStack(b, tip, pl, Math.min(pl.max > 0 ? pl.max : Infinity, (ct.dh - PL_TOP) / tiers)), fl = packFloor(ct.l, ct.w, pl.l + PL_GAP, pl.w + PL_GAP), pos = fl.n * tiers;
+    if (!s || !pos) return null;
+    const r = palMost(pos, s.n, 0, ct.kg, b.kg, pl.kg || 0); if (!r.n) return null;
+    return {space: pos * s.n, n: r.n, heavy: r.n < pos * s.n, per: s.per, lay: s.lay, top: s.h * tiers, bl: fl.bl, fill: r.n * b.l * b.w * b.h / (ct.l * ct.w * ct.h), pal: Object.assign({}, s, {f: r.f, pos, floor: fl.n, tiers})};
+  }
+  // 카톤 q 개를 팔레트에 올렸을 때 장수와 팔레트까지 더한 부피(m³). 마지막 팔레트는 쌓은 만큼만
+  function palVol(q, s, pl) {
+    const full = Math.floor(q / s.n), rem = q - full * s.n, high = (n) => pl.h + Math.ceil(n / s.per) * s.bh;
+    return {n: full + (rem ? 1 : 0), cbm: pl.l * pl.w * (full * high(s.n) + (rem ? high(rem) : 0)) / 1e6};
+  }
+  // rows: [{id, l, w, h (cm), kg (한 카톤), q (카톤 수)}], pl: 팔레트 {l, w, h, kg, cap, max (총높이 한도), two (2단)}. 비면 박스만 싣는 셈
+  function loadPlan(rows, tip, pl) {
+    if (!(pl && pl.l > 0 && pl.w > 0 && pl.h > 0)) pl = null;
     const ok = rows.filter((r) => r.l > 0 && r.w > 0 && r.h > 0), has = ok.filter((r) => r.q > 0), sum = (f) => has.reduce((t, r) => t + f(r), 0);
-    const cbm = sum((r) => r.l * r.w * r.h * r.q) / 1e6, kg = sum((r) => (r.kg || 0) * r.q);
+    const cbm = sum((r) => r.l * r.w * r.h * r.q) / 1e6, kg = sum((r) => (r.kg || 0) * r.q), noKg = has.some((r) => !(r.kg > 0));
+    const onPal = (get) => { const v = has.map((r) => palVol(r.q, get(r), pl)), n = v.reduce((t, a) => t + a.n, 0); return {n, cbm: v.reduce((t, a) => t + a.cbm, 0), kg: kg + n * (pl.kg || 0)}; };
     const cts = BOXES.map((c) => {
-      const each = {}; ok.forEach((r) => { each[r.id] = loadOne(c, r, tip); });
+      const each = {}; ok.forEach((r) => { each[r.id] = pl ? palOne(c, r, tip, pl) : loadOne(c, r, tip); });
       const o = Object.assign({each, need: 0, count: 0}, c);
       if (!has.length || has.some((r) => !each[r.id] || !each[r.id].n)) return o;
+      if (pl) {
+        const a = o.pal = onPal((r) => each[r.id].pal), pos = each[has[0].id].pal.pos;
+        o.room = a.n / pos; o.need = has.length === 1 ? has[0].q / each[has[0].id].n : Math.max(o.room, a.kg / c.kg);
+        o.count = Math.ceil(o.need - 1e-9);
+        o.left = (id) => { const e = each[id], r = ok.find((v) => v.id === id); if (!e) return 0; if (has.length === 1 && has[0].id === id) return e.n * o.count - r.q; return palMost(o.count * pos - a.n, e.pal.n, r.q > 0 ? Math.ceil(r.q / e.pal.n) * e.pal.n - r.q : 0, o.count * c.kg - a.kg, r.kg, pl.kg || 0).n; };
+        return o;
+      }
       const share = sum((r) => r.q / each[r.id].space);
       o.room = share; o.need = has.length === 1 ? has[0].q / each[has[0].id].n : Math.max(share, kg / c.kg);
       o.count = Math.ceil(o.need - 1e-9);
@@ -1154,7 +1198,12 @@
       return o;
     });
     const best = cts.filter((c) => c.count).reduce((m, c) => (!m || c.count < m.count ? c : m), null);
-    return {n: ok.length, qty: sum((r) => r.q), cbm, kg, rt: Math.max(cbm, kg / 1000), noKg: has.some((r) => !(r.kg > 0)), cts, best};
+    const out = {n: ok.length, qty: sum((r) => r.q), cbm, kg, rt: Math.max(cbm, kg / 1000), noKg, cts, best, pal: null, lcl: null};
+    if (pl && has.length) { // 혼적(LCL)은 총높이 183cm 까지로 따로 셈
+      const st = {}; has.forEach((r) => { st[r.id] = palStack(r, tip, pl, Math.min(pl.max > 0 ? pl.max : Infinity, PL_LCL)); });
+      out.lcl = has.every((r) => st[r.id]) ? onPal((r) => st[r.id]) : null; out.pal = best ? best.pal : out.lcl; out.rt = out.lcl ? Math.max(out.lcl.cbm, out.lcl.kg / 1000) : 0;
+    }
+    return out;
   }
 
   /* ---------- 수출 단가 (EXW·FOB·CFR·CIF) ----------
@@ -1179,7 +1228,7 @@
   }
 
   const api = {
-    BOXES, packFloor, loadOne, loadPlan, ceil4, PRICE_HOME, priceQuote,
+    BOXES, PALLETS, PL_GAP, PL_TOP, PL_LCL, packFloor, loadOne, palStack, palMost, palOne, loadPlan, ceil4, PRICE_HOME, priceQuote,
     SALES, SALES_BY, PHASES, ACTIONS, ACTION_BY, PRODUCTS, PRODUCT_BY, PERSON, MAIL, LI, MANAGED, MANUAL_CHECKS, COLD_MAIL, REPLY_SALES,
     PRIORITY, PRIORITY_BY, STAGES, isValid, isUnv, priorityOf, stagesOf, addrKey, applyGmail, fuPick,
     build, classify, followup, mapHeader, shortLabel, normalizeResponse, readMemo, productKeys, companyKey, linkedinKey,
