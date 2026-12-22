@@ -1651,9 +1651,31 @@ td.c-se{white-space:nowrap;font-variant-numeric:tabular-nums} td.c-se small{disp
 .dtb.xfm tr:not(.me) .fn-bar i{background:color-mix(in srgb,var(--accent) 34%,var(--surface-2))} .dtb.xfm tr.me th,.dtb.xfm tr.me .num b{color:var(--accent)}
 .xcl-a{display:flex;align-items:center;gap:11px;padding:10px 12px 10px 16px;border-top:1px solid var(--line-2);color:inherit;text-decoration:none;transition:background .12s}
 .xcl-a:hover{background:var(--sunk)} .xcl-a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+/* 운임·환율, 나라 칸의 FTA·위험지수, 품목의 수출 요건 (v35) */
+.dtb.xqt tbody th{white-space:nowrap} .dtb.xqt td.num .tb{min-width:58px;justify-content:center}
+.xqs-l .link{color:var(--accent)} .xqv{display:inline-flex;align-items:center;gap:8px} .xqt .link{color:var(--accent)} .xqt tr.off th,.xqt tr.off td{color:var(--ink-3)} .xin{display:inline-flex;align-items:center;gap:5px;font-weight:600;color:var(--ink)} .xin svg{width:15px;height:15px;color:var(--good)}
+.xv.xv2{margin-top:-12px}
+.cb{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.cb-r{display:grid;grid-template-columns:minmax(120px,1.8fr) repeat(5,minmax(0,1fr)) 76px 36px;gap:10px;align-items:end}
+.cb-r label{display:grid;gap:5px;min-width:0} .cb-r label > span,.cb-v > span{font-size:12px;font-weight:600;color:var(--ink-3);white-space:nowrap} .cb-r label small{font-weight:500}
+.cb-r .hm-in{width:100%;height:38px} .cb-r .hm-in.num{text-align:right;font-variant-numeric:tabular-nums} .cb-r .hm-in[aria-invalid]{border-color:var(--bad)}
+.cb-r + .cb-r label > span,.cb-r + .cb-r .cb-v > span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.cb-v{display:grid;gap:5px;text-align:right} .cb-v b{height:38px;line-height:38px;font-size:14px;font-variant-numeric:tabular-nums}
+.cb-x{display:grid;place-items:center;width:36px;height:38px;border:0;border-radius:9px;background:none;color:var(--ink-3);cursor:pointer} .cb-x:hover:not(:disabled){background:var(--surface-2);color:var(--bad)} .cb-x:disabled{opacity:.35;cursor:default} .cb-x:focus-visible{outline:2px solid var(--accent);outline-offset:1px} .cb-x svg{width:17px;height:17px}
+.cb-f{display:flex;align-items:center;gap:16px;margin-top:14px} .cb-f .btn svg{width:15px;height:15px} .cb-f .link{color:var(--ink-2)}
+.cb-miss{color:var(--warn);font-weight:600}
+.dtb.xcv tbody th,.dtb.xcv tbody td{height:80px} .dtb.xcv tbody th small{display:block;margin:3px 0 0} .dtb.xcv thead .bar-c{padding-left:4px} .xcv .xcs{display:block;width:100%;max-width:340px;margin-left:4px} .xcv .num b{font-size:15px} .xcv tr.on th{color:var(--accent)} .xcv tr.on th small{color:var(--ink-3)}
+.xcs .o{fill:var(--surface-2);stroke:var(--ink-3);stroke-width:1;vector-effect:non-scaling-stroke} .xcs path{stroke:var(--surface);stroke-width:1;vector-effect:non-scaling-stroke} .xcs .a{fill:color-mix(in srgb,var(--accent) 62%,var(--surface))} .xcs .b{fill:color-mix(in srgb,var(--accent) 34%,var(--surface))}
+.dtb .num .xhv{min-width:0;margin-right:8px;padding:0 8px;color:var(--warn);background:var(--warn-soft)}
+.xqc{display:inline-flex;align-items:center;gap:8px} .xqc .flag{flex:none;border-radius:2px;box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 12%,transparent)} .dtb .xqc small{margin:0}
+.xqf{display:flex;justify-content:center;padding-top:10px;border-top:1px solid var(--line-2)}
+.xqn{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center} .pad > .xqn{padding:2px 0} .xqn .link,.xru .link{color:var(--accent)}
+.sk-t.xqs{margin:0} .sk-t.xqs .sk{height:26px}
+.xru{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:3px 16px;align-items:center;min-height:30px;font-size:13px;color:var(--ink-2)} .xru b{font-weight:600;color:var(--ink)} .xru b.hi{color:var(--bad)} .xru small{font-size:12px;color:var(--ink-3)}
+.xl.xrq li{align-items:flex-start} .xl.xrq .xl-t b{white-space:normal} .xrq .sub{flex:none}
 /* 라벨 규정: 그 나라 표시 안내와 식약처 자료(새 탭) */
 .xlb{display:flex;align-items:flex-start;gap:6px 14px;padding:11px 14px 12px 16px;border-top:1px solid var(--line-2)} .xlb-p .xlb{border-top:0}
-.xlb-h{flex:none;margin:0;display:flex;align-items:center;gap:11px;min-height:30px;font-size:13px;white-space:nowrap} .xlb-h svg{width:17px;height:17px;color:var(--accent)} .xlb-h b{font-weight:600}
+.xlb-h{flex:none;min-width:78px;margin:0;display:flex;align-items:center;gap:11px;min-height:30px;font-size:13px;white-space:nowrap} .xlb-h svg{width:17px;height:17px;color:var(--accent)} .xlb-h b{font-weight:600}
 .xlb-l{flex:1;min-width:0;list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
 .xlb-l a{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:4px 9px 4px 11px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px;font-weight:550;text-decoration:none;transition:background .12s,border-color .12s}
 .xlb-l a:hover{background:var(--sunk);border-color:var(--ink-3)} .xlb-l a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
@@ -1884,6 +1906,8 @@ td .pill{margin-left:6px}
 }
 @media (max-width:640px){
   .dsub:has(svg){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%} .dsub:has(svg) a{justify-content:center;padding:0 4px;min-height:44px}
+  .dsub:has(svg):has(> :nth-child(4)){grid-template-columns:repeat(4,minmax(0,1fr))} .dsub:has(> :nth-child(4)) a > svg{display:none}
+  .xru{padding:0 16px 8px 44px} .xqt .x-kw,.xqt .x-ky{display:none} .xv.xv2{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:-6px} .cb-r{grid-template-columns:repeat(3,minmax(0,1fr));padding-bottom:14px;border-bottom:1px solid var(--line-2)} .cb-r{position:relative} .cb-r .cb-n{grid-column:1/-1;padding-right:52px} .cb-r .hm-in{height:44px} .dtb.xqt tbody th > small{display:block;margin:1px 0 0} .dtb.xqt:has(small) tbody th,.dtb.xqt:has(small) tbody td{height:48px} .cb-r + .cb-r label > span{position:static;width:auto;height:auto;clip:auto} .cb-r .cb-v b{height:44px;line-height:44px} .cb-r + .cb-r .cb-v > span{position:static;width:auto;height:auto;clip:auto} .cb-r .cb-x{position:absolute;top:20px;right:0;width:44px;height:44px} .cb-f .btn,.cb-f .link{min-height:44px} .dtb.xcv tbody th,.dtb.xcv tbody th > small{white-space:normal} .dtb.xcv tbody td:nth-child(4),.dtb.xcv tbody td:last-child{white-space:nowrap;padding-left:10px} .dtb .num .xhv{display:flex;width:max-content;margin:0 0 3px auto} .dtb .xqc small{display:none} .xqn .link,.xru .link{min-height:44px;display:inline-flex;align-items:center} .xrq .sub{display:none}
   .xp .ask-chips{flex-wrap:nowrap;overflow-x:auto;margin:0 -14px;padding:2px 14px;width:calc(100% + 28px);flex:none;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 92%,transparent);mask-image:linear-gradient(90deg,#000 92%,transparent)}
   .xp .ask-chip{flex:none;height:44px} .xq{flex:1 1 100%;max-width:none} .xq .hm-in{height:44px} .xq > svg{top:14px} .xh-w{left:0;right:0;width:auto}
   .xh-go{grid-template-columns:84px minmax(0,1fr)} .xh-a{display:none} .xh-cp{width:44px;height:44px}
@@ -2005,7 +2029,7 @@ mark{padding:0 1px;border-radius:3px;background:color-mix(in srgb,#FFC83D 42%,tr
 </div>
 
 <script src="config.js?v=02c088b"></script>
-<script src="pipeline.js?v=871e761"></script>
-<script src="app.js?v=954fea7"></script>
+<script src="pipeline.js?v=711ce2f"></script>
+<script src="app.js?v=aa5e090"></script>
 </body>
 </html>

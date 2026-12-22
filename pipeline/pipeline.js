@@ -1101,7 +1101,62 @@
     return {recs, rows: body.length, kept, dropped};
   }
 
+  /* ---------- 컨테이너 적재 계산 ----------
+     안쪽 치수(cm)·문 치수·최대 적재중량(kg)은 DSV 공개 규격(2026-12-22 확인). 실제 컨테이너는 선사·제조사마다 조금씩 다릅니다. */
+  const BOXES = [
+    {k: '20', n: '20ft', l: 590, w: 235, h: 239, dw: 234, dh: 228, kg: 25000},
+    {k: '40', n: '40ft', l: 1203, w: 235, h: 239, dw: 234, dh: 228, kg: 27600},
+    {k: '40h', n: '40ft HC', l: 1203, w: 235, h: 270, dw: 234, dh: 258, kg: 28560}];
+  const flo = (a, b) => Math.floor(a / b + 1e-9);
+  // 바닥 한 층에 a×b 상자를 몇 개 놓나. 같은 방향으로 깐 구역을 두 번까지 나눠 가장 많은 배치를 고릅니다
+  function packFloor(L, W, a, b) {
+    const one = (x, y, l, w) => [[a, b], [b, a]].map(([p, q]) => ({x, y, p, q, nx: flo(l, p), ny: flo(w, q)})).map((r) => ({n: r.nx * r.ny, bl: r.nx * r.ny ? [r] : []})).reduce((m, r) => (r.n > m.n ? r : m));
+    const cuts = (len) => { const s = new Set(); [a, b].forEach((v) => { for (let i = 1; i <= flo(len, v); i++) s.add(i * v); }); return s; };
+    const split = (x, y, l, w, deep) => {
+      let m = one(x, y, l, w);
+      if (!deep || !m.n) return m;
+      const cap = flo(l * w, a * b), add = (p, q) => { if (p.n + q.n > m.n) m = {n: p.n + q.n, bl: p.bl.concat(q.bl)}; };
+      for (const c of cuts(l)) { if (m.n >= cap) return m; add(split(x, y, c, w, deep - 1), split(x + c, y, l - c, w, deep - 1)); }
+      for (const c of cuts(w)) { if (m.n >= cap) return m; add(split(x, y, l, c, deep - 1), split(x, y + c, l, w - c, deep - 1)); }
+      return m;
+    };
+    return split(0, 0, L, W, Math.min(a, b) < 12 ? 1 : 2);
+  }
+  // 상자 하나로 컨테이너를 채울 때. tip: 눕혀 실어도 되는지
+  function loadOne(ct, b, tip) {
+    const ways = tip ? [[b.l, b.w, b.h], [b.l, b.h, b.w], [b.w, b.h, b.l]] : [[b.l, b.w, b.h]];
+    let m = null;
+    ways.forEach(([p, q, h]) => {
+      if (h > ct.dh || Math.min(p, q) > ct.dw) return; // 문을 못 지나감
+      const f = packFloor(ct.l, ct.w, p, q), lay = flo(ct.h, h), n = f.n * lay;
+      if (n && (!m || n > m.space)) m = {space: n, per: f.n, lay, bl: f.bl};
+    });
+    if (!m) return null;
+    const byKg = b.kg > 0 ? flo(ct.kg, b.kg) : Infinity;
+    m.n = Math.min(m.space, byKg); m.heavy = byKg < m.space;
+    m.fill = m.n * b.l * b.w * b.h / (ct.l * ct.w * ct.h);
+    return m;
+  }
+  // rows: [{id, l, w, h (cm), kg (한 카톤), q (카톤 수)}]
+  function loadPlan(rows, tip) {
+    const ok = rows.filter((r) => r.l > 0 && r.w > 0 && r.h > 0), has = ok.filter((r) => r.q > 0), sum = (f) => has.reduce((t, r) => t + f(r), 0);
+    const cbm = sum((r) => r.l * r.w * r.h * r.q) / 1e6, kg = sum((r) => (r.kg || 0) * r.q);
+    const cts = BOXES.map((c) => {
+      const each = {}; ok.forEach((r) => { each[r.id] = loadOne(c, r, tip); });
+      const o = Object.assign({each, need: 0, count: 0}, c);
+      if (!has.length || has.some((r) => !each[r.id] || !each[r.id].n)) return o;
+      const share = sum((r) => r.q / each[r.id].space);
+      o.need = has.length === 1 ? has[0].q / each[has[0].id].n : Math.max(share, kg / c.kg);
+      o.count = Math.ceil(o.need - 1e-9);
+      o.left = (id) => { const e = each[id], r = ok.find((v) => v.id === id); if (!e) return 0; if (has.length === 1 && has[0].id === id) return e.n * o.count - r.q; return Math.max(0, Math.floor(Math.min((o.count - share) * e.space, r.kg > 0 ? (o.count * c.kg - kg) / r.kg : Infinity) + 1e-6)); };
+      return o;
+    });
+    const best = cts.filter((c) => c.count).reduce((m, c) => (!m || c.count < m.count ? c : m), null);
+    return {n: ok.length, qty: sum((r) => r.q), cbm, kg, rt: Math.max(cbm, kg / 1000), noKg: has.some((r) => !(r.kg > 0)), cts, best};
+  }
+
   const api = {
+    BOXES, packFloor, loadOne, loadPlan,
     SALES, SALES_BY, PHASES, ACTIONS, ACTION_BY, PRODUCTS, PRODUCT_BY, PERSON, MAIL, LI, MANAGED, MANUAL_CHECKS, COLD_MAIL, REPLY_SALES,
     PRIORITY, PRIORITY_BY, STAGES, isValid, isUnv, priorityOf, stagesOf, addrKey, applyGmail, fuPick,
     build, classify, followup, mapHeader, shortLabel, normalizeResponse, readMemo, productKeys, companyKey, linkedinKey,
