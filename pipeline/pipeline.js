@@ -1227,7 +1227,55 @@
     return {packs, base, won, home, clrAuto: auto, terms};
   }
 
+  /* ---------- 라벨링 규정 변동: 기관마다 다른 응답에서 '지금 판의 날짜'와 '앞으로 시행될 판'만 꺼냅니다 ----------
+     반환 {d: 지금 판, next: 다음 시행일 또는 '', note} · 읽지 못하면 null(화면은 마지막으로 받은 값을 그대로 둡니다) */
+  const isYmd = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
+  function revPick(list, today) {
+    const ok = list.filter((r) => isYmd(r.d)).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0)), past = ok.filter((r) => r.d <= today), next = ok.find((r) => r.d > today);
+    if (!past.length) return null;
+    const d = past[past.length - 1].d;
+    return {d, next: next ? next.d : '', note: [...new Set(past.filter((r) => r.d === d).map((r) => r.note).filter(Boolean))].slice(0, 4).join(', ')};
+  }
+  const ymd10 = (s) => String(s || '').slice(0, 10);
+  const LABEL_REV = {
+    US: (j, t) => revPick((j.content_versions || []).map((v) => ({d: ymd10(v.amendment_date), note: v.identifier ? '§' + v.identifier : ''})), t),
+    JP: (j, t) => revPick((j.revisions || []).filter((v) => !/^Repeal/i.test(v.current_revision_status || '')).map((v) => ({d: ymd10(v.amendment_enforcement_date)})), t),
+    // 표시 안내와 알레르기 기술 안내 두 문서. 하나라도 비면 어느 쪽이 최신인지 알 수 없어 읽지 못한 것으로
+    GB: (j, t) => { const l = [].concat(j).map((o) => ((o.details || {}).change_history || []).map((v) => ({d: ymd10(v.public_timestamp), note: /allergen/i.test(o.base_path || '') ? '알레르기 기술 안내' : '표시 안내'}))); return l.every((h) => h.length) ? revPick(l.flat(), t) : null; },
+    AU: (j, t) => revPick((j.value || []).map((v) => ({d: ymd10(v.start), note: (/Standard (\d[\d.]*\d)/.exec(v.name) || [])[1] || ''})), t)
+  };
+  function labelRev(c, j, today) { try { return LABEL_REV[c](j, today); } catch (e) { return null; } }
+  // base: 화면 설명을 쓸 때의 판, seen: 사용자가 '확인'을 누른 판
+  const labelState = (base, d, seen) => (!isYmd(d) ? 'none' : d <= base ? 'ok' : isYmd(seen) && seen >= d ? 'seen' : 'new');
+  // 리콜 사유(영문)에서 빠진 알레르기 원료를 우리말로
+  const LABEL_AL = [[/peanut/i, '땅콩'], [/tree ?nut|almond|walnut|cashew|hazelnut|pecan|pistachio|macadamia|\bnuts?\b/i, '견과류'], [/\bmilk\b|dairy|whey|casein/i, '우유'], [/\beggs?\b/i, '달걀'], [/wheat|gluten/i, '밀·글루텐'], [/\bsoy/i, '대두'], [/sesame/i, '참깨'], [/shellfish|crustacea|shrimp|\bcrab/i, '갑각류'], [/(^|[^l])fish\b|anchov|\btuna\b/i, '생선'], [/mollus|squid|oyster/i, '연체동물'], [/sulph?it|sulphur|sulfur/i, '아황산염'], [/mustard/i, '겨자'], [/celery/i, '셀러리'], [/lupin/i, '루핀'], [/yellow ?(no\.? ?|#)?\d|\bred ?(no\.? ?|#)?\d|colou?r/i, '색소']];
+  const labelAllergens = (s) => LABEL_AL.filter(([re]) => re.test(String(s || ''))).map(([, k]) => k);
+  // 미국 FDA 리콜(openFDA) → 라벨 때문에 걸린 식품만. 같은 회사·같은 날·같은 사유는 한 건으로
+  function labelFda(j) {
+    const by = new Map();
+    (j.results || []).forEach((r) => {
+      const why = String(r.reason_for_recall || ''), al = labelAllergens(why);
+      if (!/undeclar|not declar|label|allergen/i.test(why) || (!al.length && !/label/i.test(why)) || /drug|sildenafil|tadalafil/i.test(why)) return;
+      const d = String(r.report_date || '').replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3'), k = [r.recalling_firm, d, al.join()].join('|'), o = by.get(k);
+      if (o) { o.n++; return; }
+      by.set(k, {d, t: String(r.product_description || '').replace(/\s+/g, ' ').trim(), co: String(r.recalling_firm || ''), al, why, lv: (/Class (I{1,3})\b/.exec(r.classification) || [])[1] || '', n: 1});
+    });
+    return [...by.values()].filter((r) => isYmd(r.d)).sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : 0));
+  }
+  // 영국 FSA 알레르기 경보(AA). 같은 경보의 갱신본은 최신 것만
+  function labelFsa(j) {
+    const by = new Map();
+    (j.items || []).forEach((a) => {
+      if (![].concat(a.type || []).some((t) => /\/AA$/.test(t))) return;
+      const id = String(a.notation || '').replace(/-update-\d+$/i, ''), al = [...new Set([].concat(a.problem || []).flatMap((p) => [].concat(p.allergen || [])).flatMap((l) => labelAllergens(l.label)))], pr = [].concat(a.productDetails || []);
+      if (by.has(id) || !/^https:\/\/alerts\.food\.gov\.uk\//.test(a.alertURL || '')) return;
+      by.set(id, {d: ymd10(a.created), t: String((pr[0] || {}).productName || a.title || ''), co: String((a.reportingBusiness || {}).commonName || '').replace(/^Update \d+ - /i, ''), al, why: String(a.title || ''), u: a.alertURL, n: pr.length || 1});
+    });
+    return [...by.values()].filter((r) => isYmd(r.d));
+  }
+
   const api = {
+    labelRev, labelState, labelAllergens, labelFda, labelFsa,
     BOXES, PALLETS, PL_GAP, PL_TOP, PL_LCL, packFloor, loadOne, palStack, palMost, palOne, loadPlan, ceil4, PRICE_HOME, priceQuote,
     SALES, SALES_BY, PHASES, ACTIONS, ACTION_BY, PRODUCTS, PRODUCT_BY, PERSON, MAIL, LI, MANAGED, MANUAL_CHECKS, COLD_MAIL, REPLY_SALES,
     PRIORITY, PRIORITY_BY, STAGES, isValid, isUnv, priorityOf, stagesOf, addrKey, applyGmail, fuPick,

@@ -3457,7 +3457,7 @@
   const exSubs = () => EX_SUBS.filter(([k]) => k !== 'quote' || exMeta().quote); // 서버가 v35 이상일 때만
   // 수출 정보 안의 세 화면. 나라별 수입·통관 문제는 서버가 v30 이상일 때만
   const EX_VIEWS = [['', '한국 수출', 'chart'], ['market', '나라별 수입', 'globe'], ['cases', '통관 문제', 'alert']];
-  const EX_LEDE = {price: '원가와 운임을 넣어 EXW·FOB·CFR·CIF 단가를 정합니다.', docs: '상업송장과 포장명세서를 예시를 보며 작성합니다.', info: '품목마다 어느 나라에 시장이 있는지 보고, 그 나라의 바이어를 찾습니다.', quote: '견적에 쓸 환율과 부산발 컨테이너 운임을 확인합니다.', customs: '수출신고번호로 수리·선적·출항을 확인하고, 적재 기한을 놓치지 않게 챙깁니다.', cargo: '저장한 수출 건과 화물의 위치·통관 단계를 한 화면에서 봅니다.', calc: '박스 크기와 수량으로 CBM과 컨테이너 적재량을 계산합니다.'};
+  const EX_LEDE = {price: '원가와 운임을 넣어 EXW·FOB·CFR·CIF 단가를 정합니다.', docs: '상업송장과 포장명세서를 예시를 보며 작성합니다.', label: '나라별 라벨에 무엇을 적는지 공식 예시로 보고, 규정이 바뀌면 알려 줍니다.', info: '품목마다 어느 나라에 시장이 있는지 보고, 그 나라의 바이어를 찾습니다.', quote: '견적에 쓸 환율과 부산발 컨테이너 운임을 확인합니다.', customs: '수출신고번호로 수리·선적·출항을 확인하고, 적재 기한을 놓치지 않게 챙깁니다.', cargo: '저장한 수출 건과 화물의 위치·통관 단계를 한 화면에서 봅니다.', calc: '박스 크기와 수량으로 CBM과 컨테이너 적재량을 계산합니다.'};
   const EX_HELP = `<section><h3>수출 업무</h3><dl class="hp-d">
           <div><dt>HS 코드</dt><dd>관세청 품목 번호. 6자리까지는 전 세계가 같고, 10자리는 한국 기준입니다.</dd></div>
           <div><dt>수출신고 수리</dt><dd>세관이 수출을 허락한 때. 이 날부터 30일이 적재의무기한입니다.</dd></div>
@@ -3556,7 +3556,7 @@
     x.caseBusy = true; x.caseErr = '';
     try { x.cases = await apiGet({action: 'caseFile'}); } catch (e) { x.caseErr = e.message || String(e); }
     x.caseBusy = false;
-    if (S.page === 'export' && x.sub === 'info') exDraw();
+    if (S.page === 'export' && (x.sub === 'info' || x.label)) exDraw();
   }
   async function exLoadHs() {
     const x = exState();
@@ -3641,8 +3641,9 @@
     const view = sub === 'info' && exMeta().market && EX_VIEWS.some(([k]) => k && k === parts[2]) ? parts[2] : '';
     if (x.view !== view) { x.view = view; x.sort = 'u'; x.dir = 'desc'; x.all = false; }
     if (parts[0] === 'hs' && /^\d{4}$|^\d{6}$|^\d{10}$/.test(parts[1] || '')) { if (x.hs !== parts[1]) { x.sel = ''; x.all = false; x.krMore = false; } x.hs = parts[1]; store.set('lkp-ex-hs', x.hs); exSeen(x.hs); }
-    x.calc = parts[0] === 'cargo' && parts[1] === 'calc'; x.price = sub === 'quote' && parts[1] === 'price'; x.docs = sub === 'customs' && parts[1] === 'docs';
-    x.scr = x.calc ? 'calc' : x.price ? 'price' : x.docs ? 'docs' : '';
+    x.calc = parts[0] === 'cargo' && parts[1] === 'calc'; x.price = sub === 'quote' && parts[1] === 'price'; x.docs = sub === 'customs' && parts[1] === 'docs'; x.label = sub === 'customs' && parts[1] === 'label';
+    if (x.label) { const s = laState(), c = laOf(String(parts[2] || '').toUpperCase()); if (c && c !== s.c) { s.c = c; x.laAll = false; laKeep(); } }
+    x.scr = x.calc ? 'calc' : x.price ? 'price' : x.docs ? 'docs' : x.label ? 'label' : '';
     if (parts[0] === 'cargo' && parts[1] && !x.calc) x.open = decodeURIComponent(parts[1]);
     if (x.sub !== sub) { x.keyOpen = ''; if (!parts[1]) x.open = ''; }
     x.sub = sub;
@@ -3658,7 +3659,7 @@
   function exGo() {
     const x = exState();
     if (!exOn()) return;
-    if (x.sub === 'info') { if (x.view === 'market') { exLoadMarket(); exLoadFrom(); } else if (!x.view) exLoadTrade(); if (exMeta().market) exLoadCases(); if (x.view !== 'cases') { exLoadQ('fta'); exLoadQ('risk'); } if (!x.view) exLoadQ('req:' + x.hs); if (!EX_HS.some(([c]) => c === x.hs)) exLoadHs(); exDraw(); } else if (x.sub === 'quote') { ['kcci', 'ncfi', 'fx', 'sea'].forEach((k) => exLoadQ(k)); exDraw(); } else if (x.calc || x.docs) exDraw(); else { exLoadShips(); exDraw(); }
+    if (x.sub === 'info') { if (x.view === 'market') { exLoadMarket(); exLoadFrom(); } else if (!x.view) exLoadTrade(); if (exMeta().market) exLoadCases(); if (x.view !== 'cases') { exLoadQ('fta'); exLoadQ('risk'); } if (!x.view) exLoadQ('req:' + x.hs); if (!EX_HS.some(([c]) => c === x.hs)) exLoadHs(); exDraw(); } else if (x.sub === 'quote') { ['kcci', 'ncfi', 'fx', 'sea'].forEach((k) => exLoadQ(k)); exDraw(); } else if (x.label) { if (exMeta().market) exLoadCases(); laLoad(); laCase(); exDraw(); } else if (x.calc || x.docs) { if (x.docs) laLoad(); exDraw(); } else { exLoadShips(); if (x.sub === 'customs') laLoad(); exDraw(); }
   }
   function exDraw() {
     if (S.page !== 'export') return;
@@ -3668,7 +3669,7 @@
     const live = x.ships ? x.ships.filter((s) => !s.end).length : 0;
     const nav = `<nav class="segsm dsub" aria-label="수출 업무">${exSubs().map(([k, h, l, ic]) => `<a href="#/export${h}"${k === sub ? ' aria-current="page"' : ''}>${icon(ic)}${l}${k === 'customs' && live ? '' : ''}</a>`).join('')}</nav>`;
     const off = exOn() ? '' : '<div class="banner b-warn" role="status"><b>수출 업무 꺼짐</b><span>지금 연결된 Apps Script는 이 기능이 없는 예전 버전입니다. Code.gs·Dashboard·HsData를 새로 붙여 넣고 다시 배포하면 켜집니다.</span></div>';
-    const body = !exOn() ? '' : sub === 'info' ? exInfoHtml() : sub === 'quote' ? qNav() + (x.price ? prHtml() : exQuoteHtml()) : sub === 'customs' ? cuNav() + (x.docs ? dcHtml() : exCustomsHtml()) : cbNav() + (x.calc ? cbHtml() : exCargoHtml());
+    const body = !exOn() ? '' : sub === 'info' ? exInfoHtml() : sub === 'quote' ? qNav() + (x.price ? prHtml() : exQuoteHtml()) : sub === 'customs' ? cuNav() + (x.docs ? dcHtml() : x.label ? laHtml() : exCustomsHtml()) : cbNav() + (x.calc ? cbHtml() : exCargoHtml());
     $('#main').innerHTML = `<div class="page-head"><div><h1>수출 업무</h1><p class="lede">${EX_LEDE[x.scr || sub]}</p></div></div>${nav}${off}${body}`;
     Object.keys(vals).forEach((k) => { const i = document.getElementById(k); if (i) i.value = vals[k]; });
     $$('#main .xm').forEach((f) => { const d = x.draft && x.draft[f.dataset.exsave]; if (d) ['buyer', 'memo'].forEach((k) => { if (d[k] != null) f[k].value = d[k]; }); exDirty(f); });
@@ -3953,7 +3954,7 @@
     const eu = LB_EU.includes(c), mf = LB_MF[c] || (eu ? LB_MF.EU : ''), q = (b, w) => `${MFDS}${b}/list.do?srchTp=0&srchWord=${encodeURIComponent(w)}`;
     return [...(LB[c] || (eu ? LB.EU : [])), mf ? ['식약처 표시규정 소식', q('m_1148', mf), LB_KO] : ['식약처 해외 규제 정보', LB_MG[c] ? q('m_1143', LB_MG[c]) : MFDS + 'm_1143/list.do', LB_KO]];
   }
-  const exLabelHtml = (c) => `<div class="xlb"><p class="xlb-h">${icon('tag')}<b>라벨 규정</b></p><ul class="xlb-l">${exLabelLinks(c).map(([t, u, lang]) => `<li><a href="${u}" target="_blank" rel="noopener noreferrer"><span>${esc(t)}</span><small>${lang}</small><i aria-hidden="true">↗</i><span class="sr">, 새 탭에서 열림</span></a></li>`).join('')}</ul></div>`;
+  const exLabelHtml = (c) => `<div class="xlb"><p class="xlb-h">${icon('tag')}<b>라벨 규정</b>${laOf(c) ? `<a class="link" href="#/export/customs/label/${laOf(c)}">예시와 사례 보기</a>` : ''}</p><ul class="xlb-l">${exLabelLinks(c).map(([t, u, lang]) => `<li><a href="${u}" target="_blank" rel="noopener noreferrer"><span>${esc(t)}</span><small>${lang}</small><i aria-hidden="true">↗</i><span class="sr">, 새 탭에서 열림</span></a></li>`).join('')}</ul></div>`;
   function exCasesHtml(src) {
     const x = exState(), d = x.cases, hs = exHs6();
     if (x.caseErr) return `${exTitle('', '', hs)}${exErrHtml('', {err: x.caseErr, code: ''})}${src}`;
@@ -4511,6 +4512,9 @@
   const hpOl = (list) => `<ol class="hp-o">${list.map(([h, f, ex]) => `<li><b>${h}</b><span>${f}</span>${ex ? `<em>${ex}</em>` : ''}</li>`).join('')}</ol>`;
   const DSV_U = 'https://www.dsv.com/en/our-solutions/modes-of-transport/sea-freight/shipping-container-dimensions/';
   const HELP_T = {
+    label: () => ['라벨링 규정', `<section><h3>변동을 확인하는 방법</h3><p>수출 통관 화면을 열면 각 나라 공식 자료에서 지금 판의 날짜를 받아, 아래 설명을 쓸 때의 판과 비교합니다. 받은 값은 6시간 동안 다시 묻지 않습니다. 새 판이 나오면 나라 이름과 ‘라벨링 규정’ 탭에 점이 붙습니다.</p>${hpTb('나라별 확인 방법', ['나라', '확인하는 곳', '방법'], [['미국', '연방규정집 eCFR 21 CFR 101', '바로 확인'], ['일본', 'e-Gov 법령 API', '바로 확인'], ['영국', 'GOV.UK 콘텐츠 API, 안내 문서 2개', '바로 확인'], ['호주·뉴질랜드', '호주 법령등록부 API, 표시 기준 8개', '바로 확인'], ['EU', 'EU 출판국 SPARQL', '서버가 확인'], ['대만', '전국법규자료고', '서버가 확인'], ['캐나다·홍콩·싱가포르·중국', '공개 API 없음', '식약처 소식']])}</section>
+        <section><h3>실제 사례</h3><ul class="hp-u"><li>미국은 FDA 리콜 가운데 제품 설명에 Korea가 들어가고 라벨 때문에 걸린 식품입니다. I등급이 가장 위험합니다.</li><li>영국은 FSA가 낸 최근 알레르기 경보이고, 모든 나라 제품이 들어 있습니다.</li><li>통관 건수는 aT 통관문제 사례에서 라벨 표기만 센 값입니다.</li></ul></section>
+        <section><h3>쓰기 전에</h3><ul class="hp-u"><li>자동으로 바뀌는 것은 판 날짜, 소식, 사례입니다. 설명 글은 사람이 공식 문서를 읽고 고칩니다.</li><li>포장 가공식품에 공통인 항목만 담았습니다. 육류·유제품·건강 강조 문구는 규칙이 더 있습니다.</li><li>인쇄 전에는 바이어나 현지 표시 전문가의 확인을 받으세요.</li></ul></section>`],
     freight: () => {
       const s = prState(), q = prCalc(prPick(), s.m), v = cbNum(s.c[s.m].frt), up = cbNum(s.up), ml = PR_M.find(([m]) => m === s.m)[1];
       return ['해상운임 참고', `<section><h3>두 값의 차이</h3>${hpTb('KCCI와 Freightos 비교', ['', 'KCCI', 'Freightos 추정'], [
@@ -4550,7 +4554,7 @@
 
   /* ---------- 서류 작성 (#/export/customs/docs): 상업송장·포장명세서 예시와 칸별 설명. 예시 회사·번호·금액은 모두 지어낸 것 ----------
      설명은 KITA 서식 안내, 미국 상무부(trade.gov), 19 CFR 141.86 을 읽고 새로 쓴 글 (2026-12-22 확인) */
-  const cuNav = () => `<nav class="xv xv2" aria-label="수출 통관 화면">${[['', '통관 조회', 'stamp'], ['/docs', '서류 작성', 'file']].map(([h, l, ic]) => `<a href="#/export/customs${h}"${!!h === exState().docs ? ' aria-current="page"' : ''}>${icon(ic)}${l}</a>`).join('')}</nav>`;
+  const cuNav = () => { const x = exState(), now = x.docs ? '/docs' : x.label ? '/label' : '', nw = laNew().length; return `<nav class="xv xv2 xv3" aria-label="수출 통관 화면">${[['', '통관 조회', 'stamp'], ['/docs', '서류 작성', 'file'], ['/label', '라벨링 규정', 'tag']].map(([h, l, ic]) => `<a href="#/export/customs${h}"${h === now ? ' aria-current="page"' : ''}>${icon(ic)}${l}${h === '/label' && nw ? `<i class="la-dot" aria-hidden="true"></i><span class="sr">, ${nw}개 나라 새로 개정됨</span>` : ''}</a>`).join('')}</nav>`; };
   const DC_MAKER = ['Shipper / Exporter', 'SAMPLE FOODS CO., LTD.\n00, Example-ro, Sample-gu\nBusan, Republic of Korea'], DC_CNEE = ['Consignee', 'EXAMPLE TRADING LLC\nP.O. Box 0000\nDubai, U.A.E.'];
   const DC_NO = 'SF-2701-001\nJan. 11, 2027', DC_SHIP = 'Busan, Korea → Jebel Ali, U.A.E.\nSAMPLE VESSEL V.001W\nOn or about Jan. 15, 2027', DC_MARK = 'EXAMPLE TRADING\nJEBEL ALI\nC/NO. 1–500\nMADE IN KOREA';
   const DC = {
@@ -4572,6 +4576,188 @@
     return `<div class="dq-w"><div class="hg-side"><section aria-labelledby="dq-h">${secH('dq-h', d.l, `<div class="seg2" role="group" aria-label="서류 고르기">${['ci', 'pl'].map((v) => `<button type="button" id="ex-dc-${v}" data-act="ex-dc" data-k="${v}" aria-pressed="${v === k}">${DC[v].l}</button>`).join('')}</div>`)}${paper}</section><section aria-labelledby="dq-c">${secH('dq-c', '보내기 전 확인')}<div class="pnl pad"><ul class="dq-k"><li><b>두 서류가 같은 칸</b>송장 번호, 수출자·수하인, 배와 항구, 화인, 품명, 수량</li><li><b>미국으로 보낼 때</b>원산지는 꼭 적고, CIF면 운임과 보험료를 금액으로 나눠 적습니다</li><li><b>신용장 거래</b>품명·금액·날짜를 신용장 글자와 똑같이 맞춥니다</li></ul></div></section><section aria-labelledby="dq-x">${secH('dq-x', '같이 준비하는 서류')}<div class="pnl pad"><table class="dtb dq-d"><caption class="sr">그 밖의 수출 서류</caption><thead><tr><th scope="col">서류</th><th scope="col">필요할 때</th><th scope="col">받는 곳</th></tr></thead><tbody>${DC_OTHER.map(([a, b, c, u]) => `<tr><th scope="row">${a}</th><td>${b}</td><td>${u ? dcOut(u, c) : c}</td></tr>`).join('')}</tbody></table></div></section></div>
       <div class="hg-side"><section aria-labelledby="dq-i">${secH('dq-i', '칸별 작성법')}${tips}</section>
       <section aria-labelledby="dq-s">${secH('dq-s', '공식 서식과 근거')}<div class="pnl"><ul class="dq-u">${DC_SRC.map(([a, b, u]) => `<li>${dcOut(u, a)}<small>${b}</small></li>`).join('')}</ul></div></section></div></div>`;
+  }
+
+  /* ---------- 라벨링 규정 (#/export/customs/label/나라) ----------
+     설명은 각 나라 공식 문서를 읽고 새로 쓴 글(LA_AT 에 확인). rev 는 그때의 판 날짜이고, 공식 API 가 더 새 판을 알려 주면 '새로 개정됨'이 뜹니다.
+     설명을 고치면 rev 와 LA_AT 를 함께 올리세요.
+     그림: 재사용을 허용한 공식 자료만 잘라 assets/label/ 에 둠(일본 PDL 1.0 · 대만 정부자료개방 제1판 · 호주/뉴질랜드 CC BY 4.0 · 미국 연방정부 저작물). 나머지 나라는 허용되지 않아 링크만.
+     tip: 그림 속 번호와 짝 [제목, 설명], more: 그림에 없는 것, pin: 그림에 번호가 없을 때 찍을 높이(%) */
+  const LA_AT = '2026-12-23', LA_DIR = 'assets/label/';
+  const LA_14 = '글루텐 곡물, 갑각류, 달걀, 생선, 땅콩, 대두, 우유, 견과류, 셀러리, 겨자, 참깨, 아황산염, 루핀, 연체동물';
+  const LA = {
+    US: {n: '미국', lang: '영어', law: '21 CFR Part 101', lu: 'https://www.ecfr.gov/current/title-21/chapter-I/subchapter-B/part-101', rev: '2025-04-28', by: 'eCFR',
+      img: {f: 'us-mix.webp', w: 760, h: 1202, alt: '미국 영양성분표 예시. 가루 믹스 그대로와 구운 뒤의 값을 두 칸으로 나란히 적었다', cap: '가루 믹스용 영양성분표', src: '미국 FDA · 연방관보 2016-11867', su: 'https://www.federalregister.gov/documents/2016/05/27/2016-11867/food-labeling-revision-of-the-nutrition-and-supplement-facts-labels', lic: '미국 정부 저작물'},
+      pin: [13, 21, 28, 34, 66, 77],
+      tip: [['1회 제공량', '한 봉지가 몇 회분인지, 1회분은 컵·스푼 같은 단위와 g을 함께.'], ['믹스 그대로 · 조리한 뒤', '부침가루·튀김가루처럼 조리해 먹는 제품은 두 상태를 나란히 적을 수 있습니다. 두 칸은 같은 비중으로.'], ['열량', '표에서 가장 크게.'], ['% DV', '하루 2,000 kcal 기준으로 몇 %인지.'], ['첨가당', '총 당류 아래 줄에 따로.'], ['비타민 D·칼슘·철·칼륨', '네 가지는 양과 % 모두 필수.']],
+      more: [['제품 이름', '앞면에. 일반적으로 부르는 이름으로.'], ['내용량', '앞면에. oz·lb로 적고 g을 함께.'], ['원재료', '많이 쓴 순서대로.'], ['알레르기 9종', '우유, 달걀, 생선, 갑각류, 견과류, 땅콩, 밀, 대두, 참깨. 원재료 옆 괄호나 바로 뒤 ‘Contains’ 문구로.'], ['회사 이름·주소', '제조사가 아니면 ‘Distributed by’처럼 관계를 밝힙니다.'], ['원산지', '영어로 ‘Product of Korea’.']],
+      doc: [['FDA 영양성분표 서식 모음 (PDF)', 'https://www.fda.gov/media/99203/download', '가루 믹스 서식 포함'], ['알레르기 표시 조항', 'https://www.law.cornell.edu/uscode/text/21/343', '21 U.S.C. 343(w)']]},
+    JP: {n: '일본', lang: '일본어', law: '식품표시기준', lu: 'https://laws.e-gov.go.jp/law/427M60000002010', rev: '2026-10-01', by: 'e-Gov 법령',
+      img: {f: 'jp.webp', w: 1200, h: 931, alt: '일본어 식품 표시 예시. 야키소바용 조미료의 일괄표시란에 1번부터 10번까지 번호가 붙어 있다', cap: '조미료 일괄표시 예시', src: '일본 소비자청 리플릿', su: 'https://www.caa.go.jp/policies/policy/food_labeling/information/pamphlets/', lic: 'PDL 1.0 · 일부를 잘라 씀'},
+      tip: [['명칭', '상품명이 아니라 무슨 식품인지 알 수 있는 일반 이름.'], ['원재료명', '많이 쓴 순서대로.'], ['알레르기 9종', '새우, 게, 밀, 메밀, 달걀, 우유, 땅콩, 호두, 캐슈넛. 캐슈넛은 2026년 4월에 추가됐고 2028년 3월 31일까지는 유예.'], ['첨가물', '원재료와 줄이나 기호로 나눠서.'], ['내용량', 'g이나 ml로.'], ['기한', '오래 두는 제품은 賞味期限, 빨리 상하는 제품은 消費期限.'], ['보관방법', '예: 고온다습을 피해 상온 보관.'], ['원산국명', '수입품은 필수. 韓国.'], ['수입자', '일본 수입회사의 이름과 주소.'], ['영양성분', '열량, 단백질, 지질, 탄수화물, 식염상당량. 나트륨이 아니라 소금으로 환산합니다.']],
+      more: [], doc: [['알레르기 표시 안내', 'https://www.caa.go.jp/policies/policy/food_labeling/food_sanitation/allergy/', '소비자청']]},
+    TW: {n: '대만', lang: '중국어 번체', law: '식품안전위생관리법', lu: 'https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=L0040001', rev: '2019-06-12', by: '전국법규자료고', srv: 'tw',
+      img: {f: 'tw.webp', w: 1100, h: 956, alt: '대만 포장 비스킷 표시 예시. 품명부터 알레르기 문구까지 1번부터 10번까지 번호가 붙어 있다', cap: '비스킷 표시 예시', src: '대만 식품약물관리서 표시 안내서 32쪽', su: 'https://www.fda.gov.tw/tc/includes/GetFile.ashx?cid=42305&id=f639057139719594572&type=2', lic: '정부자료개방 이용조항 제1판'},
+      tip: [['품명', '제품의 실제 내용과 맞는 이름.'], ['성분', '두 가지 이상이면 많이 든 순서대로.'], ['순중량', '무게, 부피 또는 개수.'], ['식품첨가물', '섞어 쓴 첨가물도 이름을 하나씩.'], ['회사 이름·전화·주소', '수입품은 대만 안에서 책임지는 회사.'], ['원산지', '韓國.'], ['유효기한', '연·월·일을 알 수 있게.'], ['영양표시', '1회분과 하루 기준치 %를 함께 적은 예.'], ['유전자변형 원료', '쓴 경우에 표시.'], ['알레르기 11종', '갑각류, 망고, 땅콩, 우유·산양유, 달걀, 견과류, 참깨, 글루텐 곡물, 대두, 생선, 아황산염.']],
+      more: [], doc: []},
+    AU: {n: '호주·뉴질랜드', f: ['AU', 'NZ'], lang: '영어', law: '식품기준코드 1.2', lu: 'https://www.foodstandards.gov.au/food-standards-code/legislation', rev: '2026-06-09', by: '호주 법령등록부',
+      img: {f: 'au.webp', w: 1100, h: 1137, alt: '딸기 요구르트 포장 예시. 영양정보표, 원재료, 알레르기, 날짜에 1번부터 9번까지 번호가 붙어 있다', cap: '딸기 요구르트 포장 예시', src: '© Food Standards Australia New Zealand', su: 'https://www.foodstandards.gov.au/sites/default/files/2023-11/food%20label%20poster%20%281%29.pdf', lic: 'CC BY 4.0 · 일부를 잘라 씀'},
+      tip: [['영양정보표', '1회분과 100g당 두 칸. 열량, 단백질, 지방, 포화지방, 탄수화물, 당류, 나트륨.'], ['주요 원료 비율', '이름에 내세운 원료는 %로. 예: strawberries (7%).'], ['식품 이름', '실제 내용과 맞게. 로트 번호와 호주·뉴질랜드 공급회사 이름·주소도 함께.'], ['알레르기', '지금은 원재료 안에서 굵게, 바로 옆에 굵은 ‘Contains’ 요약까지 필요합니다. 그림은 2024년 2월 새 기준 전이라 굵은 글씨가 없습니다.', 1], ['날짜', '안전 때문이면 Use By, 품질 기준이면 Best Before(2년 미만 제품).'], ['원재료', '많이 쓴 순서대로.'], ['중량', '사실과 다르거나 오해하게 적으면 안 됩니다.'], ['첨가물', '기능 이름 뒤에 물질 이름이나 번호. 예: thickener (1442).'], ['보관·사용법', '지켜야 안전한 조건이 있으면 필수.']],
+      more: [['원산지', '호주는 필수. 뉴질랜드는 품목마다 달라 MPI 안내를 확인합니다.']], doc: [['알레르기 표시 새 기준', 'https://www.foodstandards.gov.au/business/labelling/allergen-labelling', 'FSANZ'], ['영양정보표 계산기', 'https://www.foodstandards.gov.au/business/labelling/nutrition-panel-calculator/about-NPC', 'FSANZ · 무료']]},
+    EU: {n: 'EU', lang: '판매국 언어', law: '규정 1169/2011', lu: 'https://eur-lex.europa.eu/eli/reg/2011/1169/oj', rev: '2025-04-01', by: 'EUR-Lex 통합본', srv: 'eu',
+      more: [['식품 이름', '내용량과 한눈에 보이는 같은 면에.'], ['원재료', '많이 쓴 순서대로.'], ['알레르기 14종', LA_14 + '. 원재료 안에서 굵은 글씨 등으로 눈에 띄게. 미국·호주 라벨처럼 ‘Contains’ 문구로 다시 적으면 안 됩니다.'], ['주요 원료 비율', '이름이나 그림으로 내세운 원료는 %로.'], ['내용량', 'g이나 ml.'], ['날짜', 'Best before 또는 Use by.'], ['보관·조리법', '없으면 제대로 쓰기 어려운 제품에.'], ['회사 이름·주소', 'EU 안에 있는 회사. 없으면 EU 수입회사.'], ['원산지', '빼면 소비자가 오해할 때.'], ['영양성분', '100g(ml)당 열량, 지방, 포화지방, 탄수화물, 당류, 단백질, 소금.'], ['글자 크기', '소문자 x 높이 1.2mm 이상. 가장 넓은 면이 80cm²보다 작으면 0.9mm.']],
+      eg: ['EU 표시 안내의 예시 보기', 'https://food.ec.europa.eu/food-safety/labelling-and-nutrition/food-labelling-information-system-flis_en'], doc: []},
+    GB: {n: '영국', lang: '영어', law: '식품정보 표시 안내', lu: 'https://www.gov.uk/guidance/food-labelling-giving-food-information-to-consumers', rev: '2026-11-03', by: 'GOV.UK',
+      more: [['식품 이름', '내용량과 한눈에 보이는 같은 면에.'], ['원재료', '‘Ingredients’ 제목 아래 많이 쓴 순서대로.'], ['알레르기 14종', LA_14 + '. 원재료 안에서 굵은 글씨 등으로 눈에 띄게. 미국·호주 라벨처럼 ‘Contains’ 문구로 다시 적으면 안 됩니다.'], ['주요 원료 비율', '이름이나 그림으로 내세운 원료는 %로.'], ['내용량', 'g이나 ml.'], ['날짜', 'Best before 또는 Use by.'], ['영국 주소', '영국 회사나 영국 수입회사의 실제 주소. 이메일·전화번호로 대신할 수 없습니다.'], ['보관법', '필요한 제품에.'], ['원산지', '포장 그림이나 말이 다른 나라를 떠올리게 할 때.'], ['글자 크기', '소문자 x 높이 1.2mm 이상.'], ['북아일랜드', 'NI나 EU 주소가 따로 필요합니다.']],
+      eg: ['알레르기 표시 예문 보기', 'https://www.gov.uk/government/publications/food-allergen-labelling-and-information-requirements-technical-guidance/food-allergen-labelling-and-information-requirements-technical-guidance'], doc: []},
+    CA: {n: '캐나다', lang: '영어 + 프랑스어', law: 'CFIA 표시 점검표', lu: 'https://inspection.canada.ca/en/food-labels/labelling/industry/requirements-checklist', rev: '',
+      more: [['두 언어', '이름, 원재료, 알레르기, 영양표를 영어와 프랑스어로 같은 내용으로.'], ['식품 이름', '앞면에, 글자 높이 1.6mm 이상.'], ['내용량', '앞면에, 미터법으로. 숫자는 굵게.'], ['원재료·알레르기', '많이 쓴 순서대로. 알레르기는 원재료 안이나 끝의 ‘Contains’ 문구로.'], ['회사 이름·주소', '수입품은 ‘Imported by / importé par’ 뒤에 캐나다 회사.'], ['날짜', '품질유지기간 90일 이하면 ‘Best before / Meilleur avant’.'], ['영양성분표', '조리해 먹는 제품은 두 칸 서식(dual format).'], ['앞면 영양 심볼', '2026년 1월 1일부터. 포화지방·당류·나트륨이 기준 이상이면 필수.']],
+      eg: ['영양성분표 서식 모음 보기', 'https://www.canada.ca/en/health-canada/services/technical-documents-labelling-requirements/directory-nutrition-facts-table-formats.html'], doc: [['앞면 영양 심볼 안내', 'https://www.canada.ca/front-package-labelling', '캐나다 보건부']]},
+    HK: {n: '홍콩', lang: '영어 또는 중국어', law: '식품안전센터 표시 FAQ', lu: 'https://www.cfs.gov.hk/english/faq/faq_03.html', rev: '',
+      more: [['언어', '두 언어를 함께 쓰면 이름과 원재료는 둘 다 적습니다.'], ['식품 이름', '오해를 주지 않는 이름.'], ['원재료', '많이 쓴 순서대로. 첨가물은 기능과 이름(또는 번호).'], ['알레르기 8종', '글루텐 곡물, 갑각류, 달걀, 생선, 땅콩·대두, 우유, 견과류, 아황산염(10ppm 이상).'], ['날짜', '‘Best before 此日期前最佳’ 또는 ‘Use by 此日期或之前食用’.'], ['보관·사용법', '특별한 조건이 있을 때.'], ['회사 이름·주소', '제조사나 포장회사의 전체 주소.'], ['내용량', '개수, 무게 또는 부피.'], ['영양표시 1+7', '열량과 단백질, 탄수화물, 지방, 포화지방, 트랜스지방, 나트륨, 당류. 한 해 3만 개 이하면 미리 신청해 면제받을 수 있습니다.']],
+      eg: ['표시 예시가 있는 안내서 보기 (PDF)', 'https://www.cfs.gov.hk/english/committee/files/TCF_50/50_Labelling_of_Prepackaged_Food_e.pdf'], doc: [['소량 판매 면제', 'https://www.cfs.gov.hk/english/programme/programme_nifl/programme_nifl_Application_for_Exemption_from_NL_under_SVE.html', '식품안전센터']]},
+    SG: {n: '싱가포르', lang: '영어', law: 'SFA 표시 요건', lu: 'https://www.sfa.gov.sg/regulatory-standards-frameworks-guidelines/food-labelling-packaging-guidelines/labelling-requirements-for-food', rev: '',
+      more: [['식품 이름', '무슨 식품인지 알 수 있게.'], ['원재료·알레르기', '알레르기를 일으키는 원료를 분명히.'], ['내용량', '포장 안의 실제 양.'], ['수입회사 이름·주소', '싱가포르 수입·유통회사나 대리인.'], ['원산지', '수입품은 필수.'], ['로트 번호', '2026년 1월 30일부터. 공장과 생산 묶음을 알 수 있는 번호.'], ['사용·취급법', '2026년 1월 30일부터. 잘못 쓰면 안전하지 않은 제품에.']],
+      eg: ['SFA 표시 안내서의 예시 보기 (PDF)', 'https://www.sfa.gov.sg/api/assets/6d49f810-e43c-4cef-a990-18a6f95dc969/a-guide-to-food-labelling-and-advertisements.pdf'], doc: []},
+    CN: {n: '중국', lang: '중국어 간체', law: 'GB 7718-2025', lu: 'https://www.mfds.go.kr/brd/m_1148/view.do?seq=1004', rev: '', next: ['2027-03-16', '아래 설명은 이 새 기준(GB 7718-2025)입니다. 그 전까지는 GB 7718-2011을 따릅니다.'],
+      more: [['식품 이름', '제품의 실제 속성을 나타내는 이름.'], ['배합료(원재료)', '식품첨가물 포함.'], ['알레르기 8종', '글루텐 곡물, 갑각류, 생선, 달걀, 땅콩, 대두, 우유, 견과류. 새 기준에서 권장이 아니라 의무.'], ['순함량', '무게나 부피.'], ['날짜', '생산일자와 만료일을 연·월·일 순서로. 6개월 이상 두는 제품은 만료일과 기간만 적을 수 있습니다.'], ['보관 조건', '품질유지기한은 이 조건을 지켰을 때의 기간입니다.'], ['디지털 라벨', 'QR로 일부 정보를 옮겨 적을 수 있습니다.']],
+      eg: ['식약처의 한국어 문답 보기', 'https://www.mfds.go.kr/brd/m_1148/view.do?seq=1004'], doc: []}
+  };
+  // 화면이 직접 묻는 공식 API (모두 키 없음, 다른 사이트에서 부르는 것 허용). EU·대만·식약처는 서버(labelWatch)
+  const LA_AUS = ['F2015L00386', 'F2015L00389', 'F2015L00397', 'F2015L00392', 'F2015L00401', 'F2015L00393', 'F2015L00395', 'F2015L00398'];
+  const LA_REV = {
+    US: 'https://www.ecfr.gov/api/versioner/v1/versions/title-21.json?part=101&issue_date%5Bgte%5D=2023-01-01',
+    JP: 'https://laws.e-gov.go.jp/api/2/law_revisions/427M60000002010',
+    GB: ['guidance/food-labelling-giving-food-information-to-consumers', 'government/publications/food-allergen-labelling-and-information-requirements-technical-guidance'].map((p) => 'https://www.gov.uk/api/content/' + p),
+    AU: `https://api.prod.legislation.gov.au/v1/versions?%24filter=isLatest%20eq%20true%20and%20(${LA_AUS.map((id) => `titleId%20eq%20'${id}'`).join('%20or%20')})&%24select=titleId,name,start,registerId`
+  };
+  const LA_CASE = {
+    US: ['https://api.fda.gov/food/enforcement.json?search=product_description:korea+AND+reason_for_recall:(undeclared+label)&sort=report_date:desc&limit=20', (j) => P.labelFda(j)],
+    GB: ['https://data.food.gov.uk/food-alerts/id?_limit=25&_sort=-created', (j) => P.labelFsa(j)]
+  };
+  const LA_FR = 'https://www.federalregister.gov/api/v1/documents.json?per_page=20&order=newest&conditions%5Bterm%5D=%22food+labeling%22&conditions%5Bagencies%5D%5B%5D=food-and-drug-administration&fields%5B%5D=title&fields%5B%5D=type&fields%5B%5D=publication_date&fields%5B%5D=html_url';
+  const LA_HOUR = 6 * 36e5, LA_MF = {US: ['미국'], JP: ['일본'], TW: ['대만'], AU: ['호주', '뉴질랜드'], GB: ['영국'], CA: ['캐나다'], HK: ['홍콩'], SG: ['싱가포르'], CN: ['중국'], EU: ['유럽연합', 'EU', '독일', '프랑스', '아일랜드', '벨기에', '스페인', '오스트리아', '이탈리아', '네덜란드']};
+  const laOf = (c) => (LA[c] ? c : c === 'NZ' ? 'AU' : LB_EU.includes(c) ? 'EU' : '');
+  // 이 브라우저에 남기는 것: 기관이 알려 준 판 날짜와 받은 때, 확인을 누른 판, 소식·사례 저장본. 끊겨도 마지막 값을 보여 줍니다
+  function laState() {
+    const x = exState(); if (x.la) return x.la;
+    let d = null; try { d = JSON.parse(store.get('lkp-lb')); } catch (e) { d = null; }
+    const o = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {}); d = o(d);
+    return (x.la = {c: LA[d.c] ? d.c : 'US', rev: o(d.rev), seen: o(d.seen), cs: o(d.cs), news: Array.isArray(d.news) ? d.news : [], newsAt: d.newsAt || 0, fr: Array.isArray(d.fr) ? d.fr : [], frAt: d.frAt || 0, srvAt: d.srvAt || 0, err: {}, busy: {}, tried: {}, ph: {q: '', res: null, err: ''}});
+  }
+  const laKeep = () => { const s = laState(); store.set('lkp-lb', JSON.stringify({c: s.c, rev: s.rev, seen: s.seen, cs: s.cs, news: s.news, newsAt: s.newsAt, fr: s.fr, frAt: s.frAt, srvAt: s.srvAt})); };
+  async function laJson(u) {
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), 15000);
+    try { const r = await fetch(u, {signal: ac.signal, credentials: 'omit', referrerPolicy: 'no-referrer'}); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); } finally { clearTimeout(t); }
+  }
+  // 물어볼 때가 됐는지. 받은 값은 LA_HOUR 동안 쓰고, 실패한 곳은 10분 동안 저절로 다시 묻지 않습니다(다시 그릴 때마다 묻는 것을 막음). '다시 확인'은 바로
+  const laDue = (k, at, force) => { const t = laState().tried, now = Date.now(); if (!force && ((at > now - LA_HOUR && at <= now) || now - (t[k] || 0) < 6e5)) return false; t[k] = now; return true; };
+  // 규정 판 날짜: 6시간마다 한 번. 받은 것부터 저장하고 다 끝나면 다시 그립니다
+  async function laLoad(force) {
+    const s = laState(), today = P.todayKST(); if (s.busy.rev) return;
+    const jobs = Object.keys(LA_REV).filter((c) => laDue('rev' + c, (s.rev[c] || {}).at, force)).map(async (c) => {
+      try { const u = LA_REV[c], r = P.labelRev(c, Array.isArray(u) ? await Promise.all(u.map(laJson)) : await laJson(u), today); if (!r) throw new Error('응답 모양이 바뀜'); s.rev[c] = Object.assign({at: Date.now()}, r); delete s.err[c]; } catch (e) { s.err[c] = 1; }
+    });
+    if (exMeta().label && laDue('srv', s.srvAt, force)) jobs.push((async () => {
+      let r; try { r = await apiGet({action: 'labelWatch'}); } catch (e) { s.err.EU = s.err.TW = s.err.MF = 1; return; }
+      [['EU', r.eu], ['TW', r.tw]].forEach(([c, v]) => { if (v && /^\d{4}-\d{2}-\d{2}$/.test(v.d)) { s.rev[c] = {d: v.d, next: '', note: '', at: Date.now()}; delete s.err[c]; } else s.err[c] = 1; });
+      if (Array.isArray(r.news) && r.news.length) { s.news = r.news.slice(0, 40); s.newsAt = Date.now(); delete s.err.MF; } else s.err.MF = 1;
+      if (!(r.miss || []).length) s.srvAt = Date.now();
+    })());
+    if (!jobs.length) return;
+    s.busy.rev = true; if (force) exDraw();
+    await Promise.all(jobs); s.busy.rev = false; laKeep();
+    if (S.page === 'export' && exState().sub === 'customs') exDraw();
+  }
+  // 고른 나라의 실제 적발 사례와 미국 관보 소식
+  async function laCase(force) {
+    const s = laState(), c = s.c, k = 'cs' + c; if (!LA_CASE[c] || s.busy[k] || !laDue(k, (s.cs[c] || {}).at, force)) return;
+    s.busy[k] = true; if (force) exDraw();
+    const jobs = [laJson(LA_CASE[c][0]).then((j) => { s.cs[c] = {at: Date.now(), l: LA_CASE[c][1](j).slice(0, 12).map((r) => Object.assign(r, {t: r.t.length > 160 ? r.t.slice(0, 159) + '…' : r.t, why: r.why.slice(0, 240)}))}; delete s.err[k]; }, () => { s.err[k] = 1; })];
+    if (c === 'US' && laDue('fr', s.frAt, force)) jobs.push(laJson(LA_FR).then((j) => { s.fr = (j.results || []).filter((r) => /label|allergen|nutrition fact|nutrient content/i.test(r.title) && /^https:\/\/www\.federalregister\.gov\//.test(r.html_url || '')).slice(0, 6).map((r) => ({d: r.publication_date, t: String(r.title).slice(0, 180), y: r.type, u: r.html_url})); s.frAt = Date.now(); }, () => {}));
+    await Promise.all(jobs); s.busy[k] = false; laKeep();
+    if (S.page === 'export' && exState().label) exDraw();
+  }
+  const laStat = (c) => { const s = laState(), a = LA[c], r = s.rev[c]; return a.rev ? P.labelState(a.rev, r && r.d, s.seen[c]) : 'link'; };
+  const laNew = () => Object.keys(LA).filter((c) => laStat(c) === 'new');
+  const laNews = (c) => laState().news.filter((r) => LA_MF[c].includes(r.n));
+  const laWhen = (at) => { const d = new Date(at + 9 * 36e5).toISOString(); return `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))} ${d.slice(11, 16)}`; };
+  const laFlag = (c) => (LA[c].f || [c]).map(ccFlag).join('');
+
+  /* 실제 제품 사진: Open Food Facts 공식 검색 API. 누를 때만 한 번 묻습니다(사진은 이용자가 올린 것, CC BY-SA) */
+  const LA_PH = [['부침가루', 'korean pancake mix'], ['튀김가루', 'korean frying mix'], ['치킨튀김가루', 'korean fried chicken mix'], ['김치전', 'kimchi pancake mix']];
+  const LA_OFF = 'https://world.openfoodfacts.org/', LA_TAG = {US: ['united-states'], JP: ['japan'], TW: ['taiwan'], AU: ['australia', 'new-zealand'], GB: ['united-kingdom'], CA: ['canada'], HK: ['hong-kong'], SG: ['singapore'], CN: ['china'], EU: ['france', 'germany', 'spain', 'italy', 'netherlands', 'belgium', 'austria', 'sweden', 'finland', 'denmark', 'poland', 'ireland']};
+  async function laPhoto(q) {
+    const s = laState(), p = s.ph; if (s.busy.ph) return; if (p.q === q && p.res) return;
+    Object.assign(p, {q, res: null, err: ''}); s.busy.ph = true; exDraw();
+    try {
+      const j = await laJson(`https://search.openfoodfacts.org/search?q=${encodeURIComponent(q)}&page_size=24&fields=code,product_name,brands,countries_tags,image_front_url,image_nutrition_url,image_ingredients_url`), ok = (u) => (/^https:\/\/images\.openfoodfacts\.org\//.test(u || '') ? u : '');
+      p.res = (j.hits || []).map((h) => ({id: String(h.code || '').replace(/\D/g, ''), n: String(h.product_name || ''), b: [].concat(h.brands || []).map((v) => String(v).replace(/^\w\w:/, '')).join(', '), t: [].concat(h.countries_tags || []).map((v) => String(v).replace(/^\w\w:/, '')), f: ok(h.image_front_url), i: ok(h.image_ingredients_url), u: ok(h.image_nutrition_url)})).filter((h) => h.id && h.f && (h.i || h.u));
+    } catch (e) { p.err = '사진을 불러오지 못했습니다. 잠시 뒤 다시 눌러 주세요.'; }
+    s.busy.ph = false; if (S.page === 'export' && exState().label) exDraw();
+  }
+
+  function laStatHtml(c) {
+    const s = laState(), a = LA[c], r = s.rev[c], st = laStat(c), bad = s.err[c], news = laNews(c);
+    const next = r && r.next ? [r.next, ''] : a.next && a.next[0] > P.todayKST() ? a.next : null;
+    const pill = s.busy.rev ? '<span class="pill" role="status"><span class="spin"></span>확인 중</span>' : st === 'link' ? '<span class="pill">자동 확인 없음</span>' : st === 'none' ? `<span class="pill${bad ? ' warn' : ''}">${bad ? '연결 안 됨' : '아직 확인 전'}</span>` : st === 'new' ? '<span class="pill warn">새로 개정됨</span>' : st === 'seen' ? '<span class="pill new">개정 확인함</span>' : '<span class="pill ok">바뀐 것 없음</span>';
+    const kv = [['규정', dcOut(a.lu, esc(a.law))], ['표시 언어', a.lang], st === 'link' ? ['최근 소식', news[0] ? `<span class="mono">${news[0].d}</span>` : '—'] : ['지금 판', r ? `<span class="mono">${r.d}</span>${r.note ? `<small>${esc(r.note)}</small>` : ''}` : '—'], ['설명 확인일', `<span class="mono">${LA_AT}</span>`]];
+    const bar = st === 'new' ? `<div class="la-al" role="status">${icon('alert')}<p><b>${r.d}에 새 판이 나왔습니다${r.note ? ` (${esc(r.note)})` : ''}</b><span>아래 설명은 ${a.rev} 판 기준입니다. 라벨을 확정하기 전에 공식 문서를 확인하세요.</span></p><a class="btn btn-sm btn-primary" href="${a.lu}" target="_blank" rel="noopener noreferrer">공식 문서 ↗<span class="sr">, 새 탭에서 열림</span></a><button type="button" class="btn btn-sm" data-act="ex-la-ok" id="ex-la-ok">확인했음</button></div>` : '';
+    const soon = next ? `<div class="la-al la-nx">${icon('cal')}<p><b>${next[0]} 시행 예정</b><span>${esc(next[1] || '이미 공포된 개정이 이날부터 적용됩니다.')}</span></p></div>` : '';
+    const at = r && r.at ? `${laWhen(r.at)} ${esc(a.by)} 확인` : st === 'link' ? '공개 API가 없어 식약처 소식으로 확인' : '';
+    return `<section aria-labelledby="la-h">${secT('la-h', `<span class="la-hf">${laFlag(c)}</span>${esc(a.n)} 라벨링 규정`, 'label', `<span class="la-at">${at ? `<small>${at}</small>` : ''}<button type="button" class="btn btn-sm" data-act="ex-la-re" id="ex-la-re"${s.busy.rev ? ' disabled' : ''}>${icon('cycle')}다시 확인</button></span>`)}
+      <div class="pnl la-s"><dl>${kv.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}<div class="la-st"><dt>변동</dt><dd>${pill}${bad && r && !s.busy.rev ? '<small>지금은 연결되지 않아 마지막에 받은 값</small>' : ''}</dd></div></dl>${bar}${soon}</div></section>`;
+  }
+  // aT 통관 문제 사례에서 그 나라의 '라벨 표기'만
+  function laAt(c) {
+    const d = exState().cases; if (!d) return null;
+    d._la = d._la || {}; if (d._la[c]) return d._la[c];
+    const cc = c === 'EU' ? ['EU'].concat(LB_EU) : LA[c].f || [c], on = d.ctry.map((v) => cc.includes(v)), why = new Map(); let n = 0;
+    d.rows.forEach(([, j, k, v]) => { if (on[j] && d.why[k][0] === 0) { n += v; why.set(k, (why.get(k) || 0) + v); } });
+    return (d._la[c] = {n, why: exWhyTop(why), kr: d.kr.filter((r) => on[r[1]] && d.why[r[2]][0] === 0)});
+  }
+  function laCaseHtml(c) {
+    const s = laState(), x = exState(), k = 'cs' + c, cs = s.cs[c], a = laAt(c), d = x.cases, src = [];
+    let live = '';
+    if (LA_CASE[c]) {
+      src.push(c === 'US' ? dcOut('https://open.fda.gov/apis/food/enforcement/', 'openFDA 리콜') : dcOut('https://data.food.gov.uk/food-alerts', '영국 FSA 경보'));
+      live = cs && cs.l.length ? `<ul class="la-c">${cs.l.slice(0, x.laAll ? 12 : 4).map((r) => `<li><span class="la-d mono">${r.d}</span><div><b>${r.al.length ? `${r.al.map(esc).join('·')} 표시 빠짐` : '라벨 표시 잘못'}</b>${r.lv ? `<span class="pill${r.lv === 'I' ? ' bad' : r.lv === 'II' ? ' warn' : ''}" title="FDA 위험 등급. I이 가장 위험">${r.lv}등급</span>` : ''}<p lang="en" title="${esc(r.t)}">${esc(r.t)}</p><small>${esc(r.co)}${r.n > 1 ? ` · 제품 ${r.n}개` : ''}${r.u ? ` · ${dcOut(r.u, '경보 원문')}` : ''}</small></div></li>`).join('')}</ul>${cs.l.length > 4 ? `<div class="ht-f xf"><span>${c === 'US' ? '한국 관련 식품' : '최근 알레르기 경보'} ${fmt(cs.l.length)}건</span><button type="button" class="lk" data-act="ex-la-all" id="ex-la-all">${x.laAll ? '4건만 보기' : '모두 보기'}${icon(x.laAll ? 'up' : 'down')}</button></div>` : ''}`
+        : s.err[k] ? `<p class="nil xqn" role="status"><span>${c === 'US' ? 'FDA' : 'FSA'} 사례를 받지 못했습니다.</span><button type="button" class="link" data-act="ex-la-cs">다시 시도</button></p>` : cs ? '<p class="nil">최근 라벨 사례가 없습니다.</p>' : exQWait(3);
+    }
+    let at = '';
+    if (a && a.n) {
+      src.push(`aT 통관문제 사례 ${esc(d.period)}`);
+      const top = a.why.slice(0, 4), kr = a.kr.reduce((t, r) => t + r[5], 0);
+      at = `<div class="la-w"><p><b>통관에서 라벨로 걸린 사례 ${fmt(a.n)}건</b><small>모든 나라 제품${kr ? `, 한국산 ${fmt(kr)}건` : ''}</small></p><ol class="xwy">${top.map(([w, n]) => `<li><span class="xwy-t"><b>${esc(exWhyName(d, w))}</b></span><span class="xwy-n"><b>${fmt(n)}</b>건</span><span class="xb" aria-hidden="true"><i style="width:${Math.max(1.5, (100 * n) / top[0][1]).toFixed(1)}%"></i></span></li>`).join('')}</ol>
+        ${a.kr.length ? `<ul class="la-k">${a.kr.slice(0, 3).map((r) => `<li><b>${esc(r[3] || exWhyName(d, r[2]))}</b><small>한국산 ${esc(exItName(d.items[r[0]][0]))} · ${esc(r[4])}${r[5] > 1 ? ` · ${fmt(r[5])}건` : ''}</small></li>`).join('')}</ul>` : ''}</div>`;
+    }
+    if (!live && !at) return exMeta().market && !d && !x.caseErr ? `<section aria-labelledby="la-cs">${secH('la-cs', '실제 적발 사례')}<div class="pnl">${exQWait(3)}</div></section>` : '';
+    return `<section aria-labelledby="la-cs">${secH('la-cs', '실제 적발 사례')}<div class="pnl">${live}${at}<p class="la-src">출처 ${src.join(' · ')}</p></div></section>`;
+  }
+  function laNewsHtml(c) {
+    const s = laState(), l = laNews(c).map((r) => ({d: r.d, t: r.t, u: `${MFDS}m_1148/view.do?seq=${r.s}`, y: '식약처' + (LA_MF[c].length > 1 ? ' · ' + r.n : '')})).concat(c === 'US' ? s.fr : []).sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : 0)).slice(0, 5), more = exLabelLinks(c).slice(-1)[0];
+    const wait = exMeta().label && !s.newsAt && !s.err.MF;
+    return `<section aria-labelledby="la-nw">${secH('la-nw', '규정 소식', dcOut(more[1], '식약처 전체'))}<div class="pnl">${l.length ? `<ul class="dq-u la-n">${l.map((r) => `<li><a class="link" href="${esc(r.u)}" target="_blank" rel="noopener noreferrer"${/[가-힣]/.test(r.t) ? '' : ' lang="en"'}>${esc(r.t)} ↗<span class="sr">, 새 탭에서 열림</span></a><small><span class="mono">${r.d}</span> · ${esc(r.y === 'Rule' ? '연방관보 확정 규칙' : r.y === 'Proposed Rule' ? '연방관보 규칙안' : r.y === 'Notice' ? '연방관보 공지' : r.y)}</small></li>`).join('')}</ul>` : wait ? exQWait(3) : `<p class="nil">${s.err.MF && !s.newsAt ? '식약처 소식을 받지 못했습니다. ‘식약처 전체’에서 볼 수 있습니다.' : !exMeta().label ? '서버를 새로 배포하면 식약처 소식이 이어집니다.' : '최근 30건 가운데 이 나라 소식이 없습니다.'}</p>`}</div></section>`;
+  }
+  function laPhotoHtml(c) {
+    const s = laState(), p = s.ph, here = (h) => h.t.some((t) => LA_TAG[c].includes(t)), l = p.res ? p.res.slice().sort((a, b) => here(b) - here(a)).slice(0, 8) : [];
+    const pick = `<div class="seg2" role="group" aria-label="제품 고르기">${LA_PH.map(([k, q], i) => `<button type="button" id="ex-la-ph${i}" data-act="ex-la-ph" data-q="${q}" aria-pressed="${p.q === q}"${s.busy.ph ? ' disabled' : ''}>${k}</button>`).join('')}</div>`;
+    const card = (h) => `<li class="pnl"><div class="la-pi">${[[h.f, '앞면'], [h.u, '영양성분'], [h.i, '원재료']].filter(([u]) => u).slice(0, 3).map(([u, t]) => `<a href="${esc(u.replace(/\.400\.jpg$/, '.full.jpg'))}" target="_blank" rel="noopener noreferrer"><img src="${esc(u)}" alt="${esc(h.n || h.b)} ${t} 사진" loading="lazy" referrerpolicy="no-referrer"><small>${t}</small></a>`).join('')}</div><p><b lang="en">${esc(h.n || '이름 없음')}</b><small>${esc(h.b)}${here(h) ? ` · <span class="la-hr">${esc(LA[c].n)} 판매 기록</span>` : ''}</small></p><a class="link" href="${LA_OFF}product/${h.id}" target="_blank" rel="noopener noreferrer">제품 정보 ↗<span class="sr">, 새 탭에서 열림</span></a></li>`;
+    return `<section aria-labelledby="la-ph" class="la-ps">${secH('la-ph', '시중 제품 라벨 사진', pick)}${s.busy.ph ? `<div class="pnl">${exQWait(3)}</div>` : p.err ? `<div class="pnl"><p class="nil" role="alert">${p.err}</p></div>` : p.res ? (l.length ? `<ul class="la-g">${l.map(card).join('')}</ul>` : '<div class="pnl"><p class="nil">라벨 사진이 있는 제품을 찾지 못했습니다.</p></div>') : '<div class="pnl"><p class="nil">제품을 고르면 실제로 팔린 제품의 앞면·영양성분·원재료 사진이 나옵니다.</p></div>'}
+      ${p.res ? `<p class="la-src">사진 ${dcOut(LA_OFF, 'Open Food Facts')} 이용자 · CC BY-SA. 규정에 맞는지 검증된 예시는 아닙니다.</p>` : ''}</section>`;
+  }
+  function laHtml() {
+    const s = laState(), c = s.c, a = LA[c], g = a.img, no = (n) => `<i class="dq-n">${n}</i>`, B = exBuyers();
+    const nav = `<nav class="xp la-p" aria-label="나라 고르기"><div class="ask-chips">${Object.keys(LA).map((k) => { const nw = laStat(k) === 'new', n = (LA[k].f || (k === 'EU' ? LB_EU : [k])).reduce((t, v) => t + (B.get(v) ? B.get(v).cos.size : 0), 0); return `<a class="ask-chip${k === c ? ' on' : ''}" id="la-${k}" href="#/export/customs/label/${k}"${k === c ? ' aria-current="true"' : ''}${n ? ` title="우리 바이어 ${fmt(n)}곳"` : ''}>${laFlag(k)}${LA[k].n}${nw ? '<i class="la-dot" aria-hidden="true"></i><span class="sr">, 새로 개정됨</span>' : ''}</a>`; }).join('')}</div></nav>`;
+    const li = ([t, d, w], i) => `<li${i == null ? '' : ` data-n="${i + 1}"`}>${i == null ? '<i class="la-ck" aria-hidden="true"></i>' : no(i + 1)}<div><b>${t}</b><p>${d}</p>${w ? '<span class="pill warn">그림과 다름</span>' : ''}</div></li>`;
+    const more = `<ul class="pnl dq-o la-m">${a.more.map((m) => li(m)).join('')}</ul>`;
+    const fig = g ? `<figure class="pnl la-f${a.pin ? ' la-us' : ''}"><a href="${LA_DIR}${g.f}" target="_blank" rel="noopener noreferrer"><span class="la-im"><img src="${LA_DIR}${g.f}" width="${g.w}" height="${g.h}" alt="${esc(g.alt)}">${(a.pin || []).map((y, i) => `<span class="la-pin" style="top:${y}%" data-n="${i + 1}">${no(i + 1)}</span>`).join('')}</span><span class="sr">크게 보기, 새 탭에서 열림</span></a><figcaption>출처 ${dcOut(g.su, g.src)}<span>${g.lic}</span></figcaption></figure>` : '';
+    const docs = [[a.law, a.lu, a.next && a.next[0] > P.todayKST() ? a.next[0] + ' 시행' : '지금 규정']].concat(a.doc, exLabelLinks(c === 'EU' ? 'EU' : c).filter(([, u]) => u !== a.lu && !a.doc.some((q) => q[1] === u) && !/list\.do/.test(u)), c === 'AU' ? LB.NZ.slice(0, 1) : []);
+    const doc = `<section aria-labelledby="la-dc">${secH('la-dc', '공식 문서')}<div class="pnl"><ul class="dq-u">${docs.map(([t, u, m]) => `<li>${dcOut(esc(u), esc(t))}<small>${esc(m)}</small></li>`).join('')}</ul></div></section>`;
+    const left = g ? `<section aria-labelledby="dq-h">${secH('dq-h', g.cap, '<span class="sub">누르면 크게 보입니다</span>')}${fig}</section>` : `<section aria-labelledby="dq-h">${secH('dq-h', '라벨에 적을 것', dcOut(a.eg[1], a.eg[0]))}${more}</section>`;
+    const right = g ? `<section aria-labelledby="dq-i">${secH('dq-i', '번호별 설명')}<ol class="pnl dq-o">${a.tip.map(li).join('')}</ol></section>${a.more.length ? `<section aria-labelledby="la-mo">${secH('la-mo', '그림 밖에 더 적을 것')}${more}</section>` : ''}` : '';
+    const cs = laCaseHtml(c), nw = laNewsHtml(c);
+    return `${nav}${laStatHtml(c)}<div class="dq-w la-b"><div class="hg-side">${left}${g ? cs : ''}</div><div class="hg-side">${right}${g ? '' : cs}${nw}${doc}</div></div>${laPhotoHtml(c)}`;
   }
 
   // 바꾼 것이 있을 때만 '저장'을 누를 수 있게
@@ -4664,6 +4850,11 @@
       case 'ex-fsync': exFoodSync(!!d.fresh); break;
       case 'ex-retry': if (x.sub === 'info' && x.view === 'market') exLoadMarket(true); else if (x.sub === 'info' && x.view === 'cases') { exLoadCases(true); exDraw(); } else if (x.sub === 'info') exLoadTrade(true); else exLoadShips(true); break;
       case 'ex-q': exLoadQ(d.k, true); break;
+      case 'ex-la-re': laLoad(true); laCase(true); break;
+      case 'ex-la-cs': laCase(true); break;
+      case 'ex-la-ok': { const s = laState(), r = s.rev[s.c]; if (r) { s.seen[s.c] = r.d; laKeep(); exDraw(); const h = $('#ex-la-re'); if (h) h.focus({preventScroll: true}); } break; }
+      case 'ex-la-all': x.laAll = !x.laAll; exDraw(); break;
+      case 'ex-la-ph': laPhoto(d.q); break;
       case 'ex-dc': x.dc = d.k; exDraw(); { const b = $('#ex-dc-' + d.k); if (b) b.focus({preventScroll: true}); } break;
       case 'cb-add': case 'cb-del': case 'cb-clear': case 'cb-pick': case 'cb-pl': cbAct(d.act, d); break;
       case 'ex-fxall': x.fxAll = !x.fxAll; exDraw(); break;
