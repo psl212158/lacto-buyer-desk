@@ -4517,8 +4517,9 @@
         <section><h3>쓰기 전에</h3><ul class="hp-u"><li>자동으로 바뀌는 것은 판 날짜, 소식, 사례입니다. 설명 글은 사람이 공식 문서를 읽고 고칩니다.</li><li>포장 가공식품에 공통인 항목만 담았습니다. 육류·유제품·건강 강조 문구는 규칙이 더 있습니다.</li><li>인쇄 전에는 바이어나 현지 표시 전문가의 확인을 받으세요.</li></ul></section>`],
     origin: () => ['원산지 라벨', `<section><h3>내려받는 파일</h3><ul class="hp-u"><li>모두 호주 정부 원산지 도구가 만든 원본입니다. 그 도구에서 한 장씩 만들어 받아 고치지 않고 담았습니다(2026-12-22).</li><li>담긴 문구: ‘Made in South Korea’와 나라 표현 5가지, 수입·여러 나라 원료 포장 2가지, ‘Korean pancake mix’ 같은 제품 문구 6가지, 호주산 비율 10–99%·100%·10% 미만의 세로형과 가로형.</li><li>PNG는 화면과 메일용(가로 255px), PDF는 인쇄용 벡터(CMYK)라 키워도 깨지지 않습니다.</li><li>그 밖의 문구는 정부 도구에서 고를 답을 순서대로 보여 줍니다. 호주 정부가 다른 사이트에서 라벨을 만들 수 있는 공개 API를 내주지 않기 때문입니다.</li></ul></section>
         <section><h3>막대에 적는 비율</h3>${hpTb('호주산 비율과 막대', ['호주산 비율', '문구', '막대'], [['100%', 'from 100%', '가득'], ['95–99%', 'from at least 95–99%', '95%'], ['10–94%', 'from at least + 내림한 정수', '10% 단위로 내림'], ['10% 미만', 'from less than 10%', '5%']])}<p>넣은 원료의 무게로 셉니다. 여러 나라 원료가 섞인 원료는 그 안의 호주산 몫만 셉니다.</p></section>
-        <section><h3>붙일 때 (스타일 가이드)</h3><ul class="hp-u"><li>제품마다 붙이고, 앞·옆·뒤 어디든 됩니다. 바닥은 권하지 않습니다(7쪽).</li><li>최소 크기는 없지만 읽을 수 있어야 하고, 둘레에 3mm를 비우는 것이 좋습니다(7쪽).</li><li>늘이거나, 나눠 붙이거나, 문구와 막대를 고치면 안 됩니다(8쪽).</li><li>비율 계산 근거는 판매한 뒤 1년 동안 보관합니다(정보표준 31조).</li></ul></section>
+        <section><h3>붙이는 곳, 크기, 색</h3><p>‘원산지 라벨’ 제목 옆 도움말에 정부 가이드를 그림과 함께 정리했습니다.</p></section>
         <section><h3>자료 출처</h3><ul class="hp-u"><li>${HA(OG_T, '호주 정부 원산지 도구')} · ${HA(OG_G, '스타일 가이드 v2.1(PDF)')} · ${HA(OG_L, 'Country of Origin Food Labelling Information Standard 2016')}<small>© Commonwealth of Australia 2020, CC BY 3.0 AU. 호주 정부가 이 화면을 보증하는 것은 아닙니다.</small></li></ul></section>`],
+    cool: () => ['호주 원산지 라벨 가이드', ogGuide()],
     nip: () => {
       const s = npState(), c = npCalc(), r = c.r, ex = (f) => (r ? f() : ''), n2 = (v) => v.toLocaleString('en-US', {maximumFractionDigits: 2});
       return ['영양정보표 계산', `<section><h3>정부 계산기와 같은 점</h3><ul class="hp-u"><li>원료 1,500종의 값이 FSANZ 계산기와 같고, 셈하는 순서와 반올림도 그대로 따릅니다. 같은 배합 20가지를 두 곳에 넣어 280칸이 모두 같은 것을 확인했습니다(2026-12-22).</li><li>정부가 따로 발급하는 표는 없고, 계산기도 넣은 배합으로 숫자를 셈해 보여 줍니다. 하루 기준치 % 칸만 이 화면에서 더할 수 있습니다.</li><li>정부 계산기 화면에서 나온 표와 PDF 보고서가 필요하면 ‘배합비 파일 받기’를 쓰세요. 그 계산기의 Restore recipes가 읽는 파일이라 원료를 다시 넣지 않아도 됩니다.</li></ul></section>
@@ -5040,7 +5041,8 @@
   function ogRules(n) {
     const li = (ok, h, p) => `<li>${ok ? icon('check') : icon('alert')}<div><b>${h}</b><small>${p}</small></div></li>`, own = /^(Grown|Produce|Product)/i.test(n.v) && !n.s.many || n.v === 'grown' || n.v === 'produced' || n.v === 'product';
     return `<ul class="og-r">${n.box ? li(1, '네모 상자 필수', '일반 식품은 원산지 문구를 상자 안에 넣어야 합니다(15조).') : li(1, '네모 상자 선택', '이 식품은 상자가 의무는 아니지만 넣어도 됩니다(9조·15조).')}
-      ${n.bar ? li(1, '막대 표시는 선택', `호주산 원료가 있을 때만 쓸 수 있고, 비율은 내림한 정수로 적습니다(26조).`) : n.s.has ? '' : li(1, '막대와 캥거루는 쓰지 않음', '막대는 호주산 원료가 있을 때만, 캥거루는 호주에서 만든 식품에만 씁니다.')}
+      ${n.bar ? li(1, '막대 표시는 선택', `호주산 원료가 있을 때만 쓸 수 있고, 비율은 내림한 정수로 적습니다(26조).`) : ''}
+      ${n.s.has ? li(1, '캥거루는 넣을 수 없음', '호주에서 재배·생산·제조한 식품에만 쓰는 로고입니다. 수입식품은 원료가 모두 호주산이어도 쓸 수 없습니다(26조·29조).') : li(1, '막대와 캥거루는 쓰지 않음', '막대는 호주산 원료가 있을 때만, 캥거루는 호주에서 만든 식품에만 씁니다.')}
       ${own ? li(0, `‘${esc(n.v)}’은 조건이 있습니다`, '주요 원료가 모두 그 나라 것이고 거의 모든 공정을 그 나라에서 했을 때만 씁니다. 수입 밀가루를 쓰면 ‘Made in’이 맞습니다(8조).') : ''}
       ${n.s.many ? '' : li(1, '‘Made in’의 기준', '원료를 새로운 식품으로 바꾼 마지막 공정을 한 나라입니다(8조).')}</ul>`;
   }
@@ -5056,6 +5058,52 @@
     if (!l.length) return '<p class="np-hint">영양정보표 화면에 배합비를 넣으면 여기서 호주산 원료를 고를 수 있습니다. <a class="link" href="#/export/customs/nip">배합비 넣기</a></p>';
     return `<div class="og-rec"><p>호주산 원료를 고르세요</p><ul>${l.map(({r, g}) => `<li><label class="chk"><input type="checkbox" data-ogr="${r.id}"${r.au ? ' checked' : ''}> ${esc(npName(r))} <small>${npPct(g / sum)}</small></label></li>`).join('')}</ul><p><b>${dec1((100 * au) / sum)}%</b> 물은 넣은 나라 것으로 셉니다(12조).</p></div>`;
   }
+  /* 원산지 라벨 가이드 (도움말 cool): 호주 정부 스타일 가이드 v2.1 을 그림과 함께 우리말로 정리. en 은 가이드 원문 그대로(테스트가 아니라 사람이 고칠 때도 바꾸지 말 것)
+     그림은 assets/label/guide/ (가이드 3–9쪽에서 잘라 씀, CC BY 3.0 AU). 표지의 정부 문장과 10쪽 Australian Made 상표는 허락 대상이 아니라 넣지 않음. 조항 번호는 정보표준 2016 의 2017-08-12 판 */
+  const gf = (f, alt, cap, tag) => `<figure><span class="gd-i"><img src="${LA_DIR}guide/${f}.webp" alt="${alt}"></span><figcaption>${cap}${tag || ''}</figcaption></figure>`;
+  const gdOk = '<span class="pill ok">한국산 사용 가능</span>', gdNo = (t) => `<span class="pill bad">${t}</span>`;
+  const OG_GD = () => [
+    {k: 'type', n: '라벨 종류', t: '캥거루 로고와 라벨 종류', p: [3, 4],
+      h: `<div class="gd-f gd-3">${gf('three', '캥거루 로고, 막대, 문구가 있는 라벨. Made in Australia from at least 60% Australian ingredients', '<b>캥거루 + 막대 + 문구</b>호주에서 재배·생산·제조한 식품', gdNo('한국산 사용 불가'))}${gf('import', '막대와 문구만 있는 라벨. Made in Vietnam with at least 50% Australian ingredients', '<b>막대 + 문구</b>호주산 원료를 쓴 수입식품(선택). 호주에서 포장만 한 식품도 이 모양', gdOk)}${gf('box', '네모 상자 안의 문구. Produced in Mexico', '<b>네모 상자 + 문구</b>그 밖의 수입식품', gdOk)}</div>
+      <ul class="hp-u"><li>캥거루는 호주에서 재배·생산·제조했다는 표시입니다. 원료가 모두 호주산이어도 한국에서 만들었으면 넣을 수 없습니다(정보표준 26조).</li><li>허용되지 않은 식품에 캥거루나 막대를 쓰는 것은 금지입니다. 포장뿐 아니라 광고와 매장 표시도 같습니다(정보표준 29조).</li><li>호주 공장에서 제조까지 하면 ‘Made in Australia’와 캥거루를 씁니다. 원료를 새로운 식품으로 바꾼 마지막 공정이 호주여야 합니다(정보표준 8조).</li></ul>`,
+      en: ['Three component labels are for products that were grown, produced or made in Australia.', 'The kangaroo in a triangle logo indicates the product was grown, produced or made in Australia.', 'Two component labels are for: products that were packed in Australia only (not grown, produced or made), regardless of the percentage of Australian ingredients OR imported products with Australian ingredients that voluntarily use a standard mark.', 'A country of origin statement states the origin of a product and is used when you do not need or cannot use a standard mark label on your product. Statements may need to be in a clearly defined box.']},
+    {k: 'bar', n: '막대', t: '막대 채우는 법', p: [3],
+      h: `<div class="gd-f gd-2">${gf('bar70', '70% 문구와 70% 막대', '<b>70%</b>막대 70%')}${gf('bar77', '77% 문구와 70% 막대', '<b>77%</b>막대는 내림해서 70%')}${gf('bar97', '97% 문구와 95% 막대', '<b>95–99%</b>막대 95%')}${gf('bar10', '10% 미만 문구와 5% 막대', '<b>10% 미만</b>막대 5%')}</div>
+      <ul class="hp-u"><li>눈금은 20%마다 하나씩 모두 네 개이고, 색은 10% 단위로 채웁니다.</li><li>문구에는 ‘at least 77%’처럼 내림한 정수를 적습니다.</li><li>그림은 호주산 제품이라 캥거루가 있습니다. 수입식품은 캥거루만 빠지고 막대 규칙은 같습니다.</li></ul>`,
+      en: ['The bar chart indicates the percentage of Australian ingredients. Bar charts must have 20% incremental markings and generally must be filled in 10% increments.', 'between 10% and 94%, with the bar chart showing the lower decile mark', 'between 95% and 99%, with the bar chart showing 95%', '‘from less than 10%’, with the bar chart filled to 5%.']},
+    {k: 'place', n: '붙이는 곳', t: '붙이는 곳', p: [5, 7],
+      h: `<div class="gd-f gd-2">${gf('place', '상자의 앞이나 뒤, 옆, 위에 라벨을 붙인 그림', '<b>포장 제품</b>앞·뒤·옆·위 어디든. 바닥은 권하지 않음')}${gf('loose', '채소 묶음의 꼬리표와 매대 가격표에 라벨을 붙인 그림', '<b>포장하지 않은 식품</b>제품이나 바로 옆 매대 표시')}</div>
+      <ul class="hp-u"><li>포장 제품은 낱개마다 하나씩 붙여야 합니다. 매대에 따로 거는 라벨은 선택입니다.</li></ul>`,
+      en: ['For packaged products, country of origin labels must always be placed on each individual product.', 'Country of origin labels can be placed anywhere on the product packaging.', 'Country of origin labels for point of sale displays are optional for packaged products.', '* base not recommended.']},
+    {k: 'size', n: '크기·여백', t: '방향, 크기, 여백', p: [7],
+      h: `<div class="gd-f gd-4">${gf('colour', '세로형 라벨', '<b>세로형</b>로고와 막대가 문구 위')}${gf('bar70', '가로형 라벨', '<b>가로형</b>로고와 막대가 문구 왼쪽')}${gf('read', '글자가 또렷하게 읽히는 라벨', '<b>읽히는 크기</b>정해진 최소 크기는 없음')}${gf('clear', '라벨 둘레 3mm를 비워 둔 그림', '<b>둘레 3mm</b>아무것도 인쇄하지 않기(권장)')}</div>
+      <ul class="hp-u"><li>글꼴은 Interstate Bold를 권합니다. 정부 원본 파일에는 이미 적용돼 있습니다.</li><li>막대 높이는 문구의 대문자 높이와 같게, 막대 길이는 삼각형 한 변과 같게 맞추는 것이 좋습니다.</li><li>매장 표시물의 글자는 9mm 이상, 점원이 꺼내 주는 냉장 진열장은 5mm 이상을 권합니다.</li><li>작은 포장은 막대 없이 상자와 문구만 넣어도 됩니다(정보표준 14조).</li></ul>`,
+      en: ['There is no minimum font size for labels, however labels should be large enough so that the text is legible.', 'Bar chart should equal triangle side length', 'Bar chart height should equal explanatory text capital letter height', '5mm minimum font size for labelling displayed in a refrigerated assisted service display cabinet', '9mm minimum font size for all other labelling displayed in association with food products.', '3mm clear space is recommended around the whole label.']},
+    {k: 'color', n: '색', t: '색과 인쇄 파일', p: [6],
+      h: `<div class="gd-f gd-2 gd-c">${gf('colour', '초록, 금색, 검정으로 된 라벨', '<b>컬러</b>가능하면 이 조합을 권장')}${gf('mono', '검정과 회색으로 된 라벨', '<b>흑백</b>사용 가능')}</div>
+      <div class="gd-sw">${[['#007A5E', '초록', 'Pantone 341', 'C100 M0 Y67 K29', '0 / 122 / 94'], ['#F7A30A', '금색', 'Pantone 137', 'C0 M35 Y90 K0', '247 / 163 / 10'], ['#000000', '검정', '100% K', 'C0 M0 Y0 K100', '0 / 0 / 0']].map(([c, n, a, b, r]) => `<div><i style="background:${c}" aria-hidden="true"></i><p><b>${n}</b> ${a}</p><small>CMYK ${b}<br>RGB ${r}<br>${c}</small></div>`).join('')}</div>
+      <ul class="hp-u"><li>다른 색이나 투명 배경도 됩니다. 다만 모든 요소가 잘 읽히고 배경과 뚜렷하게 구분돼야 합니다.</li><li>포장 인쇄에는 PDF(CMYK), 쇼핑몰과 문서에는 PNG(RGB)를 씁니다.</li></ul>`,
+      en: ['It is recommended the green, gold and black combination be used where possible.', 'There is no restriction on the use of colours of your choice.', 'All the components of the label, including the origin statement, must be legible and', 'All the components of the label, including the origin statement, must be prominent so as to contrast distinctly with the background of the label.', 'The CMYK (PDF) file should be used for all four colour process or digital printing applications.', 'The RGB (PNG) file should be used on material designed for computer and television screens.']},
+    {k: 'dont', n: '하면 안 되는 것', t: '하면 안 되는 것', p: [8, 9],
+      h: `<div class="gd-f gd-3 gd-x">${gf('x-shape', '세로로 늘어난 라벨', '<b>늘이거나 누르기</b>권장하지 않음')}${gf('x-split', '캥거루와 문구를 상자의 다른 면에 나눠 붙인 그림', '<b>나눠 붙이기</b>한 라벨은 한곳에')}${gf('x-text', 'Australian owned 라고 쓴 라벨', '<b>없는 문구</b>‘Australian owned’는 원산지가 아님')}${gf('x-more', 'at least 대신 more than 이라고 쓴 라벨', '<b>문구 바꾸기</b>‘more than’이 아니라 ‘at least’')}${gf('x-ticks', '눈금이 세 개뿐인 막대', '<b>눈금 바꾸기</b>네 개여야 하는데 세 개')}${gf('x-contrast', '주황 배경에 묻힌 라벨', '<b>배경에 묻히는 색</b>뚜렷하게 구분돼야 함')}${gf('x-notext', '캥거루와 막대만 있고 문구가 없는 라벨', '<b>문구 빼기</b>로고와 막대만은 안 됨')}${gf('x-alone', '캥거루만 있는 그림', '<b>캥거루만 쓰기</b>로고 하나만은 안 됨')}${gf('x-nobar', '막대가 없는 캥거루 라벨', '<b>막대 빼기</b>캥거루와 문구만은 안 됨')}</div>`,
+      en: ['Label components must not be split and placed on different parts of the product.', 'Text must meet guidelines as per the Information Standard and CoOL Online Tool.', 'The bar chart must have four incremental markings at 20% each. Generally these are filled in 10% increments.', 'The kangaroo in a triangle and bar chart cannot be used without explanatory text.', 'The kangaroo in a triangle cannot be used on its own.', 'The kangaroo in a triangle and explanatory text cannot be used without a bar chart.']},
+    {k: 'ad', n: '광고', t: '광고와 온라인몰', p: [5],
+      h: `<div class="gd-f gd-1">${gf('ads', '텔레비전, 웹, 휴대폰 광고에 라벨을 넣은 그림', '<b>쇼핑몰·TV·인쇄·온라인 광고</b>식품 광고에는 쓸 수 있음')}</div>
+      <ul class="hp-u"><li>라벨이 어느 식품의 것인지 분명해야 합니다.</li><li>원산지 문구와 호주산 비율이 모두 같은 제품끼리는 라벨 하나로 묶어도 됩니다.</li><li>식품이 아닌 제품, 회사 간판, 후원 광고에는 허가 없이 쓸 수 없습니다.</li></ul>`,
+      en: ['labels are always associated with the relevant food product', 'one label can be used for a group of food products if they share the same origin statement, including the same percentage of Australian ingredients', 'country of origin food labels cannot be used for non-food products, corporate store signage or sponsorships without a licence.']},
+    {k: 'made', n: '다른 로고', t: '‘Australian Made’ 로고와 다릅니다', p: [10],
+      h: '<ul class="hp-u"><li>모양이 비슷한 초록 삼각형 캥거루지만, AMCL이라는 단체가 허가하는 별도 상표입니다.</li><li>2018년 7월 1일부터 호주에서 파는 식품에는 쓸 수 없고, 허가받은 업체가 비식품과 호주산 수출품에만 씁니다.</li></ul>',
+      en: ['From 1 July 2018, the Australian Made Campaign Limited (AMCL) suite of logos can be used only by AMCL licensees on non-food and export products.', 'The Australian Made logos cannot be applied to food products sold in Australia after 1 July 2018.']},
+    {k: 'law', n: '그 밖의 의무', t: '가이드에 없지만 법에 있는 것', p: [],
+      h: '<ul class="hp-u"><li>원산지 문구는 영어로 적습니다. 다른 언어를 함께 써도 되지만 영어 내용과 어긋나면 안 됩니다(정보표준 28조).</li><li>원산지와 비율을 적은 근거 자료는 판매한 뒤 1년 동안 보관합니다(정보표준 31조).</li></ul>', en: []}
+  ];
+  function ogGuide() {
+    const l = OG_GD(), pg = (n) => `<a class="link" href="${OG_G}#page=${n}" target="_blank" rel="noopener noreferrer">원문 ${n}쪽 ↗<span class="sr">, 새 탭에서 열림</span></a>`;
+    return `<nav class="gd-n" aria-label="가이드 차례">${l.map((s) => `<button type="button" data-act="og-gd" data-k="${s.k}">${s.n}</button>`).join('')}</nav>
+      <p class="hp-f">한국에서 만든 제품에는 캥거루를 넣을 수 없습니다. 호주산 원료를 쓰면 막대까지만 넣을 수 있습니다.</p>
+      ${l.map((s) => `<section class="gd-s" id="gd-${s.k}" tabindex="-1" aria-labelledby="gdh-${s.k}"><div class="gd-h"><h3 id="gdh-${s.k}">${s.t}</h3><span>${s.p.length ? s.p.map(pg).join('') : HA(OG_L, '정보표준 원문')}</span></div>${s.h}${s.en.length ? `<details class="gd-o"><summary>영어 원문 보기</summary><div lang="en">${s.en.map((v) => `<p>${v}</p>`).join('')}</div></details>` : ''}</section>`).join('')}
+      <section><h3>자료 출처</h3><ul class="hp-u"><li>${HA(OG_G, '호주 정부 스타일 가이드 v2.1 전체(PDF, 10쪽)')} · ${HA(OG_L, '원산지 표시 정보표준 2016')}<small>2017년 8월 판이 지금도 정부 사이트에 올라와 있는 가이드입니다(2026-12-23 확인). 그림과 영어 원문 © Commonwealth of Australia 2020, CC BY 3.0 AU. 그림은 일부를 자르고 안내선을 뺐으며 우리말 설명은 요약입니다. 가이드와 정보표준이 다르면 정보표준을 따릅니다.</small></li></ul></section>`;
+  }
   function ogHtml() {
     const n = ogNow(), s = n.s, off = !n.gov, seg = (act, list, on, lab) => `<div class="seg2" role="group" aria-label="${lab}">${list.map(([k, l]) => `<button type="button" id="${act}-${k}" data-act="${act}" data-k="${k}" aria-pressed="${k === on}">${l}</button>`).join('')}</div>`, b = (k, l, ic) => `<button type="button" class="btn btn-sm" data-act="og-dl" data-k="${k}"${off ? ' disabled' : ''}>${icon(ic || 'download')}${l}</button>`;
     return `<div class="np-2 og"><div class="hg-side"><section aria-labelledby="og-h">${secT('og-h', '제품', 'origin')}<form class="pnl pad og-q" id="ex-og" autocomplete="off"><div class="pq-o"><span>만든 곳</span>${seg('og-many', [['0', '한 나라에서 만듦'], ['1', '여러 나라 식품을 섞음']], s.many ? '1' : '0', '만든 곳')}</div>
@@ -5063,7 +5111,7 @@
         <div class="pq-o"><span>호주산 원료</span>${seg('og-has', [['0', '없음'], ['1', '있음']], s.has ? '1' : '0', '호주산 원료')}</div>
         ${s.has ? `<div class="og-p"><label class="pq-o"><span>호주산 비율 <small>무게 기준 %</small></span><input type="text" inputmode="decimal" id="og-au" data-og="au" class="hm-in num" maxlength="6" autocomplete="off" placeholder="예: 62" value="${esc(s.au)}"${s.au.trim() && !n.okAu ? ' aria-invalid="true"' : ''}></label><button type="button" class="btn btn-sm" data-act="og-rec" aria-expanded="${s.rec}">배합비에서 고르기</button></div><div class="pq-o"><span>라벨 모양</span>${seg('og-mark', [['1', '막대 표시'], ['0', '글자만']], s.mark ? '1' : '0', '라벨 모양')}</div>${s.rec ? ogRec() : ''}` : ''}</form></section>
       <section aria-labelledby="og-t">${secH('og-t', '라벨 문구')}<div class="pnl pad" id="og-forms">${ogForms(n)}</div></section></div>
-      <section class="np-lb" aria-labelledby="og-lh">${secH('og-lh', '원산지 라벨', `<div class="xt-a">${b('txt', '글자', 'copy')}${b('png', 'PNG')}${b('pdf', 'PDF')}</div>`)}<div class="pnl"><div class="og-o" id="og-o"${n.bar ? '' : ' hidden'}>${seg('og-land', [['0', '세로형'], ['1', '가로형']], s.land ? '1' : '0', '방향')}</div><div id="og-pv">${ogOut0(n)}</div><div id="og-ru">${ogRules(n)}</div></div></section></div>
+      <section class="np-lb" aria-labelledby="og-lh">${secT('og-lh', '원산지 라벨', 'cool', `<div class="xt-a">${b('txt', '글자', 'copy')}${b('png', 'PNG')}${b('pdf', 'PDF')}</div>`)}<div class="pnl"><div class="og-o" id="og-o"${n.bar ? '' : ' hidden'}>${seg('og-land', [['0', '세로형'], ['1', '가로형']], s.land ? '1' : '0', '방향')}</div><div id="og-pv">${ogOut0(n)}</div><div id="og-ru">${ogRules(n)}</div></div></section></div>
       <footer class="xs"><h2 class="sr">자료 출처</h2><ul><li><span class="stg s-done"><i aria-hidden="true"></i>${dcOut(OG_L, '원산지 표시 정보표준 2016')}</span><span class="sub">2017-08-12 판</span></li><li><span class="stg s-done"><i aria-hidden="true"></i>${dcOut(OG_G, '스타일 가이드 v2.1')}</span><span class="sub">모양·색·크기</span></li><li><span class="stg s-done"><i aria-hidden="true"></i>${dcOut(OG_T, '호주 정부 원산지 도구')}</span><span class="sub">© Commonwealth of Australia, CC BY 3.0 AU</span></li></ul></footer>`;
   }
   // 글자를 치는 동안에는 칸을 두고 결과만 바꿉니다
@@ -5084,6 +5132,7 @@
     try { const r = await fetch(LA_DIR + 'cool/' + file, {signal: AbortSignal.timeout(20000)}); if (!r.ok) throw new Error(String(r.status)); lbSave(await r.blob(), `country-of-origin-${file}`); toast(`정부 원본 ${kind.toUpperCase()}를 저장했습니다`); } catch (e) { toast('파일을 받지 못했습니다. 잠시 뒤 다시 눌러 주세요', true); }
   }
   function ogAct(k, d) {
+    if (k === 'og-gd') { const t = document.getElementById('gd-' + d.k), b = t && t.closest('.dlg-b'); if (b) { t.focus({preventScroll: true}); b.scrollTo({top: b.scrollTop + t.getBoundingClientRect().top - b.getBoundingClientRect().top - $('.gd-n').offsetHeight, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); } return; }
     const s = ogState(); if (k === 'og-load') { ogLoad(true); exDraw(); return; }
     if (k === 'og-dl') { const n = ogNow(); if (d.k === 'txt') copy(n.text, '원산지 문구를 복사했습니다'); else if (n.gov) ogGet(`${n.gov}.${d.k}`, d.k); return; }
     if (k === 'og-many') { s.many = d.k === '1'; s.form = ''; s.v = ''; } if (k === 'og-has') s.has = d.k === '1'; if (k === 'og-mark') s.mark = d.k === '1'; if (k === 'og-land') s.land = d.k === '1'; if (k === 'og-rec') s.rec = !s.rec;
@@ -5996,6 +6045,7 @@
   function openHelp(k) {
     const dl = $('#help');
     if (!dl || dl.open) return;
+    dl.classList.toggle('wide', k === 'cool');
     if (HELP_T[k]) { const [t, body] = HELP_T[k](); dl.innerHTML = `<div class="dlg-in"><div class="dlg-h"><h2 id="help-t">${t}</h2><button class="btn btn-sm" type="button" data-act="help-close">닫기</button></div><div class="dlg-b hp ht-t">${body}</div></div>`; dl.showModal(); return; }
     const keys = [['G 다음 H', '홈'], ['G 다음 R', '주간 리포트'], ['G 다음 P', '파이프라인'], ['G 다음 F', '팔로우업'], ['G 다음 D', '바이어 발굴'], ['G 다음 E', '수출 업무'], ['G 다음 C', '데이터 점검'], ['Ctrl K', '바이어 찾기'], ['/', '이 화면의 검색 칸'], ['J · K', '다음 · 이전 줄'], ['Enter', '열기'], ['?', '이 도움말']];
     dl.innerHTML = `<div class="dlg-in"><div class="dlg-h"><h2 id="help-t">도움말</h2><button class="btn btn-sm" type="button" data-act="help-close">닫기</button></div>
