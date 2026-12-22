@@ -1304,6 +1304,15 @@
   }
   const nipFmt = (v, k) => `${v} ${NIP[k].u}`;
 
+  // FSANZ 계산기의 'Restore' 단추가 읽는 백업 파일. 그 화면의 backup()/restore() 와 같은 꼴: [배합 목록, 직접 만든 원료 목록]
+  // rows: [{f: FSANZ 번호 또는 0, name, g, v: 값 7개}], o: {title, date: 'Tue Dec 22 2026', wc, serve, serves}
+  function npcBackup(rows, o) {
+    const id = (r, i) => (r.f ? 'F' + String(r.f).padStart(6, '0') : `lactokorea-custom-${String(i + 1).padStart(4, '0')}`), n = (v) => String(Math.round(v * 100) / 100);
+    const ing = rows.map((r, i) => ({PFK: r.f ? id(r, i) : '', ID: id(r, i), NAME: r.name, DESCRIPTION: '', SPECIFICGRAVITY: 0, ENERGY: r.v[0], PROTEIN: r.v[1], FAT: r.v[2], SATURATED: r.v[3], CARBOHYDRATE: r.v[4], SUGARS: r.v[5], SODIUM: r.v[6], AMOUNT: n(r.g), MEASURE: 'g'}));
+    const own = rows.map((r, i) => ({r, i})).filter(({r}) => !r.f).map(({r, i}) => ({id: id(r, i), name: r.name, description: 'Test report', energy: String(r.v[0]), protein: String(r.v[1]), fat: String(r.v[2]), saturated: String(r.v[3]), carbohydrate: String(r.v[4]), sugars: String(r.v[5]), sodium: String(r.v[6]), specificGravity: 0}));
+    return JSON.stringify([[{title: o.title, datestamp: o.date, datemodify: o.date, ingredients: JSON.stringify(ing), nip: JSON.stringify({SERVESIZEMEASURE: 'g', WEIGHTCHANGE: String(o.wc || 0), SERVESPERPACKAGE: n(o.serves || 0), SERVESIZE: n(o.serve || 0), SPECIFICGRAVITY: 0})}], own]);
+  }
+
   /* ---------- 라벨 그림: 그릴 것 목록 {W, H, it} 하나로 SVG(화면·PNG)와 PDF(인쇄, 선으로 된 벡터)를 만듦 ----------
      it: {d: 경로, x, y, k: 배율, fill, stroke, sw} 또는 {s: 글자, x, y, z: 크기, b: 굵게, a: 'r' 이면 오른쪽 맞춤, tr: 자간} */
   const lbRound = (x, y, w, h, r) => { const c = r * 0.4477; return r ? `M${x + r} ${y}L${x + w - r} ${y}C${x + w - c} ${y} ${x + w} ${y + c} ${x + w} ${y + r}L${x + w} ${y + h - r}C${x + w} ${y + h - c} ${x + w - c} ${y + h} ${x + w - r} ${y + h}L${x + r} ${y + h}C${x + c} ${y + h} ${x} ${y + h - c} ${x} ${y + h - r}L${x} ${y + r}C${x} ${y + c} ${x + c} ${y} ${x + r} ${y}Z` : `M${x} ${y}L${x + w} ${y}L${x + w} ${y + h}L${x} ${y + h}Z`; };
@@ -1337,7 +1346,7 @@
   function nipLabel(l) {
     const di = !!l.di, W = di ? 352 : 282, it = [], t = (s, x, y, o) => it.push(Object.assign({s: String(s), x, y, z: 14}, o)), line = (y) => it.push({d: `M0 ${y}L${W} ${y}`, stroke: LB_C.ink, sw: 1}), c1 = 181, u1 = 188, c2 = di ? 322 : 246, u2 = c2 + 7, cd = 256;
     it.push({d: lbRound(0, 0, W, 1000, 0), fill: '#ffffff'});
-    t('NUTRITION INFORMATION', (W - 244.4) / 2, 21, {z: 16, b: 1, tr: 2}); t('Servings per package:', 4, 52); t(l.serves || '-', 150, 52); t('Serving size:', 4, 83); t(l.size ? l.size[0] : '-', 150, 83); if (l.size) t(l.size[1], 150 + lbW(l.size[0], 14) + 7, 83);
+    t('NUTRITION INFORMATION', (W - 244.4) / 2, 21, {z: 16, b: 1, tr: 2}); t('Servings per package:', 4, 52); t(l.serves || '-', 150, 52); t('Serving size:', 4, 83); t(l.size ? l.size[0] : '-', 150, 83); if (l.size) t(l.size[1], u1, 83);
     let y = 93; if (l.note) { t(l.note, 4, 106, {z: 11}); y = 114; }
     line(y + 0.5); [['Average', 'Quantity per', 'Serving', 150]].concat(di ? [['% Daily', 'Intake*', '(per serving)', 222]] : [], [['Average', 'Quantity per', '100 g', di ? 290 : 217]]).forEach((h) => h.slice(0, 3).forEach((s, i) => t(s, h[3], y + 15 + i * 14, {z: 11}))); y += 49; line(y + 0.5);
     l.rows.forEach((r, i) => { const b = y + 21 + i * 31; t(r.en, 4, b); [[r.per, c1, u1], [r.unit, c2, u2]].forEach(([v, x, u]) => { t(v == null || v === '' ? '-' : v, x, b, {a: 'r'}); t(r.u, u, b); }); if (di) t(r.di || '-', cd, b, {a: 'r'}); });
@@ -1361,10 +1370,17 @@
   // 막대: 10% 단위로 내려 채우고, 10% 미만은 5%, 95~99% 는 95%
   const originBar = (au) => (au >= 100 ? 100 : au >= 95 ? 95 : au < 10 ? 5 : Math.floor((au + 1e-9) / 10) * 10);
   function originText(t, x) { const m = String(t).replace(/\{(\w+)\}/g, (_, k) => String(x[k] || '').trim()).replace(/\s+/g, ' ').trim(); return m && x.w && /Australian ingredients$/.test(m) ? `${m} with ${String(x.w).trim()}` : m; }
-  // o: {au: 막대 비율 또는 null, land: 가로형, mono: 흑백}, F: assets/label/origin-font.json
+  // 정부 도구가 만든 원본 파일(assets/label/cool/<이름>.png·pdf). 글자 하나까지 같은 문구만. land: 가로형(막대가 있을 때만)
+  const ORIGIN_GOV = {'Made in South Korea': 'made', 'Produced in South Korea': 'produced', 'Grown in South Korea': 'grown', 'Product of South Korea': 'product', 'Produce of South Korea': 'produce', 'Packed in South Korea from imported ingredients': 'imported', 'Packed in South Korea from multiple origins': 'multiple'};
+  ['pancake mix', 'frying mix', 'tempura mix', 'fried chicken mix', 'kimchi pancake mix', 'kimchi'].forEach((f) => { ORIGIN_GOV['Korean ' + f] = 'kind-' + f.replace(/ /g, '-'); });
+  function originGov(text, land) {
+    const m = /^Made in South Korea from (?:at least ([1-9]\d)%|(100)%|(less than 10)%) Australian ingredients$/.exec(text);
+    return m ? (land ? 'l' : 'p') + (m[1] || m[2] || '9') : land ? '' : ORIGIN_GOV[text] || '';
+  }
+  // 원본이 없는 문구의 모양 미리보기. o: {au: 막대 비율 또는 null, land: 가로형}, F: assets/label/origin-font.json
   function originLabel(text, o, F) {
     const cap = 26.5, max1 = 233, base = cap / F.cap, tr = 0.01 * F.upm, bar = o.au != null, LH = 45.67, adv = (s) => [...s].reduce((t, c) => t + (F.g[c] || F.g['?'])[0] + tr, -tr) * base, words = String(text).split(/\s+/).filter(Boolean);
-    const col = o.mono ? LB_C.ink : LB_C.green, bd = bar ? col : LB_C.ink, it = []; let lines = [], k = 1;
+    const col = LB_C.green, bd = bar ? col : LB_C.ink, it = []; let lines = [], k = 1;
     if (o.land) { // 가로형: 세 줄까지, 가장 긴 줄이 가장 짧아지게
       const n = Math.min(bar ? 3 : words.length > 4 ? 2 : 1, words.length); let best = null;
       const go = (i, left, a) => { if (left === 1) { const l = a.concat([words.slice(i).join(' ')]), w = Math.max(...l.map(adv)); if (!best || w < best.w - 0.01) best = {w, l}; return; } for (let j = i + 1; j <= words.length - left + 1; j++) go(j, left - 1, a.concat([words.slice(i, j).join(' ')])); };
@@ -1374,8 +1390,8 @@
     it.push({d: lbRound(3.5, 3.5, W - 7, H - 7, bar ? 10 : 0), fill: '#ffffff', stroke: bd, sw: 7});
     if (bar) {
       const [x, y, w, h, s, r] = o.land ? [27.6, 58.6, 92.4, 39.8, 3.2, 2.5] : [41.5, 28.5, 173, 68.5, 5, 5], fill = originBar(o.au) / 100;
-      it.push({d: lbRound(x, y, w, h, r), fill: '#ffffff'}, {d: `M${x} ${y}L${x + w * fill} ${y}L${x + w * fill} ${y + h}L${x} ${y + h}Z`, fill: o.mono ? '#000000' : LB_C.gold});
-      [1, 2, 3, 4].forEach((n) => it.push({d: `M${x + (w * n) / 5} ${y + h * 0.6}L${x + (w * n) / 5} ${y + h}`, stroke: o.mono && fill > n / 5 ? '#ffffff' : col, sw: s})); it.push({d: lbRound(x, y, w, h, r), stroke: col, sw: s});
+      it.push({d: lbRound(x, y, w, h, r), fill: '#ffffff'}, {d: `M${x} ${y}L${x + w * fill} ${y}L${x + w * fill} ${y + h}L${x} ${y + h}Z`, fill: LB_C.gold});
+      [1, 2, 3, 4].forEach((n) => it.push({d: `M${x + (w * n) / 5} ${y + h * 0.6}L${x + (w * n) / 5} ${y + h}`, stroke: col, sw: s})); it.push({d: lbRound(x, y, w, h, r), stroke: col, sw: s});
     }
     const y0 = o.land && bar ? 42.5 + (3 - lines.length) * LH / 2 : bar ? 149.7 : 49.7;
     lines.forEach((s, n) => { let x = o.land ? x0 : (W - adv(s) * k) / 2; [...s].forEach((c) => { const g = F.g[c] || F.g['?']; if (g[1]) it.push({d: g[1], x: Math.round(x * 100) / 100, y: Math.round((y0 + n * LH) * 100) / 100, k: base * k, fill: LB_C.ink}); x += (g[0] + tr) * base * k; }); });
@@ -1383,7 +1399,7 @@
   }
 
   const api = {
-    NIP, nipCalc, nipOwn, nipFmt, nipLabel, labelSvg, labelPdf, ORIGIN, originForms, originPct, originBar, originText, originLabel, labelRev, labelState, labelAllergens, labelFda, labelFsa,
+    NIP, nipCalc, nipOwn, nipFmt, npcBackup, nipLabel, labelSvg, labelPdf, ORIGIN, originForms, originPct, originBar, originText, originLabel, originGov, ORIGIN_GOV, labelRev, labelState, labelAllergens, labelFda, labelFsa,
     BOXES, PALLETS, PL_GAP, PL_TOP, PL_LCL, packFloor, loadOne, palStack, palMost, palOne, loadPlan, ceil4, PRICE_HOME, priceQuote,
     SALES, SALES_BY, PHASES, ACTIONS, ACTION_BY, PRODUCTS, PRODUCT_BY, PERSON, MAIL, LI, MANAGED, MANUAL_CHECKS, COLD_MAIL, REPLY_SALES,
     PRIORITY, PRIORITY_BY, STAGES, isValid, isUnv, priorityOf, stagesOf, addrKey, applyGmail, fuPick,

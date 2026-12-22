@@ -3457,7 +3457,7 @@
   const exSubs = () => EX_SUBS.filter(([k]) => k !== 'quote' || exMeta().quote); // 서버가 v35 이상일 때만
   // 수출 정보 안의 세 화면. 나라별 수입·통관 문제는 서버가 v30 이상일 때만
   const EX_VIEWS = [['', '한국 수출', 'chart'], ['market', '나라별 수입', 'globe'], ['cases', '통관 문제', 'alert']];
-  const EX_LEDE = {origin: '호주에서 팔 제품의 원산지 라벨을 호주 정부 도구와 같은 문구와 모양으로 만듭니다.', nip: '배합비를 넣으면 호주·뉴질랜드 정부 계산기와 같은 영양정보표가 나옵니다.', price: '원가와 운임을 넣어 EXW·FOB·CFR·CIF 단가를 정합니다.', docs: '상업송장과 포장명세서를 예시를 보며 작성합니다.', label: '나라별 라벨에 무엇을 적는지 공식 예시로 보고, 규정이 바뀌면 알려 줍니다.', info: '품목마다 어느 나라에 시장이 있는지 보고, 그 나라의 바이어를 찾습니다.', quote: '견적에 쓸 환율과 부산발 컨테이너 운임을 확인합니다.', customs: '수출신고번호로 수리·선적·출항을 확인하고, 적재 기한을 놓치지 않게 챙깁니다.', cargo: '저장한 수출 건과 화물의 위치·통관 단계를 한 화면에서 봅니다.', calc: '박스 크기와 수량으로 CBM과 컨테이너 적재량을 계산합니다.'};
+  const EX_LEDE = {origin: '호주에서 팔 제품의 원산지 라벨을 고르면 호주 정부 도구가 만든 원본 파일을 받습니다.', nip: '배합비를 넣으면 호주·뉴질랜드 정부 계산기와 같은 영양정보표가 나옵니다.', price: '원가와 운임을 넣어 EXW·FOB·CFR·CIF 단가를 정합니다.', docs: '상업송장과 포장명세서를 예시를 보며 작성합니다.', label: '나라별 라벨에 무엇을 적는지 공식 예시로 보고, 규정이 바뀌면 알려 줍니다.', info: '품목마다 어느 나라에 시장이 있는지 보고, 그 나라의 바이어를 찾습니다.', quote: '견적에 쓸 환율과 부산발 컨테이너 운임을 확인합니다.', customs: '수출신고번호로 수리·선적·출항을 확인하고, 적재 기한을 놓치지 않게 챙깁니다.', cargo: '저장한 수출 건과 화물의 위치·통관 단계를 한 화면에서 봅니다.', calc: '박스 크기와 수량으로 CBM과 컨테이너 적재량을 계산합니다.'};
   const EX_HELP = `<section><h3>수출 업무</h3><dl class="hp-d">
           <div><dt>HS 코드</dt><dd>관세청 품목 번호. 6자리까지는 전 세계가 같고, 10자리는 한국 기준입니다.</dd></div>
           <div><dt>수출신고 수리</dt><dd>세관이 수출을 허락한 때. 이 날부터 30일이 적재의무기한입니다.</dd></div>
@@ -4515,14 +4515,13 @@
     label: () => ['라벨링 규정', `<section><h3>변동을 확인하는 방법</h3><p>수출 통관 화면을 열면 각 나라 공식 자료에서 지금 판의 날짜를 받아, 아래 설명을 쓸 때의 판과 비교합니다. 받은 값은 6시간 동안 다시 묻지 않습니다. 새 판이 나오면 나라 이름과 ‘라벨링 규정’ 탭에 점이 붙습니다.</p>${hpTb('나라별 확인 방법', ['나라', '확인하는 곳', '방법'], [['미국', '연방규정집 eCFR 21 CFR 101', '바로 확인'], ['일본', 'e-Gov 법령 API', '바로 확인'], ['영국', 'GOV.UK 콘텐츠 API, 안내 문서 2개', '바로 확인'], ['호주·뉴질랜드', '호주 법령등록부 API, 표시 기준 8개', '바로 확인'], ['EU', 'EU 출판국 SPARQL', '서버가 확인'], ['대만', '전국법규자료고', '서버가 확인'], ['캐나다·홍콩·싱가포르·중국', '공개 API 없음', '식약처 소식']])}</section>
         <section><h3>실제 사례</h3><ul class="hp-u"><li>미국은 FDA 리콜 가운데 제품 설명에 Korea가 들어가고 라벨 때문에 걸린 식품입니다. I등급이 가장 위험합니다.</li><li>영국은 FSA가 낸 최근 알레르기 경보이고, 모든 나라 제품이 들어 있습니다.</li><li>통관 건수는 aT 통관문제 사례에서 라벨 표기만 센 값입니다.</li></ul></section>
         <section><h3>쓰기 전에</h3><ul class="hp-u"><li>자동으로 바뀌는 것은 판 날짜, 소식, 사례입니다. 설명 글은 사람이 공식 문서를 읽고 고칩니다.</li><li>포장 가공식품에 공통인 항목만 담았습니다. 육류·유제품·건강 강조 문구는 규칙이 더 있습니다.</li><li>인쇄 전에는 바이어나 현지 표시 전문가의 확인을 받으세요.</li></ul></section>`],
-    origin: () => ['원산지 라벨', `<section><h3>정부 도구와 같은 점</h3><ul class="hp-u"><li>문구는 호주 정부 원산지 도구가 외국에서 만들고 포장한 식품에 권하는 문구 그대로입니다.</li><li>막대 눈금, 글자 배치, 테두리, 색은 도구가 내주는 그림의 치수에 맞췄습니다.</li><li>PDF는 스타일 가이드의 인쇄 색(CMYK)과 선으로 된 글자라 크기를 키워도 깨지지 않습니다.</li></ul></section>
-        <section><h3>다른 점</h3><ul class="hp-u"><li>가이드가 권하는 글꼴 Interstate Bold는 유료라, 모양이 비슷한 공개 글꼴 Overpass를 씁니다. 글꼴은 의무가 아니라 권장입니다.</li><li>호주에서 만들거나 포장한 식품(캥거루 표시)은 여기서 만들지 않습니다.</li></ul></section>
+    origin: () => ['원산지 라벨', `<section><h3>내려받는 파일</h3><ul class="hp-u"><li>모두 호주 정부 원산지 도구가 만든 원본입니다. 그 도구에서 한 장씩 만들어 받아 고치지 않고 담았습니다(2026-12-22).</li><li>담긴 문구: ‘Made in South Korea’와 나라 표현 5가지, 수입·여러 나라 원료 포장 2가지, ‘Korean pancake mix’ 같은 제품 문구 6가지, 호주산 비율 10–99%·100%·10% 미만의 세로형과 가로형.</li><li>PNG는 화면과 메일용(가로 255px), PDF는 인쇄용 벡터(CMYK)라 키워도 깨지지 않습니다.</li><li>그 밖의 문구는 정부 도구에서 고를 답을 순서대로 보여 줍니다. 호주 정부가 다른 사이트에서 라벨을 만들 수 있는 공개 API를 내주지 않기 때문입니다.</li></ul></section>
         <section><h3>막대에 적는 비율</h3>${hpTb('호주산 비율과 막대', ['호주산 비율', '문구', '막대'], [['100%', 'from 100%', '가득'], ['95–99%', 'from at least 95–99%', '95%'], ['10–94%', 'from at least + 내림한 정수', '10% 단위로 내림'], ['10% 미만', 'from less than 10%', '5%']])}<p>넣은 원료의 무게로 셉니다. 여러 나라 원료가 섞인 원료는 그 안의 호주산 몫만 셉니다.</p></section>
-        <section><h3>붙일 때</h3><ul class="hp-u"><li>제품마다 붙이고, 앞·옆·뒤 어디든 됩니다. 바닥은 권하지 않습니다.</li><li>최소 크기는 없지만 읽을 수 있어야 하고, 둘레에 3mm를 비우는 것이 좋습니다.</li><li>배경과 뚜렷이 구분되면 흑백도 됩니다. 늘이거나 나눠 쓰면 안 됩니다.</li><li>비율 계산 근거는 판매한 뒤 1년 동안 보관합니다(31조).</li></ul></section>
-        <section><h3>자료 출처</h3><ul class="hp-u"><li>${HA(OG_L, 'Country of Origin Food Labelling Information Standard 2016')} · ${HA(OG_G, '스타일 가이드(PDF)')} · ${HA(OG_T, '정부 원산지 도구')}<small>© Commonwealth of Australia, CC BY 3.0 AU. 호주 정부가 이 화면을 보증하는 것은 아닙니다.</small></li><li>글꼴 Overpass<small>© 2021 The Overpass Project Authors, SIL Open Font License 1.1</small></li></ul></section>`],
+        <section><h3>붙일 때 (스타일 가이드)</h3><ul class="hp-u"><li>제품마다 붙이고, 앞·옆·뒤 어디든 됩니다. 바닥은 권하지 않습니다(7쪽).</li><li>최소 크기는 없지만 읽을 수 있어야 하고, 둘레에 3mm를 비우는 것이 좋습니다(7쪽).</li><li>늘이거나, 나눠 붙이거나, 문구와 막대를 고치면 안 됩니다(8쪽).</li><li>비율 계산 근거는 판매한 뒤 1년 동안 보관합니다(정보표준 31조).</li></ul></section>
+        <section><h3>자료 출처</h3><ul class="hp-u"><li>${HA(OG_T, '호주 정부 원산지 도구')} · ${HA(OG_G, '스타일 가이드 v2.1(PDF)')} · ${HA(OG_L, 'Country of Origin Food Labelling Information Standard 2016')}<small>© Commonwealth of Australia 2020, CC BY 3.0 AU. 호주 정부가 이 화면을 보증하는 것은 아닙니다.</small></li></ul></section>`],
     nip: () => {
       const s = npState(), c = npCalc(), r = c.r, ex = (f) => (r ? f() : ''), n2 = (v) => v.toLocaleString('en-US', {maximumFractionDigits: 2});
-      return ['영양정보표 계산', `<section><h3>정부 계산기와 같은 점</h3><ul class="hp-u"><li>원료 1,500종의 값이 FSANZ 계산기와 같고, 셈하는 순서와 반올림도 그대로 따릅니다. 같은 배합 20가지를 두 곳에 넣어 280칸이 모두 같은 것을 확인했습니다(2026-12-22).</li><li>표의 모양도 계산기가 내주는 표와 같습니다. 하루 기준치 % 칸만 이 화면에서 더할 수 있습니다.</li></ul></section>
+      return ['영양정보표 계산', `<section><h3>정부 계산기와 같은 점</h3><ul class="hp-u"><li>원료 1,500종의 값이 FSANZ 계산기와 같고, 셈하는 순서와 반올림도 그대로 따릅니다. 같은 배합 20가지를 두 곳에 넣어 280칸이 모두 같은 것을 확인했습니다(2026-12-22).</li><li>정부가 따로 발급하는 표는 없고, 계산기도 넣은 배합으로 숫자를 셈해 보여 줍니다. 하루 기준치 % 칸만 이 화면에서 더할 수 있습니다.</li><li>정부 계산기 화면에서 나온 표와 PDF 보고서가 필요하면 ‘배합비 파일 받기’를 쓰세요. 그 계산기의 Restore recipes가 읽는 파일이라 원료를 다시 넣지 않아도 됩니다.</li></ul></section>
         <section><h3>계산하는 순서${r ? ' (지금 배합비의 나트륨)' : ''}</h3>${hpOl([
         ['원료마다', '100g당 값 × 넣은 양 ÷ 원료 합계. 소수 둘째 자리로 반올림합니다.', ''],
         ['100g당 합계', '원료마다 구한 값을 더합니다.', ex(() => `${n2(r.mix[6])}mg`)],
@@ -4818,6 +4817,7 @@
     3729: '달걀/계란 전란', 3737: '달걀노른자/계란 난황', 3706: '달걀흰자/계란 난백', 5650: '전지분유/우유', 5652: '탈지분유/우유', 1973: '버터', 2472: '모차렐라 치즈', 9176: '두부', 6188: '대두유/콩기름 식용유', 6159: '카놀라유/식용유', 6189: '해바라기유/식용유', 6181: '팜유', 6187: '참기름', 8214: '참깨', 9527: '물/정제수'
   };
   const NP_OWN = [['kj', '열량', 'kJ'], ['pro', '단백질', 'g'], ['fat', '지방', 'g'], ['sat', '포화지방', 'g'], ['cho', '탄수화물', 'g'], ['fib', '식이섬유', 'g'], ['sug', '당류', 'g'], ['na', '나트륨', 'mg']];
+  const NP_AG = 'https://www.foodstandards.gov.au/business/labelling/nutrition-panel-calculator/agreement';
   const npDb = {by: null, err: false, busy: false, v: ''};
   const npKo = (f) => (NP_KO[f] || '').split('/')[0];
   // '0' 도 값이고 빈 칸은 '모름'입니다
@@ -4883,6 +4883,7 @@
     const l = npLabel(c), r = c.r, used = npState().rows.some((q) => q.f);
     const warn = c.miss.length ? `<div class="la-al" role="status">${icon('alert')}<p><b>${c.miss.slice(0, 2).map((q) => esc(npName(q))).join(', ')}${c.miss.length > 2 ? ` 등 ${c.miss.length}개` : ''}의 값이 빠졌습니다</b><span>${r ? '아래 숫자는 이 원료를 빼고 계산한 값입니다.' : '값을 채우면 표가 나옵니다.'}</span></p></div>` : r && c.need ? `<div class="la-al" role="status">${icon('alert')}<p><b>${c.need} 칸이 비어 있습니다</b><span>아래 숫자는 무게가 바뀌지 않은 값입니다.</span></p></div>` : '';
     return `${warn}<div class="np-pw">${P.labelSvg(P.nipLabel(l), `Nutrition Information. ${npBody(l).map((v) => v.join(', ')).join('; ')}`)}</div>
+      <div class="np-gov"><p><b>정부 계산기에서 원본 받기</b><small>배합비가 그대로 옮겨져 FSANZ 화면에서 표와 PDF 보고서가 나옵니다.</small></p><ol><li><button type="button" class="btn btn-sm" data-act="np-npc"${r && r.per && !c.miss.length ? '' : ' disabled'}>${icon('download')}배합비 파일 받기</button></li><li><a class="btn btn-sm" href="${NP_AG}" target="_blank" rel="noopener noreferrer">정부 계산기 열기 ↗<span class="sr">, 새 탭에서 열림</span></a><span>약관에 동의하고 <b lang="en">Restore recipes</b>에서 받은 파일을 고릅니다.</span></li><li><span>배합 이름을 열고 <b lang="en">Generate PDF report</b>를 누릅니다.</span></li></ol><small>그 계산기에 저장해 둔 배합이 있으면 이 파일로 바뀝니다. 먼저 <span lang="en">Backup recipes</span>로 저장하세요. PDF 보고서에는 배합비도 들어갑니다.</small></div>
       <p class="la-src">계산으로 만든 상담용 초안입니다. 인쇄할 라벨에는 시험성적서 값을 쓰세요.${used ? ` 원료 값 ${dcOut(NP_SRC, '©&nbsp;FSANZ')} CC&nbsp;BY&nbsp;4.0` : ''}</p>`;
   }
   /* 어느 원료가 어느 영양을 만드나: 많이 든 순서. 칸이 진할수록 몫이 큽니다 */
@@ -4955,7 +4956,7 @@
   function npAct(k, d) {
     const s = npState(), x = exState(), at = s.rows.findIndex((r) => r.id === Number(d.id)); let to = '';
     if (k === 'np-load') { npLoad(true); exDraw(); return; }
-    if (/^np-(copy|png|pdf|csv)$/.test(k)) { npExport(k); return; }
+    if (/^np-(copy|png|pdf|csv|npc)$/.test(k)) { npExport(k); return; }
     if (k === 'np-add') { const r = npNew(s.seq++); s.rows.push(r); to = `np-${r.id}-n`; }
     if (k === 'np-own' || k === 'np-toown') { const own = Object.fromEntries(NP_OWN.map(([v]) => [v, ''])), blank = at < 0 ? s.rows.find((r) => !r.f && !r.own && !r.n.trim() && !r.g.trim()) : s.rows[at], r = blank || npNew(s.seq++); if (!blank) s.rows.push(r); r.own = own; s.ex = false; to = `np-${r.id}-${r.n.trim() ? 'pro' : 'n'}`; }
     if (k === 'np-re') { if (at < 0) return; s.rows[at].n = ''; s.rows[at].f = 0; s.ex = false; to = `np-${s.rows[at].id}-n`; }
@@ -4972,6 +4973,11 @@
   function npExport(k) {
     const c = npCalc(), l = npLabel(c); if (!c.r || !c.r.per) { toast(c.r ? '1회분 무게를 넣으면 내보낼 수 있습니다' : '원료와 양을 먼저 넣어 주세요', true); return; }
     if (c.miss.length) { toast(`${npName(c.miss[0])}의 값이 빠져 있습니다. 채우거나 지운 뒤 내보내세요`, true); return; }
+    if (k === 'np-npc') {
+      const s = npState(), rows = s.rows.map((q) => ({f: q.own ? 0 : q.f, g: npVal(q.g) || 0, v: npVals(q), name: q.own ? npName(q) : (npFood(q) || {}).en})).filter((q) => q.g > 0 && q.v), seen = new Set();
+      if (rows.some((q) => q.f && (seen.has(q.f) || !seen.add(q.f)))) { toast('같은 원료가 두 줄에 있습니다. 정부 계산기는 한 줄만 받으니 합친 뒤 받으세요', true); return; }
+      lbSave(new Blob([P.npcBackup(rows, {title: `Label draft ${P.todayKST()}`, date: new Date().toDateString(), wc: c.r.wc, serve: c.r.serve, serves: c.r.serves})], {type: 'text/plain;charset=utf-8'}), `NPC-${P.todayKST()}-Backup.txt`); toast('배합비 파일을 저장했습니다. 배합비가 들어 있으니 밖으로 보내지 마세요'); return;
+    }
     if (k === 'np-png' || k === 'np-pdf') { lbFile(P.nipLabel(l), k.slice(3), 'au-nip-draft', 'Nutrition Information', 0.75); return; }
     const day = P.todayKST(), plain = npHead(l), body = npBody(l), top = ['NUTRITION INFORMATION'].concat(l.serves ? [`Servings per package: ${l.serves}`] : [], [`Serving size: ${l.size.join(' ')}`]), foot = (l.di ? [NP_FOOT] : []).concat([npCredit()]);
     if (k === 'np-copy') { copy(top.concat([plain.join('\t')], body.map((r) => r.join('\t')), foot).join('\n'), '영양정보표를 복사했습니다'); return; }
@@ -4979,11 +4985,10 @@
   }
   /* 영양정보표 끝 */
 
-  /* ---------- 라벨 그림 내려받기 (영양정보표·원산지 라벨 공용). 이 브라우저 안에서만 만듭니다 ---------- */
+  /* ---------- 파일로 저장. 영양정보표 그림은 이 브라우저 안에서만 만듭니다 ---------- */
   function lbSave(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
   function lbFile(L, kind, name, alt, scale) {
-    const day = P.todayKST(), file = `${name}-${day}.${kind}`;
-    if (kind === 'svg') { lbSave(new Blob([P.labelSvg(L, alt)], {type: 'image/svg+xml'}), file); toast('SVG로 저장했습니다'); return; }
+    const file = `${name}-${P.todayKST()}.${kind}`;
     if (kind === 'pdf') { const s = P.labelPdf(L, scale); lbSave(new Blob([Uint8Array.from(s, (c) => c.charCodeAt(0) & 255)], {type: 'application/pdf'}), file); toast('PDF로 저장했습니다'); return; }
     const u = URL.createObjectURL(new Blob([P.labelSvg(L, alt)], {type: 'image/svg+xml'})), i = new Image(), bad = () => { URL.revokeObjectURL(u); toast('그림을 만들지 못했습니다. PDF로 받아 보세요', true); };
     i.onload = () => { const k = 4, cv = document.createElement('canvas'); cv.width = L.W * k; cv.height = L.H * k; cv.getContext('2d').drawImage(i, 0, 0, cv.width, cv.height); URL.revokeObjectURL(u); cv.toBlob((b) => { if (!b) { bad(); return; } lbSave(b, file); toast('PNG로 저장했습니다'); }, 'image/png'); };
@@ -4991,19 +4996,21 @@
   }
 
   /* ---------- 원산지 라벨 (#/export/customs/origin) ----------
-     호주에서 파는 수입식품의 원산지 라벨을 호주 정부 도구(business.gov.au)와 같은 문구·모양으로 만듦(pipeline.js originLabel). 정부 도구의 그림 생성 주소는 공개 API 가 아니라 부르지 않습니다.
-     근거: Country of Origin Food Labelling Information Standard 2016, 스타일 가이드 v2.1 (CC BY 3.0 AU). 2026-12-22 확인. 넣은 값은 이 브라우저(lkp-origin)에만 저장 */
+     내려받는 파일은 모두 호주 정부 도구(business.gov.au)가 만든 원본. 2026-12-22 에 그 도구의 화면에서 한 장씩 만들어 받아 assets/label/cool/ 에 고치지 않고 둠(CC BY 3.0 AU, 목록은 pipeline.js originGov).
+     원본이 없는 문구는 모양만 미리 보여 주고, 정부 도구에서 고를 답을 알려 줌. 정부 도구의 그림 생성 주소는 공개 API 가 아니라 부르지 않습니다.
+     근거: Country of Origin Food Labelling Information Standard 2016, 스타일 가이드 v2.1. 넣은 값은 이 브라우저(lkp-origin)에만 저장 */
   const OG_T = 'https://business.gov.au/products-and-services/product-labelling/country-of-origin-labelling-for-food/country-of-origin-labelling-tool', OG_L = NP_L + 'F2016L00528/latest/text', OG_G = 'https://business.gov.au/-/media/Grants-and-programs/CoOL/Label-artwork/Country-of-Origin-Labelling-style-guide-pdf.pdf';
   // 9조의 '우선 표시 대상이 아닌 식품'. 그 밖은 모두 네모 상자가 필수(15조 4항)
   const OG_K = [['', '부침가루·튀김가루·김치 등 일반 식품'], ['s', '조미료 (소금, 향신료, 시즈닝)'], ['b', '과자·스낵'], ['c', '사탕·초콜릿·빙과'], ['w', '생수'], ['d', '탄산음료·이온음료'], ['t', '차·커피'], ['a', '술']];
   const OG_KO = {one: {made: '만든 나라', prod: '생산한 나라', kind: '나라 이름과 식품 종류', adj: '나라 이름을 앞에'}, many: {imp: '수입 원료로 포장', pmul: '여러 나라 원료로 포장', mul: '여러 나라에서 만듦', two: '두 나라에서 만듦', ptwo: '두 나라 원료로 포장', pone: '한 나라 원료와 수입 원료로 포장', fwith: '식품 종류와 원료 나라'}};
+  const OG_KIND = ['pancake mix', 'frying mix', 'tempura mix', 'fried chicken mix', 'kimchi pancake mix', 'kimchi'];
   const OG_F = {c: ['나라', 'South Korea'], a: ['나라 형용사', 'Korean'], f: ['식품 종류', 'pancake mix'], c2: ['다른 나라', 'China'], c3: ['또 다른 나라', 'Vietnam']};
   const ogFont = {d: null, err: false, busy: false};
   function ogState() {
     const x = exState(); if (x.og) return x.og;
     let d = null; try { d = JSON.parse(store.get('lkp-origin')); } catch (e) { d = null; } d = d && typeof d === 'object' ? d : {};
     const s = (v, z) => (typeof v === 'string' ? v.slice(0, 80) : z || '');
-    return (x.og = {many: !!d.many, has: !!d.has, au: s(d.au), kind: OG_K.some(([k]) => k === d.kind) ? d.kind : '', mark: d.mark !== false, form: s(d.form), v: s(d.v), c: s(d.c, 'South Korea'), a: s(d.a, 'Korean'), f: s(d.f), c2: s(d.c2), c3: s(d.c3), w: s(d.w), land: !!d.land, mono: !!d.mono, rec: false});
+    return (x.og = {many: !!d.many, has: !!d.has, au: s(d.au), kind: OG_K.some(([k]) => k === d.kind) ? d.kind : '', mark: d.mark !== false, form: s(d.form), v: s(d.v), c: s(d.c, 'South Korea'), a: s(d.a, 'Korean'), f: s(d.f), c2: s(d.c2), c3: s(d.c3), w: s(d.w), land: !!d.land, rec: false});
   }
   const ogSave = () => store.set('lkp-origin', JSON.stringify(Object.assign({}, ogState(), {rec: undefined})));
   async function ogLoad(force) {
@@ -5016,13 +5023,19 @@
   function ogNow() {
     const s = ogState(), au = s.has ? npVal(s.au) : 0, okAu = !s.has || (au > 0 && au <= 100), bar = s.has && okAu && s.mark, forms = P.originForms(s.many, okAu ? au : 0, bar), fm = forms.find(([k]) => k === s.form) || forms[0], vs = fm[2] || [], v = vs.includes(s.v) ? s.v : vs[0] || '';
     const val = {v, p: bar ? P.originPct(au) : '', c: s.c, a: s.a, f: s.f, c2: s.c2, c3: s.c3, w: bar ? s.w : ''}, need = ['c', 'a', 'f', 'c2', 'c3'].filter((k) => fm[1].includes(`{${k}}`) && !val[k].trim()), text = P.originText(fm[1], Object.assign({}, val, Object.fromEntries(need.map((k) => [k, OG_F[k][1]])))), odd = ogFont.d ? [...new Set([...text].filter((c) => !ogFont.d.g[c]))].join('') : '';
-    return {s, au, okAu, bar, forms, fm, vs, v, need, text, odd, box: !s.kind, L: ogFont.d && !odd ? P.originLabel(text, {au: bar ? au : null, land: s.land, mono: s.mono}, ogFont.d) : null};
+    return {s, au, okAu, bar, forms, fm, vs, v, need, text, odd, box: !s.kind, gov: need.length || !okAu ? '' : P.originGov(text, bar && s.land), L: ogFont.d && !odd ? P.originLabel(text, {au: bar ? au : null, land: bar && s.land}, ogFont.d) : null};
+  }
+  // 정부 도구에서 고를 답(원본이 없는 문구일 때). 물음과 답은 그 화면의 영어 그대로
+  function ogSteps(n) {
+    const s = n.s, pct = !s.has ? '0%' : n.au >= 100 ? '100%' : n.au < 10 ? 'Less than 10%' : 'From 10% to 99%', kind = {'': 'None of these foods', s: 'Seasoning', b: 'Biscuits or snack foods', c: 'Confectionery', w: 'Bottled water', d: 'Soft drinks or sports drinks', t: 'Tea or coffee', a: 'Alcoholic beverages'}[s.kind];
+    return `<ol class="og-s">${[['Place of sale', 'Yes → No'], ['Packaging and food type', `Yes → In another country → ${kind}`], ['Country of origin', `${s.many ? 'In 2 or more countries' : 'In a single overseas country'} → ${pct}`], ['Your product label', n.bar ? 'Create standard mark' : 'Create country of origin statement']].map(([a, b]) => `<li><b lang="en">${a}</b><span lang="en">${b}</span></li>`).join('')}</ol><p class="og-t"><span lang="en">${esc(n.text)}</span><button type="button" class="btn btn-sm" data-act="og-dl" data-k="txt">${icon('copy')}문구 복사</button><a class="btn btn-sm btn-primary" href="${OG_T}" target="_blank" rel="noopener noreferrer">정부 도구 열기 ↗<span class="sr">, 새 탭에서 열림</span></a></p>`;
   }
   function ogOut0(n) {
-    if (ogFont.err) return `<p class="nil xqn"><span>라벨 글꼴을 받지 못했습니다.</span><button type="button" class="link" data-act="og-load">다시 받기</button></p>`;
-    if (!ogFont.d) return exQWait(3);
+    if (!n.okAu) return '<p class="og-need" role="status">호주산 비율을 1에서 100 사이로 넣어 주세요.</p>';
+    if (n.gov) return `<div class="og-v"><img src="${LA_DIR}cool/${n.gov}.png" alt="${esc(n.text)}" id="og-img"></div><p class="og-src"><span class="pill ok">${icon('check')}정부 도구가 만든 원본</span><small>호주 정부 원산지 도구에서 2026-12-22에 받은 파일 그대로. PDF는 인쇄용 벡터(CMYK)입니다.</small></p>`;
+    if (n.need.length) return `<p class="og-need" role="status">${n.need.map((k) => OG_F[k][0]).join(', ')} 칸을 채워 주세요.</p>`;
     if (n.odd) return `<p class="nil" role="status">라벨은 영어로 적습니다. 쓸 수 없는 글자: ${esc(n.odd)}</p>`;
-    return `<div class="og-v${n.need.length || !n.okAu ? ' og-dim' : ''}">${P.labelSvg(n.L, n.text)}</div>${!n.okAu ? '<p class="og-need" role="status">호주산 비율을 1에서 100 사이로 넣어 주세요.</p>' : n.need.length ? `<p class="og-need" role="status">${n.need.map((k) => OG_F[k][0]).join(', ')} 칸을 채워 주세요. 지금은 예로 보여 줍니다.</p>` : ''}`;
+    return `<p class="og-need" role="status"><b>이 문구의 원본은 아직 담겨 있지 않습니다.</b> 아래 답대로 고르면 정부 도구에서 원본을 바로 받을 수 있습니다.</p>${ogSteps(n)}${n.L ? `<div class="og-v og-dim"><small>모양 미리보기</small>${P.labelSvg(n.L, n.text)}</div>` : ''}`;
   }
   function ogRules(n) {
     const li = (ok, h, p) => `<li>${ok ? icon('check') : icon('alert')}<div><b>${h}</b><small>${p}</small></div></li>`, own = /^(Grown|Produce|Product)/i.test(n.v) && !n.s.many || n.v === 'grown' || n.v === 'produced' || n.v === 'product';
@@ -5033,7 +5046,7 @@
   }
   function ogForms(n) {
     const s = n.s, KO = OG_KO[s.many ? 'many' : 'one'], ex = Object.fromEntries(Object.keys(OG_F).map((k) => [k, s[k].trim() || OG_F[k][1]]));
-    const inp = (k, l, ph) => `<label class="pq-o"><span>${l}</span><input type="text" id="og-${k}" data-og="${k}" class="hm-in" maxlength="80" autocomplete="off" lang="en" placeholder="${ph}" value="${esc(s[k])}"></label>`, use = Object.keys(OG_F).filter((k) => n.fm[1].includes(`{${k}}`));
+    const inp = (k, l, ph) => `<label class="pq-o"><span>${l}</span><input type="text" id="og-${k}" data-og="${k}" class="hm-in" maxlength="80" autocomplete="off" lang="en" placeholder="${ph}" value="${esc(s[k])}"${k === 'f' ? ' list="og-kinds"' : ''}></label>${k === 'f' ? `<datalist id="og-kinds">${OG_KIND.map((v) => `<option value="${v}">`).join('')}</datalist>` : ''}`, use = Object.keys(OG_F).filter((k) => n.fm[1].includes(`{${k}}`));
     return `<ul class="og-f" role="radiogroup" aria-label="라벨 문구">${n.forms.map(([k, t, vs]) => { const on = k === n.fm[0], tx = P.originText(t, Object.assign({}, ex, {v: on ? n.v : (vs || [])[0], p: n.bar ? P.originPct(n.au) : ''})); return `<li><label${on ? ' class="on"' : ''}><input type="radio" name="og-form" id="og-form-${k}" value="${k}"${on ? ' checked' : ''}><span><b lang="en">${esc(tx)}</b>${n.bar ? '' : `<small>${KO[k] || ''}</small>`}</span></label></li>`; }).join('')}</ul>
       <div class="og-g">${n.vs.length ? `<label class="pq-o"><span>표현</span><select id="og-v" class="hm-in">${n.vs.map((v) => `<option${v === n.v ? ' selected' : ''}>${v}</option>`).join('')}</select></label>` : ''}${use.map((k) => inp(k, OG_F[k][0], '예: ' + OG_F[k][1])).join('')}${n.bar ? inp('w', '원료 나라 덧붙이기 <small>선택</small>', '예: kimchi from South Korea') : ''}</div>`;
   }
@@ -5044,17 +5057,17 @@
     return `<div class="og-rec"><p>호주산 원료를 고르세요</p><ul>${l.map(({r, g}) => `<li><label class="chk"><input type="checkbox" data-ogr="${r.id}"${r.au ? ' checked' : ''}> ${esc(npName(r))} <small>${npPct(g / sum)}</small></label></li>`).join('')}</ul><p><b>${dec1((100 * au) / sum)}%</b> 물은 넣은 나라 것으로 셉니다(12조).</p></div>`;
   }
   function ogHtml() {
-    const n = ogNow(), s = n.s, off = !n.L || n.need.length || !n.okAu, seg = (act, list, on, lab) => `<div class="seg2" role="group" aria-label="${lab}">${list.map(([k, l]) => `<button type="button" id="${act}-${k}" data-act="${act}" data-k="${k}" aria-pressed="${k === on}">${l}</button>`).join('')}</div>`, b = (k, l, ic) => `<button type="button" class="btn btn-sm" data-act="og-dl" data-k="${k}"${off ? ' disabled' : ''}>${icon(ic || 'download')}${l}</button>`;
+    const n = ogNow(), s = n.s, off = !n.gov, seg = (act, list, on, lab) => `<div class="seg2" role="group" aria-label="${lab}">${list.map(([k, l]) => `<button type="button" id="${act}-${k}" data-act="${act}" data-k="${k}" aria-pressed="${k === on}">${l}</button>`).join('')}</div>`, b = (k, l, ic) => `<button type="button" class="btn btn-sm" data-act="og-dl" data-k="${k}"${off ? ' disabled' : ''}>${icon(ic || 'download')}${l}</button>`;
     return `<div class="np-2 og"><div class="hg-side"><section aria-labelledby="og-h">${secT('og-h', '제품', 'origin')}<form class="pnl pad og-q" id="ex-og" autocomplete="off"><div class="pq-o"><span>만든 곳</span>${seg('og-many', [['0', '한 나라에서 만듦'], ['1', '여러 나라 식품을 섞음']], s.many ? '1' : '0', '만든 곳')}</div>
         <label class="pq-o"><span>식품 종류</span><select id="og-kind" class="hm-in">${OG_K.map(([k, l]) => `<option value="${k}"${k === s.kind ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
         <div class="pq-o"><span>호주산 원료</span>${seg('og-has', [['0', '없음'], ['1', '있음']], s.has ? '1' : '0', '호주산 원료')}</div>
         ${s.has ? `<div class="og-p"><label class="pq-o"><span>호주산 비율 <small>무게 기준 %</small></span><input type="text" inputmode="decimal" id="og-au" data-og="au" class="hm-in num" maxlength="6" autocomplete="off" placeholder="예: 62" value="${esc(s.au)}"${s.au.trim() && !n.okAu ? ' aria-invalid="true"' : ''}></label><button type="button" class="btn btn-sm" data-act="og-rec" aria-expanded="${s.rec}">배합비에서 고르기</button></div><div class="pq-o"><span>라벨 모양</span>${seg('og-mark', [['1', '막대 표시'], ['0', '글자만']], s.mark ? '1' : '0', '라벨 모양')}</div>${s.rec ? ogRec() : ''}` : ''}</form></section>
       <section aria-labelledby="og-t">${secH('og-t', '라벨 문구')}<div class="pnl pad" id="og-forms">${ogForms(n)}</div></section></div>
-      <section class="np-lb" aria-labelledby="og-lh">${secH('og-lh', '원산지 라벨', `<div class="xt-a">${b('txt', '글자', 'copy')}${b('png', 'PNG')}${b('pdf', 'PDF')}${b('svg', 'SVG')}</div>`)}<div class="pnl"><div class="og-o">${seg('og-land', [['0', '세로형'], ['1', '가로형']], s.land ? '1' : '0', '방향')}${n.bar ? seg('og-mono', [['0', '컬러'], ['1', '흑백']], s.mono ? '1' : '0', '색') : ''}</div><div id="og-pv">${ogOut0(n)}</div><div id="og-ru">${ogRules(n)}</div></div></section></div>
+      <section class="np-lb" aria-labelledby="og-lh">${secH('og-lh', '원산지 라벨', `<div class="xt-a">${b('txt', '글자', 'copy')}${b('png', 'PNG')}${b('pdf', 'PDF')}</div>`)}<div class="pnl"><div class="og-o" id="og-o"${n.bar ? '' : ' hidden'}>${seg('og-land', [['0', '세로형'], ['1', '가로형']], s.land ? '1' : '0', '방향')}</div><div id="og-pv">${ogOut0(n)}</div><div id="og-ru">${ogRules(n)}</div></div></section></div>
       <footer class="xs"><h2 class="sr">자료 출처</h2><ul><li><span class="stg s-done"><i aria-hidden="true"></i>${dcOut(OG_L, '원산지 표시 정보표준 2016')}</span><span class="sub">2017-08-12 판</span></li><li><span class="stg s-done"><i aria-hidden="true"></i>${dcOut(OG_G, '스타일 가이드 v2.1')}</span><span class="sub">모양·색·크기</span></li><li><span class="stg s-done"><i aria-hidden="true"></i>${dcOut(OG_T, '호주 정부 원산지 도구')}</span><span class="sub">© Commonwealth of Australia, CC BY 3.0 AU</span></li></ul></footer>`;
   }
   // 글자를 치는 동안에는 칸을 두고 결과만 바꿉니다
-  function ogOut() { const n = ogNow(); if (!$('#og-pv')) return; $('#og-pv').innerHTML = ogOut0(n); $('#og-ru').innerHTML = ogRules(n); const off = !n.L || n.need.length || !n.okAu; $$('[data-act="og-dl"]').forEach((b) => { b.disabled = !!off; }); n.forms.forEach(([k, t, vs]) => { const l = document.getElementById('og-form-' + k), e = l && l.parentElement.querySelector('b'); if (e) e.textContent = P.originText(t, Object.assign(Object.fromEntries(Object.keys(OG_F).map((q) => [q, n.s[q].trim() || OG_F[q][1]])), {v: k === n.fm[0] ? n.v : (vs || [])[0], p: n.bar ? P.originPct(n.au) : ''})); }); }
+  function ogOut() { const n = ogNow(); if (!$('#og-pv')) return; $('#og-o').hidden = !n.bar; $('#og-pv').innerHTML = ogOut0(n); $('#og-ru').innerHTML = ogRules(n); $$('.xt-a [data-act="og-dl"]').forEach((b) => { b.disabled = !n.gov; }); n.forms.forEach(([k, t, vs]) => { const l = document.getElementById('og-form-' + k), e = l && l.parentElement.querySelector('b'); if (e) e.textContent = P.originText(t, Object.assign(Object.fromEntries(Object.keys(OG_F).map((q) => [q, n.s[q].trim() || OG_F[q][1]])), {v: k === n.fm[0] ? n.v : (vs || [])[0], p: n.bar ? P.originPct(n.au) : ''})); }); }
   document.addEventListener('input', (e) => {
     const t = e.target, d = t.dataset || {}; if (!d.og) return; const s = ogState(), was = ogNow(); s[d.og] = t.value; ogSave(); const now = ogNow();
     if (d.og === 'au') { if (t.value.trim() && !now.okAu) t.setAttribute('aria-invalid', 'true'); else t.removeAttribute('aria-invalid'); if (was.forms !== now.forms) $('#og-forms').innerHTML = ogForms(now); }
@@ -5066,10 +5079,14 @@
     else if (t.dataset.ogr) { const r = npState().rows.find((v) => String(v.id) === t.dataset.ogr); if (!r) return; r.au = t.checked; npSave(); const l = npState().rows.map((v) => [npVal(v.g) || 0, v.au]), sum = l.reduce((a, v) => a + v[0], 0), p = (100 * l.reduce((a, v) => a + (v[1] ? v[0] : 0), 0)) / sum; s.au = p ? String(Math.floor(p * 10 + 1e-6) / 10) : ''; to = ''; const id = t.dataset.ogr; ogSave(); exDraw(); const b = $(`[data-ogr="${id}"]`); if (b) b.focus({preventScroll: true}); return; } else return;
     ogSave(); exDraw(); const el = document.getElementById(to); if (el) el.focus({preventScroll: true});
   });
+  // 원본 파일을 바이트 그대로 저장
+  async function ogGet(file, kind) {
+    try { const r = await fetch(LA_DIR + 'cool/' + file, {signal: AbortSignal.timeout(20000)}); if (!r.ok) throw new Error(String(r.status)); lbSave(await r.blob(), `country-of-origin-${file}`); toast(`정부 원본 ${kind.toUpperCase()}를 저장했습니다`); } catch (e) { toast('파일을 받지 못했습니다. 잠시 뒤 다시 눌러 주세요', true); }
+  }
   function ogAct(k, d) {
     const s = ogState(); if (k === 'og-load') { ogLoad(true); exDraw(); return; }
-    if (k === 'og-dl') { const n = ogNow(); if (!n.L || n.need.length || !n.okAu) return; if (d.k === 'txt') copy(n.text, '원산지 문구를 복사했습니다'); else lbFile(n.L, d.k, 'au-origin-label', n.text, 0.5); return; }
-    if (k === 'og-many') { s.many = d.k === '1'; s.form = ''; s.v = ''; } if (k === 'og-has') s.has = d.k === '1'; if (k === 'og-mark') s.mark = d.k === '1'; if (k === 'og-land') s.land = d.k === '1'; if (k === 'og-mono') s.mono = d.k === '1'; if (k === 'og-rec') s.rec = !s.rec;
+    if (k === 'og-dl') { const n = ogNow(); if (d.k === 'txt') copy(n.text, '원산지 문구를 복사했습니다'); else if (n.gov) ogGet(`${n.gov}.${d.k}`, d.k); return; }
+    if (k === 'og-many') { s.many = d.k === '1'; s.form = ''; s.v = ''; } if (k === 'og-has') s.has = d.k === '1'; if (k === 'og-mark') s.mark = d.k === '1'; if (k === 'og-land') s.land = d.k === '1'; if (k === 'og-rec') s.rec = !s.rec;
     ogSave(); exDraw(); const el = document.getElementById(`${k}-${d.k}`) || $(`[data-act="${k}"]`); if (el) el.focus({preventScroll: true});
   }
   /* 원산지 라벨 끝 */
