@@ -3457,7 +3457,7 @@
   const exSubs = () => EX_SUBS.filter(([k]) => k !== 'quote' || exMeta().quote); // 서버가 v35 이상일 때만
   // 수출 정보 안의 세 화면. 나라별 수입·통관 문제는 서버가 v30 이상일 때만
   const EX_VIEWS = [['', '한국 수출', 'chart'], ['market', '나라별 수입', 'globe'], ['cases', '통관 문제', 'alert']];
-  const EX_LEDE = {price: '원가와 운임을 넣어 EXW·FOB·CFR·CIF 단가를 정합니다.', docs: '상업송장과 포장명세서를 예시를 보며 작성합니다.', label: '나라별 라벨에 무엇을 적는지 공식 예시로 보고, 규정이 바뀌면 알려 줍니다.', info: '품목마다 어느 나라에 시장이 있는지 보고, 그 나라의 바이어를 찾습니다.', quote: '견적에 쓸 환율과 부산발 컨테이너 운임을 확인합니다.', customs: '수출신고번호로 수리·선적·출항을 확인하고, 적재 기한을 놓치지 않게 챙깁니다.', cargo: '저장한 수출 건과 화물의 위치·통관 단계를 한 화면에서 봅니다.', calc: '박스 크기와 수량으로 CBM과 컨테이너 적재량을 계산합니다.'};
+  const EX_LEDE = {nip: '배합비를 넣으면 호주·뉴질랜드 라벨에 넣을 영양정보표 초안이 나옵니다.', price: '원가와 운임을 넣어 EXW·FOB·CFR·CIF 단가를 정합니다.', docs: '상업송장과 포장명세서를 예시를 보며 작성합니다.', label: '나라별 라벨에 무엇을 적는지 공식 예시로 보고, 규정이 바뀌면 알려 줍니다.', info: '품목마다 어느 나라에 시장이 있는지 보고, 그 나라의 바이어를 찾습니다.', quote: '견적에 쓸 환율과 부산발 컨테이너 운임을 확인합니다.', customs: '수출신고번호로 수리·선적·출항을 확인하고, 적재 기한을 놓치지 않게 챙깁니다.', cargo: '저장한 수출 건과 화물의 위치·통관 단계를 한 화면에서 봅니다.', calc: '박스 크기와 수량으로 CBM과 컨테이너 적재량을 계산합니다.'};
   const EX_HELP = `<section><h3>수출 업무</h3><dl class="hp-d">
           <div><dt>HS 코드</dt><dd>관세청 품목 번호. 6자리까지는 전 세계가 같고, 10자리는 한국 기준입니다.</dd></div>
           <div><dt>수출신고 수리</dt><dd>세관이 수출을 허락한 때. 이 날부터 30일이 적재의무기한입니다.</dd></div>
@@ -3641,9 +3641,9 @@
     const view = sub === 'info' && exMeta().market && EX_VIEWS.some(([k]) => k && k === parts[2]) ? parts[2] : '';
     if (x.view !== view) { x.view = view; x.sort = 'u'; x.dir = 'desc'; x.all = false; }
     if (parts[0] === 'hs' && /^\d{4}$|^\d{6}$|^\d{10}$/.test(parts[1] || '')) { if (x.hs !== parts[1]) { x.sel = ''; x.all = false; x.krMore = false; } x.hs = parts[1]; store.set('lkp-ex-hs', x.hs); exSeen(x.hs); }
-    x.calc = parts[0] === 'cargo' && parts[1] === 'calc'; x.price = sub === 'quote' && parts[1] === 'price'; x.docs = sub === 'customs' && parts[1] === 'docs'; x.label = sub === 'customs' && parts[1] === 'label';
+    x.calc = parts[0] === 'cargo' && parts[1] === 'calc'; x.price = sub === 'quote' && parts[1] === 'price'; x.docs = sub === 'customs' && parts[1] === 'docs'; x.label = sub === 'customs' && parts[1] === 'label'; x.nip = sub === 'customs' && parts[1] === 'nip'; x.laCmp = x.label && parts[2] === 'all';
     if (x.label) { const s = laState(), c = laOf(String(parts[2] || '').toUpperCase()); if (c && c !== s.c) { s.c = c; x.laAll = false; laKeep(); } }
-    x.scr = x.calc ? 'calc' : x.price ? 'price' : x.docs ? 'docs' : x.label ? 'label' : '';
+    x.scr = x.calc ? 'calc' : x.price ? 'price' : x.docs ? 'docs' : x.label ? 'label' : x.nip ? 'nip' : '';
     if (parts[0] === 'cargo' && parts[1] && !x.calc) x.open = decodeURIComponent(parts[1]);
     if (x.sub !== sub) { x.keyOpen = ''; if (!parts[1]) x.open = ''; }
     x.sub = sub;
@@ -3659,17 +3659,17 @@
   function exGo() {
     const x = exState();
     if (!exOn()) return;
-    if (x.sub === 'info') { if (x.view === 'market') { exLoadMarket(); exLoadFrom(); } else if (!x.view) exLoadTrade(); if (exMeta().market) exLoadCases(); if (x.view !== 'cases') { exLoadQ('fta'); exLoadQ('risk'); } if (!x.view) exLoadQ('req:' + x.hs); if (!EX_HS.some(([c]) => c === x.hs)) exLoadHs(); exDraw(); } else if (x.sub === 'quote') { ['kcci', 'ncfi', 'fx', 'sea'].forEach((k) => exLoadQ(k)); exDraw(); } else if (x.label) { if (exMeta().market) exLoadCases(); laLoad(); laCase(); exDraw(); } else if (x.calc || x.docs) { if (x.docs) laLoad(); exDraw(); } else { exLoadShips(); if (x.sub === 'customs') laLoad(); exDraw(); }
+    if (x.sub === 'info') { if (x.view === 'market') { exLoadMarket(); exLoadFrom(); } else if (!x.view) exLoadTrade(); if (exMeta().market) exLoadCases(); if (x.view !== 'cases') { exLoadQ('fta'); exLoadQ('risk'); } if (!x.view) exLoadQ('req:' + x.hs); if (!EX_HS.some(([c]) => c === x.hs)) exLoadHs(); exDraw(); } else if (x.sub === 'quote') { ['kcci', 'ncfi', 'fx', 'sea'].forEach((k) => exLoadQ(k)); exDraw(); } else if (x.label) { if (exMeta().market) exLoadCases(); laLoad(); laCase(); exDraw(); } else if (x.calc || x.docs || x.nip) { if (!x.calc) laLoad(); if (x.nip) npLoad(); exDraw(); } else { exLoadShips(); if (x.sub === 'customs') laLoad(); exDraw(); }
   }
   function exDraw() {
     if (S.page !== 'export') return;
     const x = exState(), sub = x.sub, act = document.activeElement, keep = act && act.id && $('#main').contains(act) ? {id: act.id, s: act.selectionStart, v: act.value} : null;
     // 적재 계산·수출 단가 칸은 상태에서 다시 그리므로 되살리지 않음(되살리면 단추로 넣은 값이 옛 글자에 덮임)
-    const vals = {}; $$('#main input[id]').forEach((i) => { if (i.value !== i.defaultValue && !/^(cb|pl|pr|pc|po)-/.test(i.id)) vals[i.id] = i.value; });
+    const vals = {}; $$('#main input[id]').forEach((i) => { if (i.value !== i.defaultValue && !/^(cb|pl|pr|pc|po|np)-/.test(i.id)) vals[i.id] = i.value; });
     const live = x.ships ? x.ships.filter((s) => !s.end).length : 0;
     const nav = `<nav class="segsm dsub" aria-label="수출 업무">${exSubs().map(([k, h, l, ic]) => `<a href="#/export${h}"${k === sub ? ' aria-current="page"' : ''}>${icon(ic)}${l}${k === 'customs' && live ? '' : ''}</a>`).join('')}</nav>`;
     const off = exOn() ? '' : '<div class="banner b-warn" role="status"><b>수출 업무 꺼짐</b><span>지금 연결된 Apps Script는 이 기능이 없는 예전 버전입니다. Code.gs·Dashboard·HsData를 새로 붙여 넣고 다시 배포하면 켜집니다.</span></div>';
-    const body = !exOn() ? '' : sub === 'info' ? exInfoHtml() : sub === 'quote' ? qNav() + (x.price ? prHtml() : exQuoteHtml()) : sub === 'customs' ? cuNav() + (x.docs ? dcHtml() : x.label ? laHtml() : exCustomsHtml()) : cbNav() + (x.calc ? cbHtml() : exCargoHtml());
+    const body = !exOn() ? '' : sub === 'info' ? exInfoHtml() : sub === 'quote' ? qNav() + (x.price ? prHtml() : exQuoteHtml()) : sub === 'customs' ? cuNav() + (x.docs ? dcHtml() : x.label ? (x.laCmp ? laCmpHtml() : laHtml()) : x.nip ? npHtml() : exCustomsHtml()) : cbNav() + (x.calc ? cbHtml() : exCargoHtml());
     $('#main').innerHTML = `<div class="page-head"><div><h1>수출 업무</h1><p class="lede">${EX_LEDE[x.scr || sub]}</p></div></div>${nav}${off}${body}`;
     Object.keys(vals).forEach((k) => { const i = document.getElementById(k); if (i) i.value = vals[k]; });
     $$('#main .xm').forEach((f) => { const d = x.draft && x.draft[f.dataset.exsave]; if (d) ['buyer', 'memo'].forEach((k) => { if (d[k] != null) f[k].value = d[k]; }); exDirty(f); });
@@ -4515,6 +4515,18 @@
     label: () => ['라벨링 규정', `<section><h3>변동을 확인하는 방법</h3><p>수출 통관 화면을 열면 각 나라 공식 자료에서 지금 판의 날짜를 받아, 아래 설명을 쓸 때의 판과 비교합니다. 받은 값은 6시간 동안 다시 묻지 않습니다. 새 판이 나오면 나라 이름과 ‘라벨링 규정’ 탭에 점이 붙습니다.</p>${hpTb('나라별 확인 방법', ['나라', '확인하는 곳', '방법'], [['미국', '연방규정집 eCFR 21 CFR 101', '바로 확인'], ['일본', 'e-Gov 법령 API', '바로 확인'], ['영국', 'GOV.UK 콘텐츠 API, 안내 문서 2개', '바로 확인'], ['호주·뉴질랜드', '호주 법령등록부 API, 표시 기준 8개', '바로 확인'], ['EU', 'EU 출판국 SPARQL', '서버가 확인'], ['대만', '전국법규자료고', '서버가 확인'], ['캐나다·홍콩·싱가포르·중국', '공개 API 없음', '식약처 소식']])}</section>
         <section><h3>실제 사례</h3><ul class="hp-u"><li>미국은 FDA 리콜 가운데 제품 설명에 Korea가 들어가고 라벨 때문에 걸린 식품입니다. I등급이 가장 위험합니다.</li><li>영국은 FSA가 낸 최근 알레르기 경보이고, 모든 나라 제품이 들어 있습니다.</li><li>통관 건수는 aT 통관문제 사례에서 라벨 표기만 센 값입니다.</li></ul></section>
         <section><h3>쓰기 전에</h3><ul class="hp-u"><li>자동으로 바뀌는 것은 판 날짜, 소식, 사례입니다. 설명 글은 사람이 공식 문서를 읽고 고칩니다.</li><li>포장 가공식품에 공통인 항목만 담았습니다. 육류·유제품·건강 강조 문구는 규칙이 더 있습니다.</li><li>인쇄 전에는 바이어나 현지 표시 전문가의 확인을 받으세요.</li></ul></section>`],
+    nip: () => {
+      const s = npState(), c = npCalc(), r = c.r, ex = (f) => (r ? f() : ''), n2 = (v) => v.toLocaleString('en-US', {maximumFractionDigits: 2});
+      return ['영양정보표 계산', `${r ? '<p class="hp-e">예는 지금 넣은 배합비의 나트륨으로 풀었습니다.</p>' : ''}<section><h3>계산하는 순서</h3>${hpOl([
+        ['원료 값 더하기', '원료마다 100g당 값 × 넣은 양 ÷ 100을 구해 모두 더합니다.', ex(() => `${n2((r.mix[6] * r.g) / 100)}mg`)],
+        ['100g당 값', '더한 값 ÷ 원료 무게 합계 × 100', ex(() => `${n2((r.mix[6] * r.g) / 100)} ÷ ${n2(r.g)} × 100 = ${n2(r.mix[6])}mg`)],
+        ['물에 갠 뒤', '물에 개어 먹는 제품만. 100g당 값 × 100 ÷ (100 + 물)', ex(() => (r.water ? `${n2(r.mix[6])} × 100 ÷ ${n2(100 + r.water)} = ${n2(r.unit[6])}mg` : ''))],
+        ['1회분 값', '물을 넣기 전 100g당 값 × 1회분 무게 ÷ 100', ex(() => (r.per ? `${n2(r.mix[6])} × ${n2(r.serve)} ÷ 100 = <b>${P.nipFmt(r.per[6], 6)}</b>` : ''))]])}</section>
+        <section><h3>숫자를 적는 규칙</h3><ul class="hp-u"><li>유효숫자 3자리까지 적습니다. 1,234mg은 1230 mg이 됩니다.</li><li>반올림해서 0이 되는 작은 값은 ‘LESS THAN’으로 적습니다. 열량은 40 kJ, 나트륨은 5 mg, 나머지는 1 g이 기준입니다.</li><li>하루 기준치는 ${P.NIP.map((d) => `${d.ko} ${fmt(d.di)}${d.u}`).join(', ')}입니다. % 칸은 넣지 않아도 됩니다.</li></ul></section>
+        <section><h3>시험성적서 값을 직접 넣을 때</h3><ul class="hp-u"><li>김치처럼 FSANZ 자료에 없는 원료는 ‘값 직접 넣기’를 쓰세요.</li><li>한국 성적서의 탄수화물에는 식이섬유가 들어 있고, 호주는 식이섬유를 뺀 값을 적습니다. 식이섬유도 넣으면 빼고 계산합니다.</li><li>열량은 단백질과 탄수화물 17, 지방 37, 식이섬유 8 kJ/g으로 계산합니다. 1.2.8—11처럼 물에 개는 제품이면 ‘물에 갠 뒤’를 함께 고르세요.</li></ul></section>
+        <section><h3>쓰기 전에</h3><ul class="hp-u"><li>원료 값은 호주에서 파는 식품의 평균입니다. 우리 원료와 다를 수 있어 바이어 상담용 초안으로 쓰고, 인쇄할 라벨에는 완제품 시험성적서 값을 넣으세요.</li><li>튀기거나 부칠 때 스며드는 기름은 들어 있지 않습니다. 포장에 든 제품만 계산합니다.</li><li>배합비는 이 브라우저에만 저장되고 서버나 다른 곳으로 보내지 않습니다. CSV에는 배합비가 들어 있고, 글자와 그림에는 들어 있지 않습니다.</li></ul></section>
+        <section><h3>자료 출처</h3><ul class="hp-u"><li>규정 ${HA(NP_STD, 'Standard 1.2.8')} · ${HA(NP_S11, 'Schedule 11 계산')} · ${HA(NP_S12, 'Schedule 12 서식')}</li><li>원료 값과 계산 방법 ${HA(NP_SRC, 'FSANZ Nutrition Panel Calculator')}<small>© Food Standards Australia New Zealand, CC BY 4.0. 100g당 값을 그대로 쓰고 한국어 이름을 붙였습니다. FSANZ가 이 화면을 보증하는 것은 아닙니다.</small></li></ul></section>`];
+    },
     freight: () => {
       const s = prState(), q = prCalc(prPick(), s.m), v = cbNum(s.c[s.m].frt), up = cbNum(s.up), ml = PR_M.find(([m]) => m === s.m)[1];
       return ['해상운임 참고', `<section><h3>두 값의 차이</h3>${hpTb('KCCI와 Freightos 비교', ['', 'KCCI', 'Freightos 추정'], [
@@ -4554,7 +4566,7 @@
 
   /* ---------- 서류 작성 (#/export/customs/docs): 상업송장·포장명세서 예시와 칸별 설명. 예시 회사·번호·금액은 모두 지어낸 것 ----------
      설명은 KITA 서식 안내, 미국 상무부(trade.gov), 19 CFR 141.86 을 읽고 새로 쓴 글 (2026-12-22 확인) */
-  const cuNav = () => { const x = exState(), now = x.docs ? '/docs' : x.label ? '/label' : '', nw = laNew().length; return `<nav class="xv xv2 xv3" aria-label="수출 통관 화면">${[['', '통관 조회', 'stamp'], ['/docs', '서류 작성', 'file'], ['/label', '라벨링 규정', 'tag']].map(([h, l, ic]) => `<a href="#/export/customs${h}"${h === now ? ' aria-current="page"' : ''}>${icon(ic)}${l}${h === '/label' && nw ? `<i class="la-dot" aria-hidden="true"></i><span class="sr">, ${nw}개 나라 새로 개정됨</span>` : ''}</a>`).join('')}</nav>`; };
+  const cuNav = () => { const x = exState(), now = x.docs ? '/docs' : x.label ? '/label' : x.nip ? '/nip' : '', nw = laNew().length; return `<nav class="xv xv2 xv3 xv4" aria-label="수출 통관 화면">${[['', '통관 조회', 'stamp'], ['/docs', '서류 작성', 'file'], ['/label', '라벨링 규정', 'tag'], ['/nip', '영양정보표', 'chart']].map(([h, l, ic]) => `<a href="#/export/customs${h}"${h === now ? ' aria-current="page"' : ''}>${icon(ic)}${l}${h === '/label' && nw ? `<i class="la-dot" aria-hidden="true"></i><span class="sr">, ${nw}개 나라 새로 개정됨</span>` : ''}</a>`).join('')}</nav>`; };
   const DC_MAKER = ['Shipper / Exporter', 'SAMPLE FOODS CO., LTD.\n00, Example-ro, Sample-gu\nBusan, Republic of Korea'], DC_CNEE = ['Consignee', 'EXAMPLE TRADING LLC\nP.O. Box 0000\nDubai, U.A.E.'];
   const DC_NO = 'SF-2701-001\nJan. 11, 2027', DC_SHIP = 'Busan, Korea → Jebel Ali, U.A.E.\nSAMPLE VESSEL V.001W\nOn or about Jan. 15, 2027', DC_MARK = 'EXAMPLE TRADING\nJEBEL ALI\nC/NO. 1–500\nMADE IN KOREA';
   const DC = {
@@ -4611,8 +4623,8 @@
       more: [['식품 이름', '내용량과 한눈에 보이는 같은 면에.'], ['원재료', '‘Ingredients’ 제목 아래 많이 쓴 순서대로.'], ['알레르기 14종', LA_14 + '. 원재료 안에서 굵은 글씨 등으로 눈에 띄게. 미국·호주 라벨처럼 ‘Contains’ 문구로 다시 적으면 안 됩니다.'], ['주요 원료 비율', '이름이나 그림으로 내세운 원료는 %로.'], ['내용량', 'g이나 ml.'], ['날짜', 'Best before 또는 Use by.'], ['영국 주소', '영국 회사나 영국 수입회사의 실제 주소. 이메일·전화번호로 대신할 수 없습니다.'], ['보관법', '필요한 제품에.'], ['원산지', '포장 그림이나 말이 다른 나라를 떠올리게 할 때.'], ['글자 크기', '소문자 x 높이 1.2mm 이상.'], ['북아일랜드', 'NI나 EU 주소가 따로 필요합니다.']],
       eg: ['알레르기 표시 예문 보기', 'https://www.gov.uk/government/publications/food-allergen-labelling-and-information-requirements-technical-guidance/food-allergen-labelling-and-information-requirements-technical-guidance'], doc: []},
     CA: {n: '캐나다', lang: '영어 + 프랑스어', law: 'CFIA 표시 점검표', lu: 'https://inspection.canada.ca/en/food-labels/labelling/industry/requirements-checklist', rev: '',
-      more: [['두 언어', '이름, 원재료, 알레르기, 영양표를 영어와 프랑스어로 같은 내용으로.'], ['식품 이름', '앞면에, 글자 높이 1.6mm 이상.'], ['내용량', '앞면에, 미터법으로. 숫자는 굵게.'], ['원재료·알레르기', '많이 쓴 순서대로. 알레르기는 원재료 안이나 끝의 ‘Contains’ 문구로.'], ['회사 이름·주소', '수입품은 ‘Imported by / importé par’ 뒤에 캐나다 회사.'], ['날짜', '품질유지기간 90일 이하면 ‘Best before / Meilleur avant’.'], ['영양성분표', '조리해 먹는 제품은 두 칸 서식(dual format).'], ['앞면 영양 심볼', '2026년 1월 1일부터. 포화지방·당류·나트륨이 기준 이상이면 필수.']],
-      eg: ['영양성분표 서식 모음 보기', 'https://www.canada.ca/en/health-canada/services/technical-documents-labelling-requirements/directory-nutrition-facts-table-formats.html'], doc: [['앞면 영양 심볼 안내', 'https://www.canada.ca/front-package-labelling', '캐나다 보건부']]},
+      more: [['두 언어', '이름, 원재료, 알레르기, 영양표를 영어와 프랑스어로 같은 내용으로.'], ['식품 이름', '앞면에, 글자 높이 1.6mm 이상.'], ['내용량', '앞면에, 미터법으로. 숫자는 굵게.'], ['원재료·알레르기', '많이 쓴 순서대로. 알레르기는 원재료 안이나 끝의 ‘Contains’ 문구로. 달걀, 우유, 겨자, 땅콩, 갑각류·연체동물, 생선, 참깨, 대두, 아황산염, 견과류, 밀, 그리고 글루텐이 든 곡물.'], ['회사 이름·주소', '수입품은 ‘Imported by / importé par’ 뒤에 캐나다 회사.'], ['날짜', '품질유지기간 90일 이하면 ‘Best before / Meilleur avant’.'], ['영양성분표', '조리해 먹는 제품은 두 칸 서식(dual format).'], ['앞면 영양 심볼', '2026년 1월 1일부터. 포화지방·당류·나트륨이 기준 이상이면 필수.']],
+      eg: ['영양성분표 서식 모음 보기', 'https://www.canada.ca/en/health-canada/services/technical-documents-labelling-requirements/directory-nutrition-facts-table-formats.html'], doc: [['앞면 영양 심볼 안내', 'https://www.canada.ca/front-package-labelling', '캐나다 보건부'], ['알레르기 원료 목록', 'https://inspection.canada.ca/en/food-labels/labelling/consumers/food-allergies', 'CFIA']]},
     HK: {n: '홍콩', lang: '영어 또는 중국어', law: '식품안전센터 표시 FAQ', lu: 'https://www.cfs.gov.hk/english/faq/faq_03.html', rev: '',
       more: [['언어', '두 언어를 함께 쓰면 이름과 원재료는 둘 다 적습니다.'], ['식품 이름', '오해를 주지 않는 이름.'], ['원재료', '많이 쓴 순서대로. 첨가물은 기능과 이름(또는 번호).'], ['알레르기 8종', '글루텐 곡물, 갑각류, 달걀, 생선, 땅콩·대두, 우유, 견과류, 아황산염(10ppm 이상).'], ['날짜', '‘Best before 此日期前最佳’ 또는 ‘Use by 此日期或之前食用’.'], ['보관·사용법', '특별한 조건이 있을 때.'], ['회사 이름·주소', '제조사나 포장회사의 전체 주소.'], ['내용량', '개수, 무게 또는 부피.'], ['영양표시 1+7', '열량과 단백질, 탄수화물, 지방, 포화지방, 트랜스지방, 나트륨, 당류. 한 해 3만 개 이하면 미리 신청해 면제받을 수 있습니다.']],
       eg: ['표시 예시가 있는 안내서 보기 (PDF)', 'https://www.cfs.gov.hk/english/committee/files/TCF_50/50_Labelling_of_Prepackaged_Food_e.pdf'], doc: [['소량 판매 면제', 'https://www.cfs.gov.hk/english/programme/programme_nifl/programme_nifl_Application_for_Exemption_from_NL_under_SVE.html', '식품안전센터']]},
@@ -4706,7 +4718,7 @@
     const soon = next ? `<div class="la-al la-nx">${icon('cal')}<p><b>${next[0]} 시행 예정</b><span>${esc(next[1] || '이미 공포된 개정이 이날부터 적용됩니다.')}</span></p></div>` : '';
     const at = r && r.at ? `${laWhen(r.at)} ${esc(a.by)} 확인` : st === 'link' ? '공개 API가 없어 식약처 소식으로 확인' : '';
     return `<section aria-labelledby="la-h">${secT('la-h', `<span class="la-hf">${laFlag(c)}</span>${esc(a.n)} 라벨링 규정`, 'label', `<span class="la-at">${at ? `<small>${at}</small>` : ''}<button type="button" class="btn btn-sm" data-act="ex-la-re" id="ex-la-re"${s.busy.rev ? ' disabled' : ''}>${icon('cycle')}다시 확인</button></span>`)}
-      <div class="pnl la-s"><dl>${kv.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}<div class="la-st"><dt>변동</dt><dd>${pill}${bad && r && !s.busy.rev ? '<small>지금은 연결되지 않아 마지막에 받은 값</small>' : ''}</dd></div></dl>${bar}${soon}</div></section>`;
+      <div class="pnl la-s"><dl>${kv.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}<div class="la-st"><dt>변동</dt><dd>${pill}${bad && r && !s.busy.rev ? '<small>지금은 연결되지 않아 마지막에 받은 값</small>' : ''}</dd></div></dl>${bar}${soon}${c === 'AU' ? `<div class="la-al la-nx">${icon('chart')}<p><b>배합비로 영양정보표 만들기</b><span>원료와 양을 넣으면 1회분과 100g당 값을 영어 표로 만들어 줍니다.</span></p><a class="btn btn-sm btn-primary" href="#/export/customs/nip">만들기</a></div>` : ''}</div></section>`;
   }
   // aT 통관 문제 사례에서 그 나라의 '라벨 표기'만
   function laAt(c) {
@@ -4746,9 +4758,34 @@
     return `<section aria-labelledby="la-ph" class="la-ps">${secH('la-ph', '시중 제품 라벨 사진', pick)}${s.busy.ph ? `<div class="pnl">${exQWait(3)}</div>` : p.err ? `<div class="pnl"><p class="nil" role="alert">${p.err}</p></div>` : p.res ? (l.length ? `<ul class="la-g">${l.map(card).join('')}</ul>` : '<div class="pnl"><p class="nil">라벨 사진이 있는 제품을 찾지 못했습니다.</p></div>') : '<div class="pnl"><p class="nil">제품을 고르면 실제로 팔린 제품의 앞면·영양성분·원재료 사진이 나옵니다.</p></div>'}
       ${p.res ? `<p class="la-src">사진 ${dcOut(LA_OFF, 'Open Food Facts')} 이용자 · CC BY-SA. 규정에 맞는지 검증된 예시는 아닙니다.</p>` : ''}</section>`;
   }
+  const laNav = (c) => { const B = exBuyers(); return `<nav class="xp la-p" aria-label="나라 고르기"><div class="ask-chips"><a class="ask-chip${c ? '' : ' on'}" href="#/export/customs/label/all"${c ? '' : ' aria-current="true"'}>${icon('grid')}한눈에 비교</a>${Object.keys(LA).map((k) => { const nw = laStat(k) === 'new', n = (LA[k].f || (k === 'EU' ? LB_EU : [k])).reduce((t, v) => t + (B.get(v) ? B.get(v).cos.size : 0), 0); return `<a class="ask-chip${k === c ? ' on' : ''}" id="la-${k}" href="#/export/customs/label/${k}"${k === c ? ' aria-current="true"' : ''}${n ? ` title="우리 바이어 ${fmt(n)}곳"` : ''}>${laFlag(k)}${LA[k].n}${nw ? '<i class="la-dot" aria-hidden="true"></i><span class="sr">, 새로 개정됨</span>' : ''}</a>`; }).join('')}</div></nav>`; };
+  /* 한눈에 비교 (#/export/customs/label/all): 꼭 적어야 하는 알레르기 원료를 나라마다. 1 = 필수, 글자 = 일부만.
+     근거: 나라 화면(LA)의 공식 문서. AU 는 FSANZ 표시 새 기준의 표 1, SG 는 SFA 표시 안내서의 표 2, CA 는 CFIA food-allergies 의 priority allergens(2026-12-22 확인) */
+  const LA_ALC = ['밀', '대두', '우유', '달걀', '생선', '갑각류', '연체동물', '땅콩', '견과류', '참깨', '아황산염', '메밀', '겨자', '셀러리', '루핀', '망고'];
+  const LA_ALG = {
+    US: {밀: 1, 대두: 1, 우유: 1, 달걀: 1, 생선: 1, 갑각류: 1, 땅콩: 1, 견과류: 1, 참깨: 1},
+    JP: {밀: 1, 우유: 1, 달걀: 1, 갑각류: '새우·게', 땅콩: 1, 견과류: '호두·캐슈넛', 메밀: 1},
+    TW: {밀: 1, 대두: 1, 우유: 1, 달걀: 1, 생선: 1, 갑각류: 1, 땅콩: 1, 견과류: 1, 참깨: 1, 아황산염: 1, 망고: 1},
+    AU: {밀: 1, 대두: 1, 우유: 1, 달걀: 1, 생선: 1, 갑각류: 1, 연체동물: 1, 땅콩: 1, 견과류: 1, 참깨: 1, 아황산염: 1, 루핀: 1},
+    EU: {밀: 1, 대두: 1, 우유: 1, 달걀: 1, 생선: 1, 갑각류: 1, 연체동물: 1, 땅콩: 1, 견과류: 1, 참깨: 1, 아황산염: 1, 겨자: 1, 셀러리: 1, 루핀: 1},
+    CA: {밀: 1, 대두: 1, 우유: 1, 달걀: 1, 생선: 1, 갑각류: 1, 연체동물: 1, 땅콩: 1, 견과류: 1, 참깨: 1, 아황산염: 1, 겨자: 1},
+    HK: {밀: 1, 대두: 1, 우유: 1, 달걀: 1, 생선: 1, 갑각류: 1, 땅콩: 1, 견과류: 1, 아황산염: 1},
+    SG: {밀: 1, 대두: 1, 우유: 1, 달걀: 1, 생선: 1, 갑각류: 1, 연체동물: 1, 땅콩: 1, 견과류: 1, 아황산염: 1},
+    CN: {밀: 1, 대두: 1, 우유: 1, 달걀: 1, 생선: 1, 갑각류: 1, 땅콩: 1, 견과류: 1}
+  };
+  LA_ALG.GB = LA_ALG.EU;
+  function laCmpHtml() {
+    const s = laState(), B = exBuyers(), ks = Object.keys(LA), d = exState().cases, cs = ks.map((c) => { const a = laAt(c); return a && d.ctry.some((v) => (c === 'EU' ? ['EU'].concat(LB_EU) : LA[c].f || [c]).includes(v)) ? a : null; }), max = Math.max(1, ...cs.map((a) => (a ? a.n : 0)));
+    const buy = (k) => (LA[k].f || (k === 'EU' ? LB_EU : [k])).reduce((t, v) => t + (B.get(v) ? B.get(v).cos.size : 0), 0), th = (k) => `<th scope="row"><a class="la-ca" href="#/export/customs/label/${k}"><span class="la-hf">${laFlag(k)}</span>${LA[k].n}</a></th>`;
+    const st = (k) => { const v = laStat(k), nx = LA[k].next && LA[k].next[0] > P.todayKST() ? LA[k].next[0] : (s.rev[k] || {}).next; return nx ? `<span class="pill new">${esc(nx)} 시행</span>` : v === 'new' ? '<span class="pill warn">새로 개정됨</span>' : v === 'ok' || v === 'seen' ? `<span class="pill ok">바뀐 것 없음</span>` : v === 'link' ? '<span class="sub">자동 확인 없음</span>' : s.busy.rev ? '<span class="sub">확인 중</span>' : `<span class="sub">${s.err[k] ? '연결 안 됨' : '확인 전'}</span>`; };
+    const one = ks.map((k, i) => { const a = cs[i], n = buy(k); return `<tr>${th(k)}<td>${LA[k].lang}</td><td>${st(k)}</td>${a ? `<td class="la-cb"><span class="fn-bar" aria-hidden="true"><i style="width:${a.n ? Math.max(1.5, (100 * a.n) / max).toFixed(1) : 0}%"></i></span><b>${fmt(a.n)}</b><small>건</small></td>` : `<td class="la-cb"><span class="sub">${exMeta().market && !d && !exState().caseErr ? '받는 중' : d ? '자료에 없는 나라' : '—'}</span></td>`}<td class="num">${n ? `<b>${fmt(n)}</b>곳` : '<span class="np-0">—</span>'}</td></tr>`; }).join('');
+    const dot = (v, c, k) => `<td class="la-cd">${v ? (v === 1 ? `<i class="on"></i><span class="sr">필수</span>` : `<small>${v}</small>`) : '<i></i><span class="sr">필수 아님</span>'}</td>`;
+    const al = ks.map((k) => `<tr>${th(k)}${LA_ALC.map((c) => dot(LA_ALG[k][c], c, k)).join('')}</tr>`).join('');
+    return `${laNav('')}<section aria-labelledby="la-c1">${secH('la-c1', '나라별 한눈에', `<span class="la-at"><button type="button" class="btn btn-sm" data-act="ex-la-re" id="ex-la-re"${s.busy.rev ? ' disabled' : ''}>${icon('cycle')}규정 다시 확인</button></span>`)}<div class="pnl"><div class="hp-s"><table class="dtb la-ct"><caption class="sr">나라별 표시 언어, 규정 변동, 라벨 문제 통관 사례, 우리 바이어 수</caption><thead><tr><th scope="col">나라</th><th scope="col">표시 언어</th><th scope="col">규정 변동</th><th scope="col">라벨로 걸린 통관 사례</th><th scope="col" class="num">우리 바이어</th></tr></thead><tbody>${one}</tbody></table></div>${d ? `<p class="la-src">통관 사례: aT ${esc(d.period)}, 모든 나라 제품</p>` : ''}</div></section>
+      <section aria-labelledby="la-c2">${secH('la-c2', '꼭 적어야 하는 알레르기 원료', '<span class="la-lg"><i class="on"></i>필수 <i></i>필수 아님</span>')}<div class="pnl"><div class="hp-s"><table class="dtb la-ax"><caption class="sr">나라별 필수 알레르기 원료</caption><thead><tr><th scope="col">나라</th>${LA_ALC.map((c) => `<th scope="col">${c}</th>`).join('')}</tr></thead><tbody>${al}</tbody></table></div><p class="la-src">밀은 글루텐이 든 곡물을 함께 적는 나라가 많습니다. 중국은 2027-03-16부터 필수입니다. 아황산염은 정한 양을 넘을 때 적습니다.</p></div></section>`;
+  }
   function laHtml() {
-    const s = laState(), c = s.c, a = LA[c], g = a.img, no = (n) => `<i class="dq-n">${n}</i>`, B = exBuyers();
-    const nav = `<nav class="xp la-p" aria-label="나라 고르기"><div class="ask-chips">${Object.keys(LA).map((k) => { const nw = laStat(k) === 'new', n = (LA[k].f || (k === 'EU' ? LB_EU : [k])).reduce((t, v) => t + (B.get(v) ? B.get(v).cos.size : 0), 0); return `<a class="ask-chip${k === c ? ' on' : ''}" id="la-${k}" href="#/export/customs/label/${k}"${k === c ? ' aria-current="true"' : ''}${n ? ` title="우리 바이어 ${fmt(n)}곳"` : ''}>${laFlag(k)}${LA[k].n}${nw ? '<i class="la-dot" aria-hidden="true"></i><span class="sr">, 새로 개정됨</span>' : ''}</a>`; }).join('')}</div></nav>`;
+    const s = laState(), c = s.c, a = LA[c], g = a.img, no = (n) => `<i class="dq-n">${n}</i>`;
     const li = ([t, d, w], i) => `<li${i == null ? '' : ` data-n="${i + 1}"`}>${i == null ? '<i class="la-ck" aria-hidden="true"></i>' : no(i + 1)}<div><b>${t}</b><p>${d}</p>${w ? '<span class="pill warn">그림과 다름</span>' : ''}</div></li>`;
     const more = `<ul class="pnl dq-o la-m">${a.more.map((m) => li(m)).join('')}</ul>`;
     const fig = g ? `<figure class="pnl la-f${a.pin ? ' la-us' : ''}"><a href="${LA_DIR}${g.f}" target="_blank" rel="noopener noreferrer"><span class="la-im"><img src="${LA_DIR}${g.f}" width="${g.w}" height="${g.h}" alt="${esc(g.alt)}">${(a.pin || []).map((y, i) => `<span class="la-pin" style="top:${y}%" data-n="${i + 1}">${no(i + 1)}</span>`).join('')}</span><span class="sr">크게 보기, 새 탭에서 열림</span></a><figcaption>출처 ${dcOut(g.su, g.src)}<span>${g.lic}</span></figcaption></figure>` : '';
@@ -4757,10 +4794,200 @@
     const left = g ? `<section aria-labelledby="dq-h">${secH('dq-h', g.cap, '<span class="sub">누르면 크게 보입니다</span>')}${fig}</section>` : `<section aria-labelledby="dq-h">${secH('dq-h', '라벨에 적을 것', dcOut(a.eg[1], a.eg[0]))}${more}</section>`;
     const right = g ? `<section aria-labelledby="dq-i">${secH('dq-i', '번호별 설명')}<ol class="pnl dq-o">${a.tip.map(li).join('')}</ol></section>${a.more.length ? `<section aria-labelledby="la-mo">${secH('la-mo', '그림 밖에 더 적을 것')}${more}</section>` : ''}` : '';
     const cs = laCaseHtml(c), nw = laNewsHtml(c);
-    return `${nav}${laStatHtml(c)}<div class="dq-w la-b"><div class="hg-side">${left}${g ? cs : ''}</div><div class="hg-side">${right}${g ? '' : cs}${nw}${doc}</div></div>${laPhotoHtml(c)}`;
+    return `${laNav(c)}${laStatHtml(c)}<div class="dq-w la-b"><div class="hg-side">${left}${g ? cs : ''}</div><div class="hg-side">${right}${g ? '' : cs}${nw}${doc}</div></div>${laPhotoHtml(c)}`;
   }
 
   // 바꾼 것이 있을 때만 '저장'을 누를 수 있게
+  /* ---------- 영양정보표 (#/export/customs/nip) ----------
+     배합비로 호주·뉴질랜드 영양정보표 초안을 셈(pipeline.js nipCalc). 배합비는 이 브라우저(lkp-nip)에만 두고 서버로 보내지 않습니다.
+     원료 값: FSANZ 영양성분표 계산기 자료 2026판(CC BY 4.0), assets/label/npc.json 을 이 화면을 열 때 한 번 받음. 새 판은 tools/build-npc.py
+     규정: Standard 1.2.8(2026-04-30 판), Schedule 11(에너지 계수·탄수화물), Schedule 12(표 서식). 2026-12-22 확인 */
+  const NP_L = 'https://www.legislation.gov.au/', NP_STD = NP_L + 'F2015L00395/latest/text', NP_S11 = NP_L + 'F2015L00481/latest/text', NP_S12 = NP_L + 'F2015L00482/latest/text', NP_SRC = 'https://www.foodstandards.gov.au/business/labelling/nutrition-panel-calculator/about-NPC';
+  // 원료 번호 → 한국어 이름(앞이 화면에 보이는 이름, '/' 뒤는 찾을 때만 쓰는 말)
+  const NP_KO = {
+    4007: '밀가루/중력분 박력분 소맥분', 4006: '강력 밀가루/강력분 소맥분', 4009: '베이킹파우더 든 밀가루/소맥분 셀프라이징', 4014: '통밀가루/소맥분', 3998: '쌀가루/미분', 3988: '옥수수전분/콘스타치', 8831: '감자전분', 9090: '타피오카 알갱이/타피오카전분', 4002: '콩가루/대두분', 3986: '병아리콩가루', 3230: '옥수수가루/콘밀', 4220: '밀글루텐/활성글루텐', 1683: '빵가루',
+    7879: '소금/정제소금 식염', 7878: '요오드 소금/식염', 8976: '설탕/백설탕 정백당', 8969: '갈색설탕/황설탕', 4219: '물엿/포도당시럽', 4380: '꿀', 247: '베이킹파우더/팽창제', 248: '베이킹소다/탄산수소나트륨 중조 팽창제', 9606: '효모 가루/이스트', 5816: 'L-글루탐산나트륨/MSG 엠에스지 향미증진제', 3556: '5\'-리보뉴클레오티드이나트륨/핵산 향미증진제', 3505: '덱스트린', 4288: '구아검/증점제', 4289: '잔탄검/증점제', 5158: '대두 레시틴/유화제', 4402: '변성전분 1442/하이드록시프로필인산이전분', 35: '변성전분 1422/아세틸아디프산이전분', 8380: '산성알루미늄인산나트륨/팽창제', 8385: '탄산나트륨',
+    6618: '후춧가루/흑후추', 2893: '고춧가루/고추', 6316: '파프리카 가루', 4210: '생강 가루', 9335: '강황 가루/울금', 5972: '겨자 가루', 2963: '계핏가루/시나몬', 8933: '육수 분말/스톡 치킨스톡',
+    1996: '배추', 2015: '양배추', 2000: '사워크라우트/절임 양배추', 2276: '당근', 6225: '양파', 6250: '대파/쪽파 파', 2907: '차이브/부추', 4193: '마늘', 4213: '생강', 5164: '리크/대파', 9775: '애호박/호박 주키니', 7608: '무', 2901: '붉은 고추/홍고추', 2896: '풋고추/청고추', 5946: '양송이버섯', 5950: '말린 버섯/건버섯', 8204: '김/해조류',
+    8065: '간장', 5702: '된장/콩 페이스트', 8004: '액젓/피시소스 멸치액젓', 6476: '새우 페이스트/새우젓', 8026: '굴소스', 9498: '식초', 7433: '새우', 8828: '오징어',
+    3729: '달걀/계란 전란', 3737: '달걀노른자/계란 난황', 3706: '달걀흰자/계란 난백', 5650: '전지분유/우유', 5652: '탈지분유/우유', 1973: '버터', 2472: '모차렐라 치즈', 9176: '두부', 6188: '대두유/콩기름 식용유', 6159: '카놀라유/식용유', 6189: '해바라기유/식용유', 6181: '팜유', 6187: '참기름', 8214: '참깨', 9527: '물/정제수'
+  };
+  const NP_OWN = [['pro', '단백질', 'g'], ['fat', '지방', 'g'], ['sat', '포화지방', 'g'], ['cho', '탄수화물', 'g'], ['fib', '식이섬유', 'g'], ['sug', '당류', 'g'], ['na', '나트륨', 'mg']];
+  const npDb = {by: null, err: false, busy: false, v: ''};
+  const npKo = (f) => (NP_KO[f] || '').split('/')[0];
+  // '0' 도 값이고 빈 칸은 '모름'입니다
+  const npVal = (t) => { const s = String(t == null ? '' : t).replace(/,/g, '').trim(), n = Number(s); return !s ? null : isFinite(n) && n >= 0 ? n : NaN; };
+  const npBad = (t) => Number.isNaN(npVal(t));
+  const npNew = (id, o) => { const r = {id, f: 0, n: '', g: '', own: null}; if (o) { r.f = Number(o.f) || 0; r.n = String(o.n || '').slice(0, 60); r.g = String(o.g == null ? '' : o.g).slice(0, 9); if (o.own && typeof o.own === 'object') { r.f = 0; r.own = {}; NP_OWN.forEach(([k]) => { r.own[k] = String(o.own[k] == null ? '' : o.own[k]).slice(0, 9); }); } } return r; };
+  function npState() {
+    const x = exState(); if (x.np) return x.np;
+    let d = null; try { d = JSON.parse(store.get('lkp-nip')); } catch (e) { d = null; } d = d && typeof d === 'object' ? d : {};
+    const rows = (Array.isArray(d.rows) ? d.rows : []).slice(0, 40).map((r, i) => npNew(i + 1, r)); if (!rows.length) rows.push(npNew(1));
+    const s = (v) => (typeof v === 'string' || typeof v === 'number' ? String(v).slice(0, 9) : '');
+    return (x.np = {rows, serve: s(d.serve), pack: s(d.pack), water: s(d.water), wet: !!d.wet, di: d.di !== false, ex: !!d.ex, seq: rows.length + 1});
+  }
+  const npSave = () => { const s = npState(); store.set('lkp-nip', JSON.stringify({rows: s.rows.map(({f, n, g, own}) => ({f, n, g, own})), serve: s.serve, pack: s.pack, water: s.water, wet: s.wet, di: s.di, ex: s.ex})); };
+  async function npLoad(force) {
+    if (npDb.by || npDb.busy || (npDb.err && !force)) return;
+    npDb.busy = true; npDb.err = false;
+    try { const r = await fetch(LA_DIR + 'npc.json', {signal: AbortSignal.timeout(20000)}); if (!r.ok) throw new Error(String(r.status)); const d = await r.json(); npDb.by = new Map(d.rows.map((v) => [v[0], {f: v[0], en: v[1], v: v.slice(2), q: `${NP_KO[v[0]] || ''} ${v[1]}`.toLowerCase()}])); npDb.v = String(d.v); } catch (e) { npDb.err = true; }
+    npDb.busy = false; if (S.page === 'export' && exState().nip) exDraw();
+  }
+  const npOwn = (r) => { const o = {}; NP_OWN.forEach(([k]) => { const n = npVal(r.own[k]); o[k] = Number.isNaN(n) ? null : n; }); return P.nipOwn(o); };
+  const npFood = (r) => (r.f && npDb.by ? npDb.by.get(r.f) : null);
+  const npVals = (r) => { if (r.own) return (npOwn(r) || {}).v || null; const f = npFood(r); return f ? f.v : null; };
+  const npName = (r) => (r.own ? r.n.trim() || '직접 넣은 원료' : npKo(r.f) || (npFood(r) || {}).en || r.n.trim() || '고르지 않은 원료');
+  // 계산 결과와 함께, 값이 없어 계산에서 빠진 원료도 알려 줍니다(모르고 틀린 표를 쓰지 않게)
+  function npCalc() {
+    const s = npState(), rows = s.rows.map((r) => ({g: npVal(r.g) || 0, v: npVals(r)}));
+    return {r: P.nipCalc(rows, {water: s.wet ? npVal(s.water) || 0 : 0, serve: npVal(s.serve) || 0, pack: npVal(s.pack) || 0}), miss: s.rows.filter((r, i) => rows[i].g > 0 && !rows[i].v), noG: s.rows.filter((r, i) => rows[i].v && !rows[i].g)};
+  }
+  const npPct = (w) => (w <= 0 ? '0%' : w < 0.001 ? '0.1% 미만' : `${dec1(100 * w)}%`);
+  const npDi = (v, k) => { const p = (100 * v) / P.NIP[k].di; return p > 0 && p < 1 ? '1% 미만' : `${Math.round(p)}%`; };
+  function npTop(c) {
+    const s = npState(), r = c.r, dash = '<span class="muted">—</span>', why = !r ? '원료와 양을 넣어 주세요' : '1회분 무게를 넣어 주세요';
+    const card = (k) => { const d = P.NIP[k], t = r && r.per && P.nipFmt(r.per[k], k), less = t && /^LESS/.test(t); return {l: d.ko, v: t ? (less ? '아주 적음' : t.split(' ')[0].replace(/\B(?=(\d{3})+$)/g, ',')) : dash, small: t && !less ? d.u : '', mtr: t ? Math.max(1, (100 * r.per[k]) / d.di) : 0, f: t ? `하루 기준치의 ${npDi(r.per[k], k)}${k ? '' : ` · 약 ${fmt(Math.round(r.per[0] / 4.184))}kcal`}` : why}; };
+    return `<div class="pq-h"><h2 id="np-t">1회분에 든 양${r && r.per ? ` <span class="sub">${s.wet && r.water ? `물에 갠 ${dec1(r.made)}g` : `${dec1(r.serve)}g`}</span>` : ''}</h2>${s.ex ? '<span class="pill warn">지어낸 예시</span>' : ''}<span class="pill">배합비는 이 브라우저에만 저장</span></div>${scHtml('1회분 영양 요약', [card(0), card(6), card(3), card(5)])}`;
+  }
+  /* 원료 줄 */
+  const npCell = (r, k, l, u) => `<label><span>${l} <small>${u}</small></span><input type="text" inputmode="decimal" id="np-${r.id}-${k}" data-o="${k}" class="hm-in num" maxlength="9" autocomplete="off" value="${esc(r.own[k])}"${npBad(r.own[k]) ? ' aria-invalid="true"' : ''}></label>`;
+  const npOwnNote = (r) => { const o = npOwn(r); if (!o) { const need = NP_OWN.filter(([k]) => k !== 'fib' && !(npVal(r.own[k]) >= 0 && npVal(r.own[k]) != null)).map(([, l]) => l); return `<span class="np-w1">${need.join(', ')} 값이 있어야 계산에 들어갑니다. 없으면 0을 넣으세요.</span>`; } return o.bad ? `<span class="np-w1">${o.bad}</span>` : `열량 <b>${fmt(Math.round(o.v[0]))}kJ</b> (약 ${fmt(Math.round(o.v[0] / 4.184))}kcal), 호주식 탄수화물 <b>${dec1(o.v[4])}g</b>`; };
+  function npRowHtml(r, c, i, n) {
+    const food = npFood(r), nm = esc(npName(r)), wait = r.f && !npDb.by;
+    const name = r.own ? `<input type="text" id="np-${r.id}-n" data-k="n" class="hm-in" maxlength="60" autocomplete="off" aria-label="원료 이름" placeholder="원료 이름 (예: 김치)" value="${esc(r.n)}">`
+      : r.f ? `<button type="button" class="np-pk" id="np-${r.id}-pk" data-act="np-re" data-id="${r.id}" title="다른 원료로 바꾸기"><b>${wait ? esc(npKo(r.f) || '받는 중') : nm}</b>${food && npKo(r.f) ? `<small lang="en">${esc(food.en)}</small>` : ''}</button>`
+      : `<span class="np-q"><input type="text" id="np-${r.id}-n" data-k="q" class="hm-in" maxlength="60" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="np-l${r.id}" aria-label="원료 찾기" placeholder="원료 찾기 (예: 밀가루, sugar)" value="${esc(r.n)}"><ul class="np-l" id="np-l${r.id}" role="listbox" aria-label="찾은 원료" hidden></ul></span>`;
+    return `<li class="np-r" data-np="${r.id}"><div class="np-n">${name}</div>
+      <label class="np-g"><span class="sr">${nm} 양</span><input type="text" inputmode="decimal" id="np-${r.id}-g" data-k="g" class="hm-in num" maxlength="9" autocomplete="off" placeholder="0" value="${esc(r.g)}"${npBad(r.g) ? ' aria-invalid="true"' : ''}><i aria-hidden="true">g</i></label>
+      <span class="np-b" id="np-${r.id}-b">${npShare(c, i)}</span>
+      <button type="button" class="cb-x" data-act="np-del" data-id="${r.id}" aria-label="${nm} 지우기"${n > 1 ? '' : ' disabled'}>${icon('trash')}</button>
+      ${r.own ? `<div class="np-o"><p>이 원료 100g당 값. 시험성적서 숫자 그대로 넣으세요</p><div>${NP_OWN.map(([k, l, u]) => npCell(r, k, l, u)).join('')}</div><p class="np-on" id="np-${r.id}-on">${npOwnNote(r)}</p></div>` : ''}</li>`;
+  }
+  const npShare = (c, i) => { const w = c.r ? c.r.w[i] : 0; return `<span class="fn-bar" aria-hidden="true"><i style="width:${w ? Math.max(1.5, 100 * w).toFixed(1) : 0}%"></i></span><b>${w ? npPct(w) : '—'}</b>`; };
+  /* 영양정보표: Schedule 12 의 서식 */
+  const NP_FOOT = '* Percentage daily intakes are based on an average adult diet of 8 700 kJ.';
+  function npLabel(c) {
+    const s = npState(), r = c.r, per = r && r.per, wet = r && s.wet && r.water > 0, n1 = (v) => String(Math.round(v * 10) / 10);
+    return {serves: r && r.serves ? n1(r.serves) : '', size: per ? `${n1(r.made)} g` : '', note: wet ? `As prepared with water (${n1(r.water)} g water per 100 g mix)` : '', di: s.di,
+      rows: P.NIP.map((d, k) => ({en: d.en, sub: d.sub, per: per ? P.nipFmt(r.per[k], k) : '', di: per ? npDi(r.per[k], k).replace('1% 미만', '<1%') : '', unit: r ? P.nipFmt(r.unit[k], k) : ''}))};
+  }
+  // 줄이 '100 / g' 로 갈라지지 않게 붙임 빈칸(\u00a0)을 씀. 글자 복사와 CSV 에는 보통 빈칸
+  const npHead = (l) => ['', 'Average Quantity per\u00a0Serving'].concat(l.di ? ['% Daily Intake* (per\u00a0Serving)'] : [], ['Average Quantity per\u00a0100\u00a0g']);
+  const npOff = (v) => v || '<span class="np-0">—</span>';
+  function npPanel(c) {
+    const l = npLabel(c), r = c.r, used = npState().rows.some((r) => r.f);
+    const warn = c.miss.length ? `<div class="la-al" role="status">${icon('alert')}<p><b>${c.miss.slice(0, 2).map((r) => esc(npName(r))).join(', ')}${c.miss.length > 2 ? ` 등 ${c.miss.length}개` : ''}의 값이 빠졌습니다</b><span>${r ? '아래 숫자는 이 원료를 빼고 계산한 값입니다.' : '값을 채우면 표가 나옵니다.'}</span></p></div>` : '';
+    return `${warn}<div class="np-pw"><table class="np-p" lang="en"><caption>NUTRITION INFORMATION<span>Servings per package: ${npOff(l.serves)}<br>Serving size: ${npOff(l.size)}${l.note ? `<br><em>${l.note}</em>` : ''}</span></caption><thead><tr><td></td>${npHead(l).slice(1).map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${l.rows.map((v) => `<tr${v.sub ? ' class="sb"' : ''}><th scope="row">${v.en}</th><td>${npOff(esc(v.per))}</td>${l.di ? `<td>${npOff(esc(v.di))}</td>` : ''}<td>${npOff(esc(v.unit))}</td></tr>`).join('')}</tbody>${l.di ? `<tfoot><tr><td colspan="4">${NP_FOOT}</td></tr></tfoot>` : ''}</table></div>
+      <p class="la-src">계산으로 만든 상담용 초안입니다. 인쇄할 라벨에는 시험성적서 값을 쓰세요.${used ? ` 원료 값 ${dcOut(NP_SRC, '©&nbsp;FSANZ')} CC&nbsp;BY&nbsp;4.0` : ''}</p>`;
+  }
+  /* 어느 원료가 어느 영양을 만드나: 많이 든 순서. 칸이 진할수록 몫이 큽니다 */
+  function npMx(c) {
+    const s = npState(), r = c.r, unit = s.wet ? '가루' : '제품'; if (!r) return '<p class="nil">원료를 넣으면 열량, 당류, 나트륨이 각각 어느 원료에서 왔는지 보입니다.</p>';
+    const l = s.rows.map((v, i) => ({v, i, w: r.w[i]})).filter((q) => q.w > 0).sort((a, b) => b.w - a.w), top = P.NIP.map((_, k) => l.reduce((m, q) => (r.from[q.i][k] > (m ? r.from[m.i][k] : 0) ? q : m), null));
+    const say = [6, 0].filter((k) => top[k]).map((k) => { const t = r.from[top[k].i][k]; return `${k ? P.NIP[k].ko : '열량'}의 <b>${npPct(t)}</b>가 <b>${esc(npName(top[k].v))}</b>에서 나옵니다.`; }).join(' ');
+    const cell = (q, k) => { const t = r.from[q.i][k], a = Math.round(42 * t); return `<td class="num" style="background:color-mix(in srgb,var(--accent) ${a}%,transparent)" title="${esc(npName(q.v))}: ${unit} 100g당 ${esc(P.NIP[k].ko)} ${dec1(t * r.mix[k])}${P.NIP[k].u}">${t <= 0 ? '<span class="np-0">0</span>' : t < 0.01 ? '<1' : top[k] === q ? `<b>${Math.round(100 * t)}</b>` : Math.round(100 * t)}</td>`; };
+    return `<p class="np-say">${say}</p><div class="hp-s"><table class="dtb np-mx"><caption class="sr">원료별로 각 영양에 보탠 몫(%)</caption><thead><tr><th scope="col">원료<small>많이 든 순</small></th><th scope="col" class="num">배합비</th>${P.NIP.map((d) => `<th scope="col" class="num">${d.ko}</th>`).join('')}</tr></thead><tbody>${l.map((q) => `<tr><th scope="row" title="${esc(npName(q.v))}">${esc(npName(q.v))}</th><td class="num np-wt">${npPct(q.w)}</td>${P.NIP.map((_, k) => cell(q, k)).join('')}</tr>`).join('')}</tbody><tfoot><tr><th scope="row">${unit} 100g당</th><td></td>${P.NIP.map((d, k) => `<td class="num">${dec1(r.mix[k])}<small>${d.u}</small></td>`).join('')}</tr></tfoot></table></div><p class="la-src">칸의 숫자는 %입니다. 라벨의 원재료명도 많이 든 순서로 적습니다.</p>`;
+  }
+  function npHtml() {
+    const s = npState(), c = npCalc(), seg = (act, list, on, lab) => `<div class="seg2" role="group" aria-label="${lab}">${list.map(([k, l]) => `<button type="button" id="${act}-${k}" data-act="${act}" data-k="${k}" aria-pressed="${k === on}">${l}</button>`).join('')}</div>`;
+    const inp = (k, l, u, ph) => `<label class="pq-o"><span>${l} <small>${u}</small></span><input type="text" inputmode="decimal" id="np-x-${k}" data-nx="${k}" class="hm-in num" maxlength="9" autocomplete="off" placeholder="${ph}" value="${esc(s[k])}"${npBad(s[k]) ? ' aria-invalid="true"' : ''}></label>`;
+    const off = npDb.err ? `<div class="la-al" role="alert">${icon('alert')}<p><b>원료 자료를 받지 못했습니다</b><span>원료 값을 직접 넣는 방법은 그대로 쓸 수 있습니다.</span></p><button type="button" class="btn btn-sm" data-act="np-load">다시 받기</button></div>` : '';
+    return `<section id="np-top" aria-labelledby="np-t">${npTop(c)}</section>
+      <div class="np-2"><div class="hg-side"><section aria-labelledby="np-h">${secT('np-h', '배합비', 'nip', '<button type="button" class="link" data-act="np-ex" id="np-ex">예시로 채워 보기</button>')}<form class="pnl np-f" id="ex-np" autocomplete="off">${off}<p class="np-hd" aria-hidden="true"><span>원료</span><span>넣는 양</span><span>비율</span></p><ul class="np-u">${s.rows.map((r, i) => npRowHtml(r, c, i, s.rows.length)).join('')}</ul>
+        <div class="cb-f"><button type="button" class="btn btn-sm" data-act="np-add"${s.rows.length >= 40 ? ' disabled' : ''}>${icon('plus')}원료 추가</button><button type="button" class="btn btn-sm" data-act="np-own"${s.rows.length >= 40 ? ' disabled' : ''}>${icon('pen')}값 직접 넣기</button><button type="button" class="link" data-act="np-clear">모두 지우기</button><span class="np-sum" id="np-sum">${npSum(c)}</span></div></form></section>
+      <section aria-labelledby="np-s">${secH('np-s', '제품과 1회분')}<div class="pnl pad np-s">${inp('pack', '한 봉지', 'g', '1000')}${inp('serve', '1회분', s.wet ? '가루 g' : 'g', '30')}<div class="pq-o"><span>표에 적는 상태</span>${seg('np-wet', [['0', '파는 그대로'], ['1', '물에 갠 뒤']], s.wet ? '1' : '0', '표에 적는 상태')}</div>${s.wet ? inp('water', '넣는 물', '가루 100g당 g', '150') : ''}<div class="pq-o"><span>하루 기준치 % 칸</span>${seg('np-di', [['1', '넣기'], ['0', '빼기']], s.di ? '1' : '0', '하루 기준치 % 칸')}</div><p class="np-hint">${s.wet ? '물에 개어 먹으라고 적은 제품은 갠 상태로 표시해야 합니다(1.2.8—11). 물이 섞인 만큼 100g당 값이 낮아집니다.' : '포장에 물에 개어 먹으라고 적는 제품이라면 ‘물에 갠 뒤’를 고르세요(1.2.8—11).'}</p></div></section></div>
+      <section class="np-lb" aria-labelledby="np-lh">${secH('np-lh', '영양정보표', `<div class="xt-a"><button type="button" class="btn btn-sm" data-act="np-copy">${icon('copy')}글자</button><button type="button" class="btn btn-sm" data-act="np-png">${icon('download')}그림</button><button type="button" class="btn btn-sm" data-act="np-csv">${icon('download')}CSV</button></div>`)}<div class="pnl" id="np-pn">${npPanel(c)}</div></section></div>
+      <section aria-labelledby="np-m">${secH('np-m', '어느 원료에서 왔나')}<div class="pnl" id="np-mx">${npMx(c)}</div></section><p class="sr" role="status" id="np-st"></p>
+      <footer class="xs"><h2 class="sr">자료 출처</h2><ul><li><span class="stg ${npDb.err ? 's-wait' : 's-done'}"><i aria-hidden="true"></i>${dcOut(NP_SRC, 'FSANZ 원료 1,500종')}</span><span class="sub">${npDb.err ? '지금 열리지 않습니다' : npDb.by ? `${esc(npDb.v)}년 판, 100g당 값` : '받는 중'}</span></li><li><span class="stg s-done"><i aria-hidden="true"></i>${dcOut(NP_STD, '식품기준코드 1.2.8')}</span><span class="sub">2026-04-30 판</span></li><li><span class="stg s-done"><i aria-hidden="true"></i><a class="link" href="#/export/customs/label/AU">라벨에 더 적을 것</a></span><span class="sub">알레르기, 원산지, 날짜</span></li></ul></footer>`;
+  }
+  const npSum = (c) => (c.r ? `합계 <b>${dec1(c.r.g)}g</b>${c.noG.length ? ` · 양이 빈 원료 ${c.noG.length}개` : ''}` : '');
+  // 글자를 치는 동안에는 칸을 두고 결과만 바꿉니다
+  function npOut() {
+    const s = npState(), c = npCalc(); if (!$('#np-top')) return;
+    $('#np-top').innerHTML = npTop(c); $('#np-pn').innerHTML = npPanel(c); $('#np-mx').innerHTML = npMx(c); $('#np-sum').innerHTML = npSum(c);
+    s.rows.forEach((r, i) => { const b = document.getElementById(`np-${r.id}-b`), o = document.getElementById(`np-${r.id}-on`); if (b) b.innerHTML = npShare(c, i); if (o) o.innerHTML = npOwnNote(r); });
+  }
+  /* 원료 찾기: 띄어 쓴 말이 모두 든 원료. 한국어 이름이 있는 것, 이름 앞에서 맞는 것부터 */
+  function npFind(q) {
+    const w = q.toLowerCase().split(/[\s,]+/).filter(Boolean); if (!w.length || !npDb.by) return [];
+    const out = []; npDb.by.forEach((f) => { if (w.every((t) => f.q.includes(t))) { const ko = npKo(f.f); out.push([ko === w[0] ? 0 : ko.startsWith(w[0]) ? 1 : NP_KO[f.f] ? 2 : f.en.toLowerCase().startsWith(w[0]) ? 3 : 4, f]); } });
+    return out.sort((a, b) => a[0] - b[0] || a[1].en.length - b[1].en.length).slice(0, 8).map((v) => v[1]);
+  }
+  const npBox = (i) => i && i.closest('.np-q') && i.closest('.np-q').querySelector('.np-l');
+  function npClose(i) { const l = npBox(i); if (!l) return; l.hidden = true; i.setAttribute('aria-expanded', 'false'); i.removeAttribute('aria-activedescendant'); }
+  function npOpen(i) {
+    const l = npBox(i), q = i.value.trim(), id = i.id.split('-')[1]; if (!l) return; if (!q) { npClose(i); return; }
+    const r = npFind(q);
+    l.innerHTML = r.map((f, n) => `<li role="option" id="np-o${id}-${n}" data-f="${f.f}" aria-selected="${n === 0}"><b>${esc(npKo(f.f) || f.en)}</b>${npKo(f.f) ? `<small lang="en">${esc(f.en)}</small>` : ''}<span>${fmt(Math.round(f.v[0]))}kJ, 나트륨 ${fmt(Math.round(f.v[6]))}mg</span></li>`).join('') || `<li class="np-no" role="presentation">${npDb.by ? `<span>맞는 원료가 없습니다. 영어 이름으로 찾거나 값을 직접 넣으세요.</span><button type="button" class="btn btn-sm" data-act="np-toown" data-id="${id}">‘${esc(q.slice(0, 20))}’ 값 직접 넣기</button>` : npDb.err ? '<span>원료 자료를 받지 못했습니다.</span>' : '<span><span class="spin"></span> 원료 자료를 받는 중</span>'}</li>`;
+    l.hidden = false; i.setAttribute('aria-expanded', 'true'); if (r.length) i.setAttribute('aria-activedescendant', `np-o${id}-0`); else i.removeAttribute('aria-activedescendant');
+  }
+  function npPick(id, f) { const s = npState(), r = s.rows.find((v) => v.id === id); if (!r || !npDb.by.has(f)) return; r.f = f; r.n = ''; r.own = null; s.ex = false; npSave(); exDraw(); const g = document.getElementById(`np-${id}-g`); if (g) { g.focus(); g.select(); } }
+  document.addEventListener('input', (e) => {
+    const t = e.target, d = t.dataset || {}, li = t.closest && t.closest('.np-r'), s = li || d.nx ? npState() : null; if (!s) return;
+    if (li) {
+      const r = s.rows.find((v) => String(v.id) === li.dataset.np); if (!r) return;
+      if (d.o) r.own[d.o] = t.value; else if (d.k === 'g') r.g = t.value; else r.n = t.value;
+      if (d.k === 'q') { npOpen(t); npSave(); return; } s.ex = false;
+    } else s[d.nx] = t.value;
+    if (d.k !== 'n') { if (npBad(t.value)) t.setAttribute('aria-invalid', 'true'); else t.removeAttribute('aria-invalid'); }
+    npSave(); npOut();
+  });
+  document.addEventListener('keydown', (e) => {
+    const i = e.target, l = i.dataset && i.dataset.k === 'q' ? npBox(i) : null; if (!l || e.isComposing) return;
+    const it = [...l.querySelectorAll('[role="option"]')], at = it.findIndex((v) => v.getAttribute('aria-selected') === 'true');
+    if (e.key === 'Escape' && !l.hidden) { e.preventDefault(); e.stopPropagation(); npClose(i); } else if (e.key === 'Enter') { e.preventDefault(); if (!l.hidden && at >= 0) npPick(Number(i.id.split('-')[1]), Number(it[at].dataset.f)); } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && i.value.trim()) {
+      e.preventDefault(); if (l.hidden) { npOpen(i); return; } if (!it.length) return;
+      const n = (at + (e.key === 'ArrowDown' ? 1 : it.length - 1)) % it.length; it.forEach((v, k) => v.setAttribute('aria-selected', k === n)); it[n].scrollIntoView({block: 'nearest'}); i.setAttribute('aria-activedescendant', it[n].id);
+    }
+  });
+  document.addEventListener('mousedown', (e) => { const o = e.target.closest && e.target.closest('.np-l'); if (o) e.preventDefault(); });
+  document.addEventListener('click', (e) => { const o = e.target.closest && e.target.closest('.np-l [role="option"]'); if (o) npPick(Number(o.closest('.np-r').dataset.np), Number(o.dataset.f)); });
+  document.addEventListener('focusin', (e) => { if (e.target.dataset && e.target.dataset.k === 'q' && e.target.closest('.np-r') && e.target.value.trim()) npOpen(e.target); });
+  document.addEventListener('focusout', (e) => { if (e.target.dataset && e.target.dataset.k === 'q' && e.target.closest('.np-r')) npClose(e.target); });
+  // 지어낸 배합. 실제 제품의 배합비를 넣지 마세요(공개 저장소)
+  const NP_EX = {rows: [{f: 4007, g: '700'}, {f: 3988, g: '150'}, {f: 8831, g: '80'}, {f: 8976, g: '35'}, {f: 7879, g: '20'}, {f: 247, g: '10'}, {f: 6618, g: '5'}], serve: '50', pack: '1000', water: '150', wet: false, di: true, ex: true};
+  const npEmpty = () => { const s = npState(); return !s.rows.some((r) => r.f || r.own || r.n.trim() || r.g.trim()); };
+  function npAct(k, d) {
+    const s = npState(), x = exState(), at = s.rows.findIndex((r) => r.id === Number(d.id)); let to = '';
+    if (k === 'np-load') { npLoad(true); exDraw(); return; }
+    if (k === 'np-copy' || k === 'np-png' || k === 'np-csv') { npExport(k); return; }
+    if (k === 'np-add') { const r = npNew(s.seq++); s.rows.push(r); to = `np-${r.id}-n`; }
+    if (k === 'np-own' || k === 'np-toown') { const own = Object.fromEntries(NP_OWN.map(([v]) => [v, ''])), blank = at < 0 ? s.rows.find((r) => !r.f && !r.own && !r.n.trim() && !r.g.trim()) : s.rows[at], r = blank || npNew(s.seq++); if (!blank) s.rows.push(r); r.own = own; s.ex = false; to = `np-${r.id}-${r.n.trim() ? 'pro' : 'n'}`; }
+    if (k === 'np-re') { if (at < 0) return; s.rows[at].n = ''; s.rows[at].f = 0; s.ex = false; to = `np-${s.rows[at].id}-n`; }
+    if (k === 'np-del') { if (at < 0 || s.rows.length < 2) return; s.rows.splice(at, 1); s.ex = false; const n = s.rows[Math.min(at, s.rows.length - 1)]; to = `np-${n.id}-g`; }
+    if (k === 'np-wet') { s.wet = d.k === '1'; to = `np-wet-${d.k}`; }
+    if (k === 'np-di') { s.di = d.k === '1'; to = `np-di-${d.k}`; }
+    if (k === 'np-ex' || k === 'np-clear') {
+      const old = store.get('lkp-nip'), had = !npEmpty() && !s.ex; store.set('lkp-nip', k === 'np-ex' ? JSON.stringify(NP_EX) : ''); x.np = null; npState(); npSave(); to = k === 'np-ex' ? 'np-ex' : `np-${npState().rows[0].id}-n`;
+      toast(k === 'np-ex' ? '지어낸 배합으로 채웠습니다' : '배합비를 지웠습니다', false, had ? {label: '되돌리기', fn: () => { store.set('lkp-nip', old); x.np = null; if (S.page === 'export' && x.nip) exDraw(); }} : undefined);
+    }
+    npSave(); exDraw(); const el = document.getElementById(to); if (el) el.focus({preventScroll: k === 'np-ex'});
+  }
+  const npCredit = () => `Draft calculated from ingredient data${npState().rows.some((r) => r.f) ? `. Ingredient data (C) Food Standards Australia New Zealand ${npDb.v || '2026'}, CC BY 4.0` : ''}. Not a laboratory analysis.`;
+  function npExport(k) {
+    const c = npCalc(), l = npLabel(c); if (!c.r || !c.r.per) { toast(c.r ? '1회분 무게를 넣으면 내보낼 수 있습니다' : '원료와 양을 먼저 넣어 주세요', true); return; }
+    if (c.miss.length) { toast(`${npName(c.miss[0])}의 값이 빠져 있습니다. 채우거나 지운 뒤 내보내세요`, true); return; }
+    const day = P.todayKST(), head = npHead(l), plain = head.map((h) => h.replace(/\u00a0/g, ' ')), body = l.rows.map((v) => [v.en, v.per].concat(l.di ? [v.di] : [], [v.unit]));
+    const top = ['NUTRITION INFORMATION'].concat(l.serves ? [`Servings per package: ${l.serves}`] : [], [`Serving size: ${l.size}`], l.note ? [l.note] : []), foot = (l.di ? [NP_FOOT] : []).concat([npCredit()]);
+    if (k === 'np-copy') { copy(top.concat([plain.join('\t')], body.map((r) => r.join('\t')), foot).join('\n'), '영양정보표를 복사했습니다'); return; }
+    if (k === 'np-csv') { const r = c.r; exDown(top.map((t) => [t]).concat([[], plain], body, [[]], foot.map((t) => [t]), [[], ['원료', '양(g)', '배합비(%)'].concat(P.NIP.map((d) => `${d.ko}에 보탠 몫(%)`))], npState().rows.map((v, i) => ({v, i})).filter((q) => r.w[q.i]).sort((a, b) => r.w[b.i] - r.w[a.i]).map(({v, i}) => [npName(v), npVal(v.g), (100 * r.w[i]).toFixed(2)].concat(r.from[i].map((t) => (100 * t).toFixed(1))))), `au-nip-draft-${day}.csv`); toast('CSV로 내보냈습니다. 배합비가 들어 있으니 밖으로 보낼 때 살펴 주세요'); return; }
+    npPng(top, head, body, l.rows.map((v) => v.sub), foot, `au-nip-draft-${day}.png`);
+  }
+  // 라벨 시안에 붙일 그림(흰 바탕, 검은 글자, 세 배 크기). 배합비는 넣지 않습니다
+  function npPng(top, head, body, sub, foot, name) {
+    const W = head.length === 4 ? 620 : 500, X = 3, pad = 14, cw = head.length === 4 ? [190, 140, 125, 137] : [190, 140, 142], cv = document.createElement('canvas'), g = cv.getContext('2d'), F = (w, s) => { g.font = `${w} ${s}px Arial, Helvetica, sans-serif`; };
+    const wrap = (t, w) => { const o = ['']; t.split(' ').forEach((v) => { const n = (o[o.length - 1] + ' ' + v).trim(); if (g.measureText(n).width > w && o[o.length - 1]) o.push(v); else o[o.length - 1] = n; }); return o; };
+    F(400, 11); const fl = foot.map((t) => wrap(t, W - pad * 2)); F(700, 12); const hl = head.map((t, i) => wrap(t, cw[i] - 8)), hh = Math.max(...hl.map((v) => v.length)) * 15 + 12, th = 30 + (top.length - 1) * 19 + 10, bh = th + hh + body.length * 24 + 6, H = bh + fl.length * 6 + fl.flat().length * 14 + 22;
+    cv.width = W * X; cv.height = H * X; g.scale(X, X); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.fillStyle = '#000'; g.strokeStyle = '#000'; g.textBaseline = 'alphabetic';
+    F(700, 18); g.fillText(top[0], pad, 26); F(400, 13); top.slice(1).forEach((t, i) => g.fillText(t, pad, 46 + i * 19));
+    const line = (y, w) => { g.lineWidth = w; g.beginPath(); g.moveTo(1, y); g.lineTo(W - 1, y); g.stroke(); }, xs = cw.map((_, i) => pad + cw.slice(0, i + 1).reduce((a, b) => a + b, 0));
+    line(th, 1.5); F(700, 12); hl.forEach((v, i) => { g.textAlign = i ? 'right' : 'left'; v.forEach((t, n) => g.fillText(t, i ? xs[i] : pad, th + 18 + n * 15)); }); line(th + hh, 1.5);
+    body.forEach((r, n) => { const y = th + hh + n * 24; if (n && !sub[n]) line(y, 0.5); r.forEach((t, i) => { F(i || sub[n] ? 400 : 700, 13); g.textAlign = i ? 'right' : 'left'; g.fillText(t, i ? xs[i] : pad + (sub[n] ? 12 : 0), y + 17); }); });
+    g.textAlign = 'left'; g.lineWidth = 2; g.strokeRect(1, 1, W - 2, bh); let y = bh + 6; F(400, 11); fl.forEach((v, i) => { g.fillStyle = i === fl.length - 1 ? '#555' : '#000'; v.forEach((t) => { y += 14; g.fillText(t, pad, y); }); y += 6; });
+    cv.toBlob((b) => { if (!b) { toast('그림을 만들지 못했습니다', true); return; } const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast('영양정보표 그림을 저장했습니다'); }, 'image/png');
+  }
+  /* 영양정보표 끝 */
+
   function exDirty(form) { const b = form.querySelector('button[type=submit]'); if (b && form.dataset.exsave !== 'new' && !exState().busy.save) { const on = [...form.querySelectorAll('input')].some((i) => i.value !== i.defaultValue); b.disabled = !on; b.classList.toggle('btn-primary', on); } }
   /* 동작 */
   // 번호 여러 개를 한 번에: 하나씩 조회해 바로 목록에 저장
@@ -5524,6 +5751,7 @@
     if (act === 'bk-open') { bkOpened(); return; } // 링크 기본 동작(새 탭)은 그대로
     if (act === 'bk-vopen') { bkVOpened(); return; }
     if (el.tagName === 'A') return;
+    if (/^np-/.test(act) && S.page === 'export') { npAct(act, el.dataset); return; } // 영양정보표
     if (/^pr-/.test(act) && S.page === 'export') { prAct(act, el.dataset); return; } // 수출 단가
     if (/^(ex|cb)-/.test(act)) { exAct(act, el); return; } // 수출 업무(ex-)와 적재 계산(cb-)
     switch (act) {

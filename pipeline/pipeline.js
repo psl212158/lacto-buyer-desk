@@ -1274,8 +1274,39 @@
     return [...by.values()].filter((r) => isYmd(r.d));
   }
 
+  /* ---------- 영양성분표 계산 (호주·뉴질랜드) ----------
+     셈법: FSANZ 'Calculations in the NPC' (2026). 표시: 식품기준코드 Standard 1.2.8 (2026-04-30 판을 읽음)
+       1.2.8—7(3) 유효숫자 3자리까지, (4)~(6) 아주 적으면 'LESS THAN', 1.2.8—8 하루 기준치, 1.2.8—11 물에 개어 먹는 제품은 갠 상태 기준
+     값 순서는 NIP 와 같음: 열량·단백질·지방·포화지방·탄수화물·당류·나트륨 */
+  const NIP = [
+    {k: 'kj', ko: '열량', en: 'Energy', u: 'kJ', di: 8700}, {k: 'pro', ko: '단백질', en: 'Protein', u: 'g', di: 50}, {k: 'fat', ko: '지방', en: 'Fat, total', u: 'g', di: 70},
+    {k: 'sat', ko: '포화지방', en: '– saturated', u: 'g', di: 24, sub: true}, {k: 'cho', ko: '탄수화물', en: 'Carbohydrate', u: 'g', di: 310}, {k: 'sug', ko: '당류', en: '– sugars', u: 'g', di: 90, sub: true}, {k: 'na', ko: '나트륨', en: 'Sodium', u: 'mg', di: 2300}
+  ];
+  // rows: [{g: 넣은 양(g), v: 100g당 값 7개}], o: {water: 믹스 100g에 넣는 물(g), serve: 1회분에 쓰는 믹스(g), pack: 한 봉지(g)}
+  function nipCalc(rows, o) {
+    const use = rows.map((r) => (r.g > 0 && r.v ? r : null)), g = use.reduce((t, r) => t + (r ? r.g : 0), 0); if (!g) return null;
+    const sum = NIP.map((_, k) => use.reduce((t, r) => t + (r ? r.v[k] * r.g : 0), 0));
+    const water = o.water > 0 ? o.water : 0, thin = 100 / (100 + water), mix = sum.map((v) => v / g), unit = mix.map((v) => v * thin);
+    const serve = o.serve > 0 ? o.serve : 0, pack = o.pack > 0 ? o.pack : 0;
+    return {g, water, mix, unit, per: serve ? mix.map((v) => (v * serve) / 100) : null, serve, made: serve / thin, serves: serve && pack ? pack / serve : 0,
+      w: use.map((r) => (r ? r.g / g : 0)), from: use.map((r) => NIP.map((_, k) => (r && sum[k] ? (r.v[k] * r.g) / sum[k] : 0)))};
+  }
+  // 시험성적서 값(100g당, 모르면 null) → 계산에 쓰는 값 7개. 열량은 Schedule 11 의 계수(단백질·탄수화물 17, 지방 37, 식이섬유 8 kJ/g)로 셈.
+  // 한국 성적서의 탄수화물에는 식이섬유가 들어 있고 호주식 탄수화물(S11—3)은 식이섬유를 뺀 값이라 여기서 뺌
+  function nipOwn(o) {
+    if (['pro', 'fat', 'sat', 'cho', 'sug', 'na'].some((k) => o[k] == null)) return null;
+    const fib = o.fib || 0, cho = Math.max(0, Math.round((o.cho - fib) * 1000) / 1000), v = [17 * o.pro + 37 * o.fat + 17 * cho + 8 * fib, o.pro, o.fat, o.sat, cho, o.sug, o.na];
+    const bad = o.sat > o.fat ? '포화지방이 지방보다 많습니다.' : fib > o.cho ? '식이섬유가 탄수화물보다 많습니다.' : o.sug > cho ? '당류가 식이섬유를 뺀 탄수화물보다 많습니다.' : o.pro + o.fat + o.cho > 100 ? '단백질, 지방, 탄수화물의 합이 100g을 넘습니다.' : '';
+    return {v, bad};
+  }
+  // 표에 적는 글자. 0 은 아니지만 반올림하면 0 이 되는 값은 'LESS THAN'(1.2.8—7(4)~(6))
+  function nipFmt(v, k) {
+    const u = NIP[k].u, sig = v ? Number(Number(v).toPrecision(3)) : 0, n = u === 'g' ? Math.round(sig * 10) / 10 : Math.round(sig);
+    return v > 0 && !n ? `LESS THAN ${u === 'kJ' ? 40 : u === 'mg' ? 5 : 1} ${u}` : `${n} ${u}`;
+  }
+
   const api = {
-    labelRev, labelState, labelAllergens, labelFda, labelFsa,
+    NIP, nipCalc, nipOwn, nipFmt, labelRev, labelState, labelAllergens, labelFda, labelFsa,
     BOXES, PALLETS, PL_GAP, PL_TOP, PL_LCL, packFloor, loadOne, palStack, palMost, palOne, loadPlan, ceil4, PRICE_HOME, priceQuote,
     SALES, SALES_BY, PHASES, ACTIONS, ACTION_BY, PRODUCTS, PRODUCT_BY, PERSON, MAIL, LI, MANAGED, MANUAL_CHECKS, COLD_MAIL, REPLY_SALES,
     PRIORITY, PRIORITY_BY, STAGES, isValid, isUnv, priorityOf, stagesOf, addrKey, applyGmail, fuPick,
