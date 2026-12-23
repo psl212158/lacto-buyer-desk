@@ -5029,7 +5029,7 @@
   const LA_TL = [
     {k: 'HK', n: '홍콩', by: '홍콩 식품안전센터', u: 'https://www.cfs.gov.hk/english/programme/programme_nifl/nlc-intro.html', un: '정부 계산기', same: '숫자, 문구, 줄 순서를 정부 계산기 결과와 맞췄습니다.', law: 'https://www.cfs.gov.hk/english/food_leg/files/nl_technical_guidance_e.pdf'},
     {k: 'TW', n: '대만', by: '대만 식품약물관리서', u: 'https://foodlabel.fda.gov.tw/FdaFrontEndApp/', un: '정부 서식 도구(회원가입)', same: '표 모양, 문구, 반올림을 식약서 예시 서식과 지금 규정에 맞췄습니다.', law: 'https://www.mohw.gov.tw/dl-78107-d363d71f-fd13-42e4-bfcc-5ad5f8ff003f.html', qa: 'https://www.fda.gov.tw/tc/includes/GetFile.ashx?id=f637914260682030864', br: 'https://www.fda.gov.tw/tc/includes/GetFile.ashx?id=f638255606792819690&type=4'},
-    {k: 'SA', n: '사우디', by: '사우디 식약청', u: 'https://www.sfda.gov.sa/en/calculators/foodlabeling-calculator', un: '정부 계산기', same: '문구, 줄 순서, 하루 기준치는 정부 계산기와, 반올림은 GSO 2233 초안의 표와 맞췄습니다.', law: 'https://apps.fas.usda.gov/newgainapi/api/Report/DownloadReportByFileName?fileName=FAIRS+Country+Report+Annual_Riyadh_Saudi+Arabia_SA2025-0013.pdf'},
+    {k: 'SA', n: '사우디', by: '사우디 식약청', u: 'https://www.sfda.gov.sa/en/calculators/foodlabeling-calculator', ar: 'https://www.sfda.gov.sa/ar/calculators/foodlabeling-calculator', un: '정부 계산기', same: '문구, 줄 순서, 하루 기준치는 정부 계산기와, 반올림은 GSO 2233 초안의 표와 맞췄습니다.', law: 'https://apps.fas.usda.gov/newgainapi/api/Report/DownloadReportByFileName?fileName=FAIRS+Country+Report+Annual_Riyadh_Saudi+Arabia_SA2025-0013.pdf'},
     {k: 'AU', n: '호주·뉴질랜드', own: [['영양정보표', '#/export/customs/nip', '배합비를 넣으면 정부 계산기와 같은 표가 나옵니다.', '영양정보표 만들기'], ['원산지 라벨', '#/export/customs/origin', '정부 도구가 만든 원본 PNG와 PDF를 바로 받습니다.', '원산지 라벨 받기']]}
   ];
   const GN_K = Object.keys(P.GOV_F), gnFont = {}, GN_B = ['pro', 'fat', 'sat', 'carb', 'sug', 'na']; // GN_B: 두 칸 이상이 채워 준 값 그대로면 ‘지어낸 예시’·‘배합비로 계산’ 표시를 남김
@@ -5093,7 +5093,20 @@
     if (s.src === 'np') li.push('배합비로 계산한 값입니다. 인쇄하기 전에 시험성적서 값으로 바꾸세요.');
     const top = n.bad.length ? n.bad.map((q) => `<p class="og-need" role="status">${q}</p>`).join('') : blank ? '<p class="og-need gn-i">100g당 값을 넣으면 표가 채워집니다.</p>' : need.length ? `<p class="og-need" role="status"><b>${need.map(gnNm).join(', ')}</b> 값을 넣으면 내려받을 수 있습니다.</p>` : s.src === 'ex' ? '<p class="og-need" role="status"><b>지어낸 예시입니다.</b> 제품의 값으로 바꾸세요.</p>' : '';
     const mm = (v) => Math.round((v * L.scale * 25.4) / 72);
-    return `${top}<div class="og-v gn-v">${P.labelSvg(L, `${t.n} 영양성분표. ${L.text.body.map((r) => `${P.GOV_F[r[0]][0]} ${r.slice(2).join(', ')}`).join('; ')}`)}</div>${li.length ? `<ul class="hp-u gn-n">${li.map((q) => `<li>${q}</li>`).join('')}</ul>` : ''}<p class="la-src">${t.same} 정부가 확인한 문서는 아닙니다. PDF 크기 ${mm(L.W)} × ${mm(L.H)}mm. ${dcOut(t.u, t.un)}</p>`;
+    return `${top}<div class="og-v gn-v">${P.labelSvg(L, `${t.n} 영양성분표. ${L.text.body.map((r) => `${P.GOV_F[r[0]][0]} ${r.slice(2).join(', ')}`).join('; ')}`)}</div>${li.length ? `<ul class="hp-u gn-n">${li.map((q) => `<li>${q}</li>`).join('')}</ul>` : ''}<p class="la-src">${t.same} 정부가 확인한 문서는 아닙니다. PDF 크기 ${mm(L.W)} × ${mm(L.H)}mm. ${dcOut(t.ar || t.u, t.un)}</p>`;
+  }
+  /* 정부 계산기에 옮겨 적기: 정부 화면의 칸 순서대로. 값을 누르면 복사됨. 대만 도구는 회원만 열 수 있어 칸을 확인하지 못해 넣지 않음 */
+  const GN_IN = {name: ['원료 이름', '아무 이름이나'], amt: ['원료 양', ''], no: ['제품 번호', '표에는 나오지 않음'], serves: ['한 봉지의 횟수', ''], serve: ['1회분', ''], per: ['기준량', ''], lang: ['언어', ''], lin: ['모양', ''], nrv: ['하루 기준치 %', ''], round: ['반올림', '']};
+  function gnTr(c) {
+    const {k, s, n, o, need} = c, bad = n.bad.length || GN_K.concat('serve', 'pack').some((q) => npBad(q === 'serve' || q === 'pack' ? s[q] : s.v[q]));
+    if (need.length || bad) return `<p class="nil">${gnBlank(s) ? '값을 넣으면' : bad ? '잘못 넣은 값을 고치면' : `<b>${need.map(gnNm).join(', ')}</b> 값까지 넣으면`} 정부 계산기의 칸 순서대로 여기에 정리됩니다.</p>`;
+    const g = P.govSteps(n, o), all = g.put.concat(g.set), nm = (r) => (GN_IN[r.k] || [P.GOV_F[r.k][0], ''])[0], kbd = (t) => `<b class="gn-bt" lang="en">${t}</b>`, unit = (r) => (r.k === 'serve' || r.k === 'amt' ? 'g' : P.GOV_F[r.k] ? P.GOV_F[r.k][1] : '');
+    const li = (r, i, no) => { const w = (GN_IN[r.k] || [])[1]; return `<li>${no ? `<i class="gn-no" aria-hidden="true">${i + 1}</i>` : ''}<div><b>${nm(r)}</b><small>${r.ar ? `<span lang="ar" dir="rtl">${r.ar}</span>` : r.pick ? '' : `<span lang="en">${r.en}</span>`}${w ? `${r.pick ? '' : ' · '}${w}` : ''}</small></div>${r.pick ? `<span class="gn-pk" lang="en">${r.en}</span>` : `<button type="button" class="gn-cp${r.fix ? ' fx' : ''}" id="gn-cp-${r.k}" data-act="gn-cp" data-k="${r.k}" data-v="${esc(r.t)}" aria-label="${nm(r)} ${r.fix ? `${esc(r.v)} 대신 ` : ''}${esc(r.t)} 복사">${r.fix ? `<s>${esc(r.v)}</s>` : ''}<span>${esc(r.t)}</span><small>${unit(r)}</small>${icon('copy')}</button>`}</li>`; };
+    const ol = (l, no) => `<ol class="gn-ls${no ? ' tw' : ''}">${l.map((r, i) => li(r, i, no)).join('')}</ol>`, st = (i, t, h) => `<li><h3><i class="dq-n">${i}</i>${t}</h3>${h}</li>`, fix = all.filter((r) => r.fix), zero = fix.filter((r) => Number(r.t) === 0);
+    const al = !fix.length ? '' : `<div class="la-al" role="status">${icon('alert')}<p>${k === 'HK' ? '<b>정부 계산기는 1회분을 0.1g 단위까지만 받습니다</b><span>1회분당 값이 이 화면의 표와 조금 다를 수 있습니다.</span>' : `<b>사우디 정부 계산기는 소수를 받지 않습니다</b><span>주황색 칸은 정수로 바꾼 값이라 정부 표의 숫자가 이 화면의 표와 달라집니다.${zero.length ? ` ${zero.map((r) => `${nm(r)} ${esc(r.v)}${unit(r)}`).join(', ')}은 0으로 나옵니다.` : ''} 쓰기 전에 수입회사에 확인하세요.</span>`}</p></div>`;
+    const ex = s.src === 'ex' ? '<p class="og-need" role="status"><b>지어낸 예시입니다.</b> 제품의 값으로 바꾼 뒤 옮겨 적으세요.</p>' : '';
+    if (k === 'HK') return `${ex}${al}<ol class="gn-st">${st(1, '영양소 고르기', `<p>약관에 동의하면 새 창이 열립니다.</p><p>${g.fib ? '<b lang="en">Dietary Fibre (g)</b>를 더 고르고, 나머지는 그대로 둡니다.' : '처음에 골라져 있는 그대로 둡니다.'}</p><p>${kbd('Submit')} ${kbd('Confirm')}</p>`)}${st(2, '값 넣기', `<p>${kbd('Add Ingredient(s)')}를 누르고 100g당 값을 넣습니다.</p>${ol(g.put)}<p>${kbd('Submit')} ${kbd('Next Step')}</p>`)}${st(3, '표 모양 고르기', `${ol(g.set)}<p>${kbd('To View')}를 누르면 표가 새 창에 나옵니다. Ctrl+P에서 PDF로 저장합니다.</p>`)}</ol>`;
+    return `${ex}${al}<ol class="gn-st sa">${st(1, '값 넣기', `<p>아랍어 화면이라 오른쪽 위부터 왼쪽으로 채웁니다. 영양소마다 옆에 있는 회색 칸(기준치)은 비워 둡니다.</p>${ol(g.put, true)}`)}${st(2, '표 만들기', `<p>아래쪽 초록색 <b class="gn-bt" lang="ar">احسب</b> (계산) 단추를 누르면 표가 그 밑에 나옵니다. 표는 화면 캡처(Win+Shift+S)로 저장합니다.</p><p>영어 화면에서 만들면 표에 영어가 섞여 나오니 아랍어 화면을 쓰세요.</p>`)}</ol>`;
   }
   function laToolHtml(k) {
     const t = LA_TL.find((q) => q.k === k) || LA_TL[0], pick = `<div class="seg2" role="group" aria-label="나라 고르기">${LA_TL.map((q) => `<button type="button" id="ex-la-tl-${q.k}" data-act="ex-la-tl" data-k="${q.k}" aria-pressed="${q === t}">${q.n}</button>`).join('')}</div>`, top = `<div class="gn-top">${pick}</div>`;
@@ -5102,11 +5115,11 @@
     const c = gnNow(t.k), np = gnNp(), b = (a, l, i) => `<button type="button" class="btn btn-sm" data-act="gn-${a}">${icon(i || 'download')}${l}</button>`;
     return `${top}<div class="np-2 gn"><div class="hg-side"><section aria-labelledby="gn-h">${secH('gn-h', '100g당 값', `<span class="gn-a">${np ? '<button type="button" class="link" data-act="gn-np">배합비에서 가져오기</button>' : ''}<button type="button" class="link" data-act="gn-ex" id="gn-ex">예시로 채워 보기</button><button type="button" class="link" data-act="gn-clear" id="gn-clear">모두 지우기</button></span>`)}<form class="pnl" id="ex-gn" autocomplete="off"><ul class="gn-u">${gnForm(c)}</ul></form></section>
       <section aria-labelledby="gn-s">${secH('gn-s', '제품과 표 모양')}<div class="pnl pad np-s">${gnOpts(c)}</div></section></div>
-      <section class="np-lb" aria-labelledby="gn-lh">${secT('gn-lh', `${t.n} 영양성분표`, 'gn' + t.k, `<div class="xt-a">${b('copy', '글자', 'copy')}${b('png', 'PNG')}${b('pdf', 'PDF')}</div>`)}<div class="pnl" id="gn-pv">${gnPane(c)}</div></section></div>`;
+      <section class="np-lb" aria-labelledby="gn-lh">${secT('gn-lh', `${t.n} 영양성분표`, 'gn' + t.k, `<div class="xt-a">${b('copy', '글자', 'copy')}${b('png', 'PNG')}${b('pdf', 'PDF')}</div>`)}<div class="pnl" id="gn-pv">${gnPane(c)}</div></section></div>${t.k === 'TW' ? '' : `<section class="gn-tr" aria-labelledby="gn-th">${secH('gn-th', '정부 계산기에 옮겨 적기', `<span class="gn-a">${dcOut(t.ar || t.u, `${t.n} 계산기 열기`)}</span>`)}<div class="pnl" id="gn-tr">${gnTr(c)}</div></section>`}`;
   }
   // 글자를 치는 동안에는 칸을 두고 표만 바꿉니다
   function gnOut() {
-    const v = $('#gn-pv'); if (!v) return; const c = gnNow(exState().tl), i = document.getElementById('gn-kcal'); v.innerHTML = gnPane(c); if (i) i.placeholder = c.n.auto ? String(Math.round(c.n.x.kcal)) : '자동';
+    const v = $('#gn-pv'); if (!v) return; const c = gnNow(exState().tl), i = document.getElementById('gn-kcal'); v.innerHTML = gnPane(c); const r = $('#gn-tr'); if (r) r.innerHTML = gnTr(c); if (i) i.placeholder = c.n.auto ? String(Math.round(c.n.x.kcal)) : '자동';
   }
   document.addEventListener('input', (e) => {
     const t = e.target, q = t.dataset && t.dataset.gn; if (!q) return; const s = gnState(); if (q === 'serve' || q === 'pack') s[q] = t.value; else s.v[q] = t.value;
@@ -5117,6 +5130,7 @@
     const s = gnState(), k = exState().tl; let to = '';
     if (a === 'gn-load') { gnLoad(true); gnOut(); return; }
     if (/^gn-(copy|png|pdf)$/.test(a)) { gnExport(a.slice(3)); return; }
+    if (a === 'gn-cp') { const b = document.getElementById('gn-cp-' + d.k); copy(d.v, `${(GN_IN[d.k] || P.GOV_F[d.k])[0]} ${d.v} 복사했습니다`); if (b) b.classList.add('on'); return; }
     if (a === 'gn-cb') { s.cb = d.v === 'a' ? 'a' : 't'; to = 'gn-cb-' + s.cb; }
     if (a === 'gn-o') { if (d.k === 'fb') s.fb = d.v === '1'; else if (GN_O[k] && GN_O[k][d.k]) s[k][d.k] = d.v; to = `gn-o-${d.k}-${d.v}`; }
     if (a === 'gn-ex' || a === 'gn-np' || a === 'gn-clear') {

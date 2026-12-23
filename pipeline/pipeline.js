@@ -1362,7 +1362,7 @@
   const GOV_F = {kcal: ['열량', 'kcal'], pro: ['단백질', 'g'], fat: ['지방', 'g'], sat: ['포화지방', 'g'], trans: ['트랜스지방', 'g'], chol: ['콜레스테롤', 'mg'], carb: ['탄수화물', 'g'], fib: ['식이섬유', 'g'], sug: ['당류', 'g'], add: ['첨가당', 'g'], na: ['나트륨', 'mg']};
   const GOV = {
     HK: {row: ['kcal', 'pro', 'fat', 'sat', 'trans', 'carb', 'sug', 'fib', 'na'], sub: ['sat', 'trans', 'sug'], zero: {kcal: 4, pro: 0.5, fat: 0.5, sat: 0.5, trans: 0.3, carb: 0.5, sug: 0.5, fib: 1, na: 5}, dv: {kcal: 2000, pro: 60, fat: 60, sat: 20, carb: 300, fib: 25, na: 2000},
-      n: {kcal: ['Energy', '能量'], pro: ['Protein', '蛋白質'], fat: ['Fat, Total', '脂肪總量'], sat: ['Saturated fatty acids', '飽和脂肪酸'], trans: ['Trans fatty acids', '反式脂肪酸'], carb: ['Carbohydrates', '碳水化合物'], sug: ['Sugars', '糖'], fib: ['Dietary fibre', '膳食纖維'], na: ['Sodium', '鈉']}, u: {kcal: ['kcal', '千卡'], g: ['g', '克'], mg: ['mg', '毫克']}},
+      n: {kcal: ['Energy', '能量'], pro: ['Protein', '蛋白質'], fat: ['Fat, Total', '脂肪總量'], sat: ['Saturated fatty acids', '飽和脂肪酸'], trans: ['Trans fatty acids', '反式脂肪酸'], carb: ['Carbohydrates', '碳水化合物'], sug: ['Sugars', '糖'], fib: ['Dietary Fibre', '膳食纖維'], na: ['Sodium', '鈉']}, u: {kcal: ['kcal', '千卡'], g: ['g', '克'], mg: ['mg', '毫克']}},
     TW: {row: ['kcal', 'pro', 'fat', 'sat', 'trans', 'carb', 'sug', 'fib', 'na'], sub: ['sat', 'trans', 'sug', 'fib'], zero: {kcal: 4, pro: 0.5, fat: 0.5, sat: 0.1, trans: 0.3, carb: 0.5, sug: 0.5, na: 5}, dv: {kcal: 2000, pro: 60, fat: 60, sat: 18, carb: 300, fib: 25, na: 2000},
       n: {kcal: ['熱量'], pro: ['蛋白質'], fat: ['脂肪'], sat: ['飽和脂肪'], trans: ['反式脂肪'], carb: ['碳水化合物'], sug: ['糖'], fib: ['膳食纖維'], na: ['鈉']}, u: {kcal: ['大卡'], g: ['公克'], mg: ['毫克']}},
     SA: {row: ['kcal', 'fat', 'sat', 'trans', 'chol', 'na', 'carb', 'fib', 'sug', 'add', 'pro'], sub: ['sat', 'trans', 'fib', 'sug', 'add'], zero: {}, dv: {kcal: 2000, pro: 50, fat: 70, sat: 20, chol: 300, carb: 260, fib: 28, sug: 90, add: 50, na: 2400},
@@ -1410,6 +1410,23 @@
     if ((v.pro || 0) + (v.fat || 0) + (tot != null ? tot : v.carb || 0) > 100.5) bad.push('단백질, 지방, 탄수화물의 합이 100g을 넘습니다.');
     if (serve && pack && serve > pack) bad.push('1회분이 한 봉지보다 많습니다.');
     return {k, x, need, bad, auto, serve, pack, serves, rows: rows.map((q) => ({k: q, sub: g.sub.includes(q), z: !!z[q] && x[q] > 0, a: amt(q, 100), s: serve ? amt(q, serve) : null, pa: pct(q, 100), ps: serve ? pct(q, serve) : null}))};
+  }
+  // 정부 계산기의 칸 이름과 순서(2026-12-24 에 두 화면에서 확인). 홍콩은 GOV.HK.row 와 순서가 같고, 사우디는 아랍어 화면의 이름(영어 화면도 순서가 같지만 표에 영어 단위와 문구가 섞여 나와 쓰지 않음)
+  const GOV_IN = {
+    HK: {kcal: 'Energy (kcal)', pro: 'Protein (g)', fat: 'Fat, Total (g)', sat: 'Saturated fatty acids (g)', trans: 'Trans fatty acids (g)', carb: 'Carbohydrates (g)', sug: 'Sugars (g)', fib: 'Dietary Fibre (g)', na: 'Sodium (mg)'},
+    SA: [['kcal', 'Calories', 'السعرات الحرارية'], ['pro', 'Protein', 'البروتين'], ['fat', 'Fats', 'الدهون'], ['sat', 'Saturated fatty acids', 'الاحماض الدهنية المشبعة'], ['chol', 'Cholesterol', 'الكوليسترول'], ['carb', 'Carbohydrates', 'الكربوهيدرات'], ['fib', 'Fiber', 'الألياف'], ['sug', 'Total sugars', 'مجموع السكريات'], ['add', 'Added sugar', 'السكر المضاف'], ['na', 'Sodium', 'الصوديوم'], ['trans', 'Trans Fats', 'دهون متحولة']]
+  };
+  // 정부 계산기에 옮겨 적을 값. put: 써 넣는 칸, set: 고르는 칸. v 는 우리 값이고 t 는 그 칸에 쓸 값(계산기가 받는 자리로 맞춤). v 와 t 가 다르면 fix
+  // 홍콩은 반올림을 계산기가 하므로 넣은 값 그대로, 사우디는 넣은 수가 그대로 찍히고 정수만 받으므로 표에 찍힌 값을 정수로
+  function govSteps(n, o) {
+    const row = (k, en, v, t, x) => Object.assign({k, en, v: String(v), t: String(t), fix: String(v) !== String(t)}, x), pick = (k, en, x) => Object.assign({k, en, pick: true}, x);
+    if (n.k === 'HK') {
+      const one = n.serves === 1, by = one ? 'Per Package' : 'Per Serving', c1 = o.col !== '3', c2 = o.lin ? o.col === '3' : o.col === '2' || o.col === '3', d1 = (q) => Math.round(q * 10) / 10;
+      const set = [pick('lang', {B: 'Both', E: 'English', C: 'Chinese'}[o.lang || 'B']), pick('lin', o.lin ? 'Linear Format' : 'Tabular Format')].concat(c1 ? [pick('per', 'Per 100g')] : [], c2 ? [pick('per', by)] : [], o.nrv && !o.lin ? [pick('nrv', '%Chinese NRV ' + (c2 ? by : 'Per 100g'))] : [], c2 ? [row('serves', 'Serving(s) Per Package', n.serves, n.serves), row('serve', 'Serving Size (g)', n.serve, d1(n.serve))] : [], [pick('round', 'To view in Rounded format')]);
+      return {fib: n.rows.some((r) => r.k === 'fib'), put: [row('name', 'Ingredient Name', 'Product', 'Product'), row('amt', 'Ingredient Amount (g)', 100, 100)].concat(n.rows.map((r) => row(r.k, GOV_IN.HK[r.k], n.x[r.k], n.x[r.k]))), set};
+    }
+    const a = Object.fromEntries(n.rows.map((r) => [r.k, r.a]));
+    return {put: [row('no', 'Product reference number', 1, 1, {ar: 'الرقم المرجعي للمنتج'}), row('serves', 'Servings per container', n.serves, Math.floor(n.serves), {ar: 'عدد الحصص في العبوة'}), row('serve', 'Serving size', n.serve, Math.round(n.serve), {ar: 'حجم الحصة'}), pick('per', '100g', {ar: 'الكمية لكل', at: 'Amount per'})].concat(GOV_IN.SA.map(([k, en, ar]) => row(k, en, a[k], Math.round(Number(a[k])), {ar}))), set: []};
   }
   // 표에 찍히는 글자. head: 위 줄, cols: 칸 이름(줄 나눔), body: [영양소, 이름, 칸 값…], foot: 아래 글
   function govText(n, o) {
@@ -1527,7 +1544,7 @@
   }
 
   const api = {
-    NIP, nipCalc, nipOwn, nipFmt, npcBackup, nipLabel, labelSvg, labelPdf, GOV, GOV_F, govNums, govText, govLabel, ORIGIN, originForms, originPct, originBar, originText, originLabel, originGov, ORIGIN_GOV, labelRev, labelState, labelAllergens, labelFda, labelFsa,
+    NIP, nipCalc, nipOwn, nipFmt, npcBackup, nipLabel, labelSvg, labelPdf, GOV, GOV_F, govNums, govSteps, govText, govLabel, ORIGIN, originForms, originPct, originBar, originText, originLabel, originGov, ORIGIN_GOV, labelRev, labelState, labelAllergens, labelFda, labelFsa,
     BOXES, PALLETS, PL_GAP, PL_TOP, PL_LCL, packFloor, loadOne, palStack, palMost, palOne, loadPlan, ceil4, PRICE_HOME, priceQuote,
     SALES, SALES_BY, PHASES, ACTIONS, ACTION_BY, PRODUCTS, PRODUCT_BY, PERSON, MAIL, LI, MANAGED, MANUAL_CHECKS, COLD_MAIL, REPLY_SALES,
     PRIORITY, PRIORITY_BY, STAGES, isValid, isUnv, priorityOf, stagesOf, addrKey, applyGmail, fuPick,
