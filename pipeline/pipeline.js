@@ -1357,7 +1357,7 @@
   /* ---------- 홍콩·대만·사우디 영양성분표 (#/export/customs/label/tools) ----------
      HK: 식품안전센터 Nutrition Label Calculator 와 같은 반올림(toFixed2), 0 처리, 문구, 표 모양. 2026-12-23 도구 결과와 대조
      TW: 包裝食品營養標示應遵行事項(2022-06-23 개정, 2024-07-01 시행)의 0 표시 조건(附表二), 반올림(9점), 양식 1·2
-     SA: 식약청 Food Labeling Calculator 와 같은 하루 기준치(나눠서 반올림)와 문구, 순서. 넣은 값은 g 소수 첫째 자리, kcal·mg 정수로 맞춤
+     SA: 식약청 Food Labeling Calculator 와 같은 하루 기준치(나눠서 반올림)와 문구, 순서. 계산기는 넣은 수를 그대로 찍으므로 값은 GSO 2233 표 5 로 맞춤(WTO 에 통보된 최종 초안과 2024 초안의 표 5 가 같음)
      v: 100g당 {kcal, pro, fat, sat, trans, chol, carb, fib, sug, add, na}, 비었으면 null. o: {cb: 'a' 이면 carb 가 식이섬유를 뺀 값, serve, pack, fb: 식이섬유 줄} */
   const GOV_F = {kcal: ['열량', 'kcal'], pro: ['단백질', 'g'], fat: ['지방', 'g'], sat: ['포화지방', 'g'], trans: ['트랜스지방', 'g'], chol: ['콜레스테롤', 'mg'], carb: ['탄수화물', 'g'], fib: ['식이섬유', 'g'], sug: ['당류', 'g'], add: ['첨가당', 'g'], na: ['나트륨', 'mg']};
   const GOV = {
@@ -1372,13 +1372,15 @@
   // CFS 의 toFixed2: 소수를 d 자리에서 자르고 다음 숫자가 5 이상이면 올림(7.249999 → 7.2)
   const gvCut = (n, d) => { const [a, b = ''] = (/e/.test(String(n)) ? n.toFixed(12) : String(n)).split('.'), m = 10 ** d; return ((Number(a) * m + Number(b.padEnd(d, '0').slice(0, d) || 0) + (Number(b[d] || 0) >= 5 ? 1 : 0)) / m).toFixed(d); };
   const gvR3 = (n) => Math.round(n * 1000) / 1000;
+  // GSO 2233 표 5: 10g 이상은 정수, 그 아래는 0.1g. 나트륨은 1g 이상 0.1g, 그 아래 0.01g 단위. 콜레스테롤은 표에 없어 정수로
+  const gvSa = (q, n) => (q === 'kcal' || q === 'chol' ? Math.round(n) : q === 'na' ? (n >= 1000 ? Math.round(n / 100) * 100 : Math.round(n / 10) * 10) : n >= 10 ? Math.round(n) : Number(gvCut(n, 1)));
   function govNums(k, v, o) {
     const g = GOV[k], has = (q) => v[q] != null, r3 = (q) => (has(q) ? gvR3(v[q]) : null), fib = r3('fib'), net = o.cb === 'a';
     const av = !has('carb') ? null : net ? r3('carb') : fib == null ? null : Math.max(0, gvR3(v.carb - fib)), tot = !has('carb') ? null : !net ? r3('carb') : fib == null ? null : gvR3(v.carb + fib);
     const x = {kcal: r3('kcal'), pro: r3('pro'), fat: r3('fat'), sat: r3('sat'), trans: r3('trans'), chol: r3('chol'), carb: k === 'HK' ? av : tot, fib, sug: r3('sug'), add: r3('add'), na: r3('na')};
-    const rows = g.row.filter((q) => q !== 'fib' || k === 'SA' || o.fb), auto = x.kcal == null && x.pro != null && x.fat != null && x.carb != null && (k !== 'SA' || av != null) && !(k === 'TW' && o.fb && fib == null);
-    // 열량을 비우면: 홍콩·사우디는 식이섬유를 뺀 탄수화물 4, 대만은 탄수화물 4(식이섬유를 적으면 그만큼 2)
-    if (auto) x.kcal = gvR3(4 * x.pro + 9 * x.fat + (k === 'TW' ? 4 * x.carb - (o.fb ? 2 * fib : 0) : 4 * av));
+    const rows = g.row.filter((q) => q !== 'fib' || k === 'SA' || o.fb), auto = x.kcal == null && x.pro != null && x.fat != null && x.carb != null && !(k === 'TW' && o.fb && fib == null);
+    // 열량을 비우면: 홍콩은 식이섬유를 뺀 탄수화물 4, 대만은 탄수화물 4(식이섬유를 적으면 그만큼 2), 사우디는 탄수화물 4(GSO 2233 표 1. 식이섬유 값이 따로 없고 표 2 예시의 230kcal 도 이 셈과 맞음)
+    if (auto) x.kcal = gvR3(4 * x.pro + 9 * x.fat + 4 * x.carb - (k === 'TW' && o.fb ? 2 * fib : 0));
     const need = rows.filter((q) => x[q] == null && q !== 'kcal' && !(q === 'carb' && has('carb'))); if (x.carb == null && has('carb') && !need.includes('fib')) need.push('fib');
     if (x.kcal == null && !need.length) need.push('kcal');
     const serve = o.serve > 0 ? o.serve : 0, pack = o.pack > 0 ? o.pack : 0, serves = serve && pack ? Math.floor(gvR3(pack / serve) * 10 + 1e-6) / 10 : 0, z = {}, m = Math.max(1, serve / 100), le = (q) => x[q] != null && gvR3(x[q] * m) <= g.zero[q];
@@ -1387,12 +1389,15 @@
       z.sat = le('sat'); z.trans = le('trans') || (x.fat != null && gvR3(x.fat * m) <= 1); z.sug = le('sug'); z.pro = le('pro'); z.na = le('na'); z.fat = le('fat') && z.sat && z.trans; z.carb = le('carb') && z.sug && !(o.fb && fib > 0);
       z.kcal = le('kcal') && z.pro && z.fat && z.sat && z.trans && z.carb && z.sug;
     }
+    if (k === 'SA') {
+      const lo = (q, m0) => x[q] != null && x[q] <= m0; z.sat = lo('sat', 0.1); z.trans = lo('trans', 0.1); z.add = lo('add', 0.5); z.fib = lo('fib', 0.5); z.pro = lo('pro', 0.5); z.na = lo('na', 5); z.sug = lo('sug', 0.5) && z.add; z.fat = lo('fat', 0.5) && z.sat && z.trans; z.carb = lo('carb', 0.5) && z.sug && z.fib;
+    }
     const int = (q) => q === 'kcal' || q === 'na' || q === 'chol', two = (n) => { const a = Number(gvCut(gvR3(n), 1)); return String(a || !(n > 0) ? a : Number(gvCut(n, 2))); };
     const amt = (q, w) => {
       if (x[q] == null) return null; const n = (x[q] / 100) * w;
       if (k === 'HK') return z[q] ? (int(q) ? '0' : '0.0') : int(q) ? String(Math.round(n)) : gvCut(n, 1);
       if (k === 'TW') return z[q] ? '0' : two(n);
-      return String(int(q) ? Math.round(gvR3(n)) : Number(gvCut(gvR3(n), 1)));
+      return z[q] ? '0' : String(gvSa(q, gvR3(n)));
     };
     const pct = (q, w) => {
       if (x[q] == null) return null; if (!g.dv[q]) return ''; if (z[q]) return '0'; const n = (x[q] / 100) * w;
@@ -1452,7 +1457,7 @@
       W = Math.ceil(Math.max(sum, p.w(T.title, 19.2, 1) + 40, ...T.head.map((s) => p.w(s, z, 1) + 10)) + 20); const ex = W - 20 - sum, rx = cw.map((_, i) => 10 + c0 + ex + cw.slice(0, i + 1).reduce((a, b) => a + b, 0) - 10);
       p.t(T.title, W / 2, 26, 19.2, {b: 1, a: 'c', c: GV_TEAL}); at.title = 20; p.box(0, 38, W, 5); y = 43;
       if (T.head.length) { T.head.forEach((s, i) => p.t(s, 10, y + 21 + i * 23, z, {b: 1, c: GV_GREY})); at.head = y + 28; y += 56; p.box(0, y, W, 2); y += 2; }
-      y += 4; const hn = Math.max(...T.cols.map((c) => c.length)); T.cols.forEach((c, i) => c.forEach((s, j) => p.t(s, rx[i], y + 18 + j * 23, z, {a: 'r', c: GV_GREY}))); at.cols = y + (hn * 23) / 2; at.colx = rx; y += hn * 23 + 4; p.box(10, y, W - 20, 1); y += 1;
+      y += 2; const hn = Math.max(...T.cols.map((c) => c.length)); T.cols.forEach((c, i) => c.forEach((s, j) => p.t(s, rx[i], y + 19 + j * 23, z, {a: 'r', c: GV_GREY}))); at.cols = y + (hn * 23) / 2; at.colx = rx; y += hn * 23 + 2; p.box(10, y, W - 20, 1); y += 1;
       T.body.forEach((r, i) => { p.t(r[1], 20 + ind(r), y + 19, z, {c: GV_GREY}); r.slice(2).forEach((s, j) => p.t(s, rx[j], y + 19, z, {a: 'r', c: GV_GREY})); at[r[0]] = y + 13.5; y += 27; if (!(T.body[i + 1] && ind(T.body[i + 1]))) { p.box(10, y, W - 20, 1); y += 1; } });
       y += 33; frame(1, y); return done(0.5);
     }
@@ -1462,11 +1467,11 @@
       wrap(s, W - 2 * X, z, true).forEach((q, i) => { y += 21; if (!i) at.head = y - 5; p.t(q.join(''), X, y, z); }); at.body = y - 26; y += 11; frame(1, y); const L = done(0.5); L.line = s; return L;
     }
     if (n.k === 'TW') {
-      const z = 16, ind = (r) => (GOV.TW.sub.includes(r[0]) ? 16 : 0), c0 = Math.max(...T.body.map((r) => p.w(r[1], z) + ind(r))) + 30, cw = T.cols.map((c, i) => Math.max(p.w(c[0], z), ...T.body.map((r) => p.w(r[i + 2], z))) + 22);
-      W = Math.ceil(Math.max(280, c0 + cw[0] + cw[1] + 12)); const rx = [W - 12 - cw[1], W - 12];
-      [...T.title].forEach((c, i) => p.t(c, W / 2 + (i - 1.5) * 25, 26, 18, {b: 1, a: 'c'})); at.title = 20; p.box(0, 37, W, 1); T.head.forEach((s, i) => p.t(s, 12, 59 + i * 23, z)); at.head = 65; p.box(0, 92, W, 1);
-      T.cols.forEach((c, i) => p.t(c[0], rx[i], 114, z, {a: 'r'})); at.cols = 108; p.box(0, 123, W, 1); y = 127; T.body.forEach((r) => { p.t(r[1], 12 + ind(r), y + 18, z); p.t(r[2], rx[0], y + 18, z, {a: 'r'}); p.t(r[3], rx[1], y + 18, z, {a: 'r'}); at[r[0]] = y + 12.5; y += 25; });
-      y += 5; frame(1.5, y); if (T.foot.length) { y += 4; T.foot.forEach((s, i) => wrap(s, W - 4, 13, true).forEach((q) => { y += 18; if (!i) at.foot = y - 4; p.t(q.join(''), 2, y, 13); })); y += 6; } return done(0.5);
+      const z = 16, ind = (r) => (GOV.TW.sub.includes(r[0]) ? 16 : 0), c0 = Math.max(...T.body.map((r) => p.w(r[1], z) + ind(r))) + 30, cw = T.cols.map((c, i) => Math.max(p.w(c[0], z), ...T.body.map((r) => p.w(r[i + 2], z))) + 24);
+      W = Math.ceil(Math.max(300, c0 + cw[0] + cw[1])); const rest = (W - c0 - cw[0] - cw[1]) / 2, rx = [c0 + rest / 2 + cw[0] / 2, W - rest / 2 - cw[1] / 2];
+      [...T.title].forEach((c, i) => p.t(c, W / 2 + (i - 1.5) * 26, 25, 17, {a: 'c'})); at.title = 20; p.box(0, 37, W, 1); T.head.forEach((s, i) => p.t(s, 12, 59 + i * 23, z)); at.head = 65; p.box(0, 92, W, 1);
+      T.cols.forEach((c, i) => p.t(c[0], rx[i], 114, z, {a: 'c'})); at.cols = 108; p.box(0, 123, W, 1); y = 127; T.body.forEach((r) => { p.t(r[1], 12 + ind(r), y + 18, z); p.t(r[2], rx[0], y + 18, z, {a: 'c'}); p.t(r[3], rx[1], y + 18, z, {a: 'c'}); at[r[0]] = y + 12.5; y += 25; });
+      y += 5; frame(1, y); if (T.foot.length) { y += 4; T.foot.forEach((s, i) => wrap(s, W - 4, 13, true).forEach((q) => { y += 18; if (!i) at.foot = y - 4; p.t(q.join(''), 2, y, 13); })); y += 6; } return done(0.5);
     }
     // 사우디: 오른쪽에서 왼쪽으로. o.tall 이면 정부 도구 화면과 같은 줄 간격
     W = 350; const tall = !!o.tall, h = tall ? 47 : 25, z = 12, R = W - 6, X = 6, dn = (q) => (tall ? q[1] : q[0]), cal = T.body[0]; let q = dn([37, 42]);

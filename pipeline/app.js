@@ -5028,8 +5028,8 @@
      LA_TL: 정부 도구와 규정 주소. 홍콩·사우디는 도구가 낸 결과와, 대만은 가입해야 열리는 도구 대신 규정과 문답집의 서식과 맞춤(2026-12-23) */
   const LA_TL = [
     {k: 'HK', n: '홍콩', by: '홍콩 식품안전센터', u: 'https://www.cfs.gov.hk/english/programme/programme_nifl/nlc-intro.html', un: '정부 계산기', same: '숫자, 문구, 줄 순서를 정부 계산기 결과와 맞췄습니다.', law: 'https://www.cfs.gov.hk/english/food_leg/files/nl_technical_guidance_e.pdf'},
-    {k: 'TW', n: '대만', by: '대만 식품약물관리서', u: 'https://foodlabel.fda.gov.tw/FdaFrontEndApp/', un: '정부 서식 도구(회원가입)', same: '문구, 줄 순서, 반올림을 지금 규정의 서식과 맞췄습니다.', law: 'https://www.mohw.gov.tw/dl-78107-d363d71f-fd13-42e4-bfcc-5ad5f8ff003f.html', qa: 'https://www.fda.gov.tw/tc/includes/GetFile.ashx?id=f637914260682030864', br: 'https://www.fda.gov.tw/tc/includes/GetFile.ashx?id=f638255606792819690&type=4'},
-    {k: 'SA', n: '사우디', by: '사우디 식약청', u: 'https://www.sfda.gov.sa/en/calculators/foodlabeling-calculator', un: '정부 계산기', same: '문구, 줄 순서, 하루 기준치를 정부 계산기와 맞췄습니다.', law: 'https://apps.fas.usda.gov/newgainapi/api/Report/DownloadReportByFileName?fileName=FAIRS+Country+Report+Annual_Riyadh_Saudi+Arabia_SA2025-0013.pdf'},
+    {k: 'TW', n: '대만', by: '대만 식품약물관리서', u: 'https://foodlabel.fda.gov.tw/FdaFrontEndApp/', un: '정부 서식 도구(회원가입)', same: '표 모양, 문구, 반올림을 식약서 예시 서식과 지금 규정에 맞췄습니다.', law: 'https://www.mohw.gov.tw/dl-78107-d363d71f-fd13-42e4-bfcc-5ad5f8ff003f.html', qa: 'https://www.fda.gov.tw/tc/includes/GetFile.ashx?id=f637914260682030864', br: 'https://www.fda.gov.tw/tc/includes/GetFile.ashx?id=f638255606792819690&type=4'},
+    {k: 'SA', n: '사우디', by: '사우디 식약청', u: 'https://www.sfda.gov.sa/en/calculators/foodlabeling-calculator', un: '정부 계산기', same: '문구, 줄 순서, 하루 기준치는 정부 계산기와, 반올림은 GSO 2233 초안의 표와 맞췄습니다.', law: 'https://apps.fas.usda.gov/newgainapi/api/Report/DownloadReportByFileName?fileName=FAIRS+Country+Report+Annual_Riyadh_Saudi+Arabia_SA2025-0013.pdf'},
     {k: 'AU', n: '호주·뉴질랜드', own: [['영양정보표', '#/export/customs/nip', '배합비를 넣으면 정부 계산기와 같은 표가 나옵니다.', '영양정보표 만들기'], ['원산지 라벨', '#/export/customs/origin', '정부 도구가 만든 원본 PNG와 PDF를 바로 받습니다.', '원산지 라벨 받기']]}
   ];
   const GN_K = Object.keys(P.GOV_F), gnFont = {}, GN_B = ['pro', 'fat', 'sat', 'carb', 'sug', 'na']; // GN_B: 두 칸 이상이 채워 준 값 그대로면 ‘지어낸 예시’·‘배합비로 계산’ 표시를 남김
@@ -5038,7 +5038,7 @@
   const GN_O = {
     HK: {lang: ['표 언어', [['B', '영어 + 중국어'], ['E', '영어'], ['C', '중국어']]], col: ['칸', [['1', '100g당'], ['2', '100g + 1회분'], ['3', '1회분당']]], nrv: ['하루 기준치 %', [['0', '빼기'], ['1', '넣기']]], lin: ['모양', [['0', '표'], ['1', '한 줄로']]]},
     TW: {fm: ['칸', [['1', '1회분 + 100g'], ['2', '1회분 + 기준치 %']]], lin: ['모양', [['0', '표'], ['1', '한 줄로']]]},
-    SA: {tall: ['줄 간격', [['0', '좁게'], ['1', '정부 도구처럼']]]}
+    SA: {gap: ['줄 간격', [['g', '정부 계산기와 같게'], ['s', '좁게']]]}
   };
   function gnState() {
     const x = exState(); if (x.gn) return x.gn;
@@ -5064,7 +5064,7 @@
   const gnBlank = (s) => !s.serve.trim() && !s.pack.trim() && GN_K.every((q) => !s.v[q].trim());
   const gnNm = (q) => (q === 'serve' ? '1회분' : q === 'pack' ? '한 봉지' : P.GOV_F[q][0]);
   function gnNow(k) {
-    const s = gnState(), num = (t) => { const n = npVal(t); return n == null || Number.isNaN(n) ? null : n; }, fb = k !== 'SA' && s.fb, o = Object.assign({}, s[k], {fb, nrv: s[k].nrv === '1', lin: s[k].lin === '1', tall: s[k].tall === '1'});
+    const s = gnState(), num = (t) => { const n = npVal(t); return n == null || Number.isNaN(n) ? null : n; }, fb = k !== 'SA' && s.fb, o = Object.assign({}, s[k], {fb, nrv: s[k].nrv === '1', lin: s[k].lin === '1', tall: s[k].gap === 'g'});
     const n = P.govNums(k, Object.fromEntries(GN_K.map((q) => [q, num(s.v[q])])), {cb: s.cb, serve: num(s.serve), pack: num(s.pack), fb});
     return {s, k, o, n, need: (k === 'HK' && o.col === '1' ? [] : ['pack', 'serve'].filter((q) => !(num(s[q]) > 0))).concat(n.need), L: gnFont.d ? P.govLabel(n, o, gnFont.d) : null};
   }
@@ -5089,6 +5089,7 @@
     if (z.length) li.push(`0으로 적은 값: ${z.map((r) => `${P.GOV_F[r.k][0]} ${n.x[r.k]}${P.GOV_F[r.k][1]}`).join(', ')}`);
     if (auto) li.push(`열량 ${Math.round(n.x.kcal)}kcal은 단백질 4, 지방 9, 탄수화물 4kcal로 계산했습니다.${k === 'TW' && s.fb ? ' 식이섬유는 2kcal입니다.' : ''}`);
     if (k === 'HK' && c.o.nrv && !c.o.lin && n.x.carb != null) { const w = c.o.col === '1' ? 100 : n.serve; if (w) li.push(`탄수화물 %는 정부 계산기처럼 300g으로 나눴습니다. 기술 지침의 식(275g)으로는 ${Math.round(((n.x.carb / 100) * w) / 2.75)}%입니다.`); }
+    if (k === 'SA' && n.x.na > 5) li.push(`나트륨 %는 정부 계산기의 기준치 2,400mg으로 나눴습니다. 2025년판 초안의 2,000mg으로는 ${Math.round(Number(L.text.body.find((r) => r[0] === 'na')[2].split(' ')[0]) / 20)}%입니다. 어느 판인지 수입회사에 확인하세요.`);
     if (s.src === 'np') li.push('배합비로 계산한 값입니다. 인쇄하기 전에 시험성적서 값으로 바꾸세요.');
     const top = n.bad.length ? n.bad.map((q) => `<p class="og-need" role="status">${q}</p>`).join('') : blank ? '<p class="og-need gn-i">100g당 값을 넣으면 표가 채워집니다.</p>' : need.length ? `<p class="og-need" role="status"><b>${need.map(gnNm).join(', ')}</b> 값을 넣으면 내려받을 수 있습니다.</p>` : s.src === 'ex' ? '<p class="og-need" role="status"><b>지어낸 예시입니다.</b> 제품의 값으로 바꾸세요.</p>' : '';
     const mm = (v) => Math.round((v * L.scale * 25.4) / 72);
@@ -5138,7 +5139,8 @@
   /* ---------- 영양성분표 도움말: 규정을 그림과 우리말로 ----------
      HK: 식품안전센터 Technical Guidance Notes on Nutrition Labelling and Nutrition Claims. 저작권이 정부에 있어 원문을 옮기지 않고 우리말로 요약하고 쪽 번호를 붙임
      TW: 包裝食品營養標示應遵行事項(2022-06-23 개정, 2024-07-01 시행), 문답집, 식약서 설명 자료(그림은 政府資料開放授權條款第1版, fda.gov.tw/Tc/opendata.aspx)
-     SA: 규정 원문(SFDA.FD/GSO 2233:2021)은 받지 못함. 미국 농무부 보고서 SA2025-0013 의 비공식 번역과 정부 계산기의 셈으로 정리 */
+     SA: 시행 판의 최종본(GSO 2233:2021, :2025)은 유료라 받지 못함. WTO 에 통보된 최종 초안(2018)과 사우디 의견 수렴본(2024)에서 같은 항목, 정부 계산기의 셈, 미국 농무부 보고서 SA2025-0013 으로 정리 */
+  const GN_GSO = {w: 'https://members.wto.org/crnattachments/2018/TBT/SAU/18_5864_00_e.pdf', d: 'https://istitlaa.scbc.gov.sa/ar/health/sfda/requirementsnutritionallabeling/Documents/%D8%A7%D8%B4%D8%AA%D8%B1%D8%A7%D8%B7%D8%A7%D8%AA%20%D8%A7%D9%84%D8%A8%D9%8A%D8%A7%D9%86%D8%A7%D8%AA%20%D8%A7%D9%84%D8%AA%D8%BA%D8%B0%D9%88%D9%8A%D8%A9%20%D8%B9%D9%84%D9%89%20%D8%A7%D9%84%D8%A8%D8%B7%D8%A7%D9%82%D8%A9.pdf', s: 'https://www.gso.org.sa/store/standards/GSO:948492/GSO%202233:2025?lang=en'};
   const gnEx = (k, o) => { const v = Object.fromEntries(GN_K.map((q) => [q, npVal(GN_EX.v[q])])); return gnFont.d ? P.govLabel(P.govNums(k, v, {cb: 't', serve: 50, pack: 500, fb: !!o.fb}), o, gnFont.d) : null; };
   const gnWait = () => `<small>${gnFont.err ? '그림을 받지 못했습니다. 화면에서 다시 받기를 누르세요.' : '그림을 받는 중'}</small>`;
   const gnFig = (k, o, alt, cap) => { const L = gnEx(k, o); return `<figure><span class="gd-i gn-i2">${L ? P.labelSvg(L, alt) : gnWait()}</span><figcaption>${cap}</figcaption></figure>`; };
@@ -5169,14 +5171,17 @@
       {k: 'free', n: '면제', t: '표를 넣지 않아도 되는 식품', p: ['b3'], h: gnUl(['물, 광천수, 얼음', '아무것도 넣지 않은 신선·냉장·냉동 과일, 채소, 고기, 달걀, 수산물', '원료를 더 넣지 않은 찻잎, 커피, 말린 콩, 허브와 꽃잎', '향신료와 조림용 향신료 주머니, 소금과 소금 대체품', '열량과 영양소가 모두 0 기준 아래인 식품', '소비자에게 바로 팔지 않는 식품과 원료']) + gnUl(['영양을 강조한 제품은 위에 해당해도 표를 넣어야 합니다.'])},
       {k: 'tol', n: '오차·벌금', t: '허용 오차와 벌금', p: ['q29'], h: hpTb('허용 오차', ['영양소', '검사 값'], [['단백질·탄수화물', '적은 값의 80–120%'], ['열량·지방·포화·트랜스·당류·나트륨', '적은 값의 120% 이하'], ['식이섬유', '적은 값의 80% 이상']]) + gnUl(['표가 없거나 규정에 어긋나면 3만–300만 대만달러, 사실과 다르면 4만–400만 대만달러의 벌금이 있습니다.'])}
     ], ref: () => [HA(LA_TL[1].law, '포장식품 영양표시 규정, 지금 판(중국어, 4쪽)'), HA(LA_TL[1].qa, '영양표시 문답집(중국어)'), HA(LA_TL[1].br, '식약서 설명 자료 2023년 6월(중국어)')], note: '과자 그림과 펼친 상자 그림은 대만 위생복리부 식품약물관리서 자료에서 잘라 썼습니다(政府資料開放授權條款 第1版). 나머지 그림은 이 화면이 지어낸 숫자로 그린 예시입니다. 규정은 2022-06-23 개정, 2024-07-01 시행 판이고 2026-12-23에 확인했습니다.'},
-    SA: {top: '아랍어로 적고, 첨가당까지 영양소 10가지를 넣습니다. 제조일과 유통기한은 스티커로 붙일 수 없습니다.', src: (n) => [LA_TL[2].law + '#page=' + n, `보고서 ${n}쪽`], s: () => [
-      {k: 'read', n: '표 읽기', t: '표에 들어가는 것', p: [13, 14], h: gnPin('SA', {}, '번호를 붙인 사우디 영양성분표 예시', [['title', '제목', '아랍어로 ‘영양 정보’. 글은 오른쪽에서 왼쪽으로 읽습니다.'], [['head', 'size'], '횟수와 1회분', '한 봉지에 든 횟수와 1회분 무게입니다.'], ['cols', '기준량', '아래 값은 100g당입니다.'], ['kcal', '열량', '가장 큰 글자로 적습니다. 단위는 kcal입니다.'], ['fat', '지방과 콜레스테롤', '지방, 포화지방, 트랜스지방, 콜레스테롤을 차례로 적습니다. 트랜스지방에는 %가 없습니다.'], ['na', '나트륨', 'mg으로 적습니다.'], ['carb', '탄수화물', '식이섬유를 포함한 값. 아래에 식이섬유와 총당류를 적습니다.'], ['add', '첨가당', '‘첨가당 ○g 포함’이라는 문구입니다. 총당류와 따로 꼭 적습니다.'], ['pro', '단백질', '표의 마지막 줄입니다.'], ['foot', '기준 설명', '%는 하루 2,000kcal 식단을 기준으로 한다는 문장입니다.']])},
-      {k: 'base', n: '기준량', t: '기준량과 적는 값', p: [14], h: gnUl(['열량은 100g이나 100ml당으로 적습니다. 1회분만 든 포장은 포장당으로 적어도 됩니다.', '단백질, 탄수화물, 지방은 100g이나 100ml당 g으로 적습니다.', '여러 번 나눠 먹는 포장은 1회분을 함께 밝힙니다.']) + `<div class="gn-c"><b>확인하지 못한 것</b>${gnUl(['0으로 적는 기준과 반올림 자리는 규정 원문을 받지 못해 확인하지 못했습니다.', '정부 계산기는 넣은 숫자를 그대로 찍습니다. 이 화면은 g을 소수 첫째 자리, 열량과 mg을 정수로 맞춥니다.'])}</div>`},
-      {k: 'dv', n: '하루 기준치', t: '하루 기준치', p: [], h: hpTb('정부 계산기의 하루 기준치', ['영양소', '기준치'], [['열량', '2,000kcal'], ['지방 / 포화지방', '70g / 20g'], ['콜레스테롤', '300mg'], ['나트륨', '2,400mg'], ['탄수화물 / 식이섬유', '260g / 28g'], ['총당류 / 첨가당', '90g / 50g'], ['단백질', '50g']]) + gnUl(['정부 계산기에 들어 있는 값입니다. 기준치를 직접 넣을 필요가 없고, %는 정수로 반올림합니다.', '미국 표의 기준치(지방 78g, 나트륨 2,300mg)와 달라 미국용 표를 옮겨 쓰면 %가 틀립니다.'])},
+    SA: {top: '아랍어로 적고, 첨가당까지 영양소 10가지를 넣습니다. 2025년판이 승인됐으니 어느 판을 따르는지 수입회사에 확인하세요.', src: (n) => (n[0] === 'w' ? [GN_GSO.w + '#page=' + n.slice(1), `최종 초안 ${n.slice(1)}쪽`] : n[0] === 'd' ? [GN_GSO.d + '#page=' + n.slice(1), `2024 초안 ${n.slice(1)}쪽`] : [LA_TL[2].law + '#page=' + n, `보고서 ${n}쪽`]), s: () => [
+      {k: 'read', n: '표 읽기', t: '표에 들어가는 것', p: ['w5', 'd7'], h: gnPin('SA', {}, '번호를 붙인 사우디 영양성분표 예시', [['title', '제목', '아랍어로 ‘영양 정보’. 글은 오른쪽에서 왼쪽으로 읽습니다.'], [['head', 'size'], '횟수와 1회분', '한 봉지에 든 횟수와 1회분 무게. 1회분은 크고 굵게 적습니다.'], ['cols', '기준량', '100g이나 100ml당, 또는 1회분당. 이 화면은 정부 계산기처럼 100g당으로 적습니다.'], ['kcal', '열량', '크고 굵게 적습니다. 단위는 kcal입니다.'], ['fat', '지방과 콜레스테롤', '지방, 포화지방, 트랜스지방, 콜레스테롤을 차례로 적습니다.'], ['na', '나트륨', 'mg으로 적습니다.'], ['carb', '탄수화물', '식이섬유를 포함한 값. 아래에 식이섬유와 총당류를 적습니다.'], ['add', '첨가당', '‘첨가당 ○g 포함’이라는 문구. 총당류와 따로 꼭 적습니다.'], ['pro', '단백질', '표의 마지막 줄입니다.'], ['foot', '기준 설명', '%는 하루 2,000kcal 식단을 기준으로 한다는 문장입니다.']])},
+      {k: 'ed', n: '2025년판', t: '규정이 새 판으로 바뀌는 중입니다', p: ['d7', 'd8'], h: hpTb('판마다 다른 점', ['항목', '정부 계산기 (2021년판)', '2025년판의 2024 초안'], [['나트륨 기준치', '2,400mg', '2,000mg'], ['당알코올', '적지 않음', '들어 있으면 첨가당 아래에 적음'], ['제목', 'حقائق تغذوية', 'الحقائق التغذوية']]) + gnUl(['걸프 표준화기구(GSO)가 2025-04-30에 GSO 2233:2025를 승인했습니다. 최종본은 유료라 확인하지 못했고, 오른쪽 칸은 사우디 식약청이 의견을 받으려고 공개한 초안입니다.', '사우디에서 언제부터 의무인지도 찾지 못했습니다. 정부 계산기는 아직 이전 기준치를 씁니다(2026-12-23 확인).', '나트륨 %가 크게 달라지니 인쇄하기 전에 수입회사에 확인하세요.'])},
+      {k: 'round', n: '반올림·0', t: '숫자 맞추는 법', p: ['w10', 'd10'], h: hpTb('반올림과 0 표시', ['100g당', '적는 자리', '0 표시'], [['열량', '1kcal', ''], ['지방·탄수화물·당류·단백질·식이섬유', '10g 이상은 1g, 그 아래는 0.1g', '0.5g 이하'], ['포화지방', '10g 이상은 1g, 그 아래는 0.1g', '0.1g 이하'], ['나트륨', '1g 이상은 0.1g, 그 아래는 0.01g(10mg)', '5mg 이하']]) + gnUl(['예: 탄수화물 76.2g은 76g, 나트륨 838mg은 840mg으로 적습니다.', '트랜스지방과 콜레스테롤은 표에 따로 없습니다. 이 화면은 트랜스지방을 포화지방처럼, 콜레스테롤을 1mg 단위로 맞춥니다.', '정부 계산기는 넣은 숫자를 그대로 찍고 소수는 받지 않습니다(2026-12-23 확인). 이 표의 숫자가 모두 정수면 그대로 넣었을 때 같은 표가 나옵니다.'])},
+      {k: 'kcal', n: '열량', t: '열량 계산', p: ['w6'], h: hpTb('열량 계산에 쓰는 값', ['1g당', 'kcal'], [['단백질', '4'], ['지방', '9'], ['탄수화물', '4'], ['유기산', '3']]) + gnUl(['단백질은 질소에 6.25를 곱해 구합니다.'])},
+      {k: 'dv', n: '하루 기준치', t: '하루 기준치', p: ['w8', 'd8'], h: hpTb('정부 계산기의 하루 기준치', ['영양소', '기준치'], [['열량', '2,000kcal'], ['지방 / 포화지방', '70g / 20g'], ['콜레스테롤', '300mg'], ['나트륨', '2,400mg'], ['탄수화물 / 식이섬유', '260g / 28g'], ['총당류 / 첨가당', '90g / 50g'], ['단백질', '50g']]) + gnUl(['트랜스지방에는 기준치가 없습니다.', '미국 표의 기준치(지방 78g, 나트륨 2,300mg)와 달라 미국용 표를 옮겨 쓰면 %가 틀립니다.'])},
+      {k: 'free', n: '면제', t: '표를 넣지 않아도 되는 식품', p: ['w3'], h: gnUl(['포장이 25cm²보다 작은 식품', '쌀, 차, 커피, 설탕처럼 한 가지로 된 식품', '향신료처럼 열량과 영양소가 모두 0 기준 아래인 식품', '아무것도 넣지 않은 신선 과일과 채소, 고기, 생선(말린 과일과 채소는 표가 필요함)', '소비자에게 바로 팔지 않는 식품'])},
+      {k: 'tol', n: '허용 오차', t: '검사할 때의 허용 오차', p: ['d11'], h: hpTb('허용 오차', ['100g당 들어 있는 양', '10g 미만', '10–40g', '40g 초과'], [['탄수화물·당류·단백질·식이섬유', '±2g', '±20%', '±8g'], ['지방', '±1.5g', '±20%', '±8g']]) + gnUl(['포화지방은 4g보다 적으면 ±0.8g, 그 이상은 ±20%입니다.', '나트륨은 500mg보다 적으면 ±150mg, 그 이상은 ±20%입니다.'])},
       {k: 'lang', n: '아랍어·스티커', t: '아랍어와 스티커', p: [10, 11], h: gnUl(['라벨은 아랍어로 쓰거나 아랍어 번역을 함께 넣습니다.', '아랍어를 스티커로 붙일 때는 제조사가 만들어 인쇄한 스티커 한 장이어야 합니다.', '제조일과 유통기한은 포장에 직접 찍습니다. 스티커로 붙이거나 두 번 적을 수 없습니다.', '유통기한이 3개월보다 짧으면 일-월-년, 길면 월-년으로 적습니다.']),
-        o: [['Prepackaged food product labels should be in Arabic or include an Arabic language translation on the label.', '포장식품 라벨은 아랍어로 쓰거나 아랍어 번역을 함께 넣어야 합니다.'], ['Adding stickers for production and expiration dates is not permissible.', '제조일과 유통기한을 스티커로 붙이는 것은 허용되지 않습니다.']]},
-      {k: 'more', n: '함께 적을 것', t: '표 말고 라벨에 적을 것', p: [10], h: gnUl(['제품 이름, 포장한 회사, 원산지', '원재료를 많이 쓴 순서대로', '필요한 제품은 먹는 방법', '제조일과 유통기한'])}
-    ], ref: () => [HA(LA_TL[2].law, '미국 농무부 사우디 식품 규정 보고서 SA2025-0013(영어, 44쪽)'), HA(LA_TL[2].u, '사우디 식약청 계산기')], note: '영양표시 규정은 SFDA.FD/GSO 2233:2021이고 2021-04-01부터 시행됐습니다. 원문은 받지 못해 미국 농무부 보고서의 비공식 번역과 정부 계산기로 정리했습니다. 인쇄하기 전에 수입회사의 확인을 받으세요. 그림은 지어낸 숫자로 그린 예시입니다. 2026-12-23 확인.'}
+        o: [['Prepackaged food product labels should be in Arabic or include an Arabic language translation on the label.', '포장식품 라벨은 아랍어로 쓰거나 아랍어 번역을 함께 넣어야 합니다.'], ['Adding stickers for production and expiration dates is not permissible.', '제조일과 유통기한을 스티커로 붙이는 것은 허용되지 않습니다.']]}
+    ], ref: () => [HA(GN_GSO.w, 'GSO 2233 최종 초안, WTO 통보본 2018(영어, 14쪽)'), HA(GN_GSO.d, 'GSO 2233:2024 초안, 사우디 의견 수렴본(아랍어, 14쪽)'), HA(GN_GSO.s, 'GSO 2233:2025 판매 페이지'), HA(LA_TL[2].law, '미국 농무부 보고서 SA2025-0013(영어, 44쪽)'), HA(LA_TL[2].u, '사우디 식약청 계산기')], note: '지금 시행하는 판의 최종본은 받지 못해, 공개된 두 초안에서 내용이 같은 항목과 정부 계산기의 셈으로 정리했습니다. 우리말 설명은 요약입니다. 그림은 지어낸 숫자로 그린 예시입니다. 2026-12-23 확인.'}
   };
   function gnGuide(k) {
     const g = GN_GD[k], l = g.s(), out = (n) => { const [u, t] = g.src(typeof n === 'number' ? n : String(n)); return `<a class="link" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${t} ↗<span class="sr">, 새 탭에서 열림</span></a>`; }, lang = k === 'TW' ? 'zh-Hant' : 'en';
