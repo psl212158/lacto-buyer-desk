@@ -3659,7 +3659,7 @@
   function exGo() {
     const x = exState();
     if (!exOn()) return;
-    if (x.sub === 'info') { if (x.view === 'market') { exLoadMarket(); exLoadFrom(); } else if (!x.view) exLoadTrade(); if (exMeta().market) exLoadCases(); if (x.view !== 'cases') { exLoadQ('fta'); exLoadQ('risk'); } if (!x.view) exLoadQ('req:' + x.hs); if (!EX_HS.some(([c]) => c === x.hs)) exLoadHs(); exDraw(); } else if (x.sub === 'quote') { ['kcci', 'ncfi', 'fx', 'sea'].forEach((k) => exLoadQ(k)); exDraw(); } else if (x.label) { if (exMeta().market) exLoadCases(); laLoad(); laCase(); if (x.tools) { npLoad(); gnLoad(); } exDraw(); } else if (x.calc || x.docs || x.nip || x.origin) { if (!x.calc) laLoad(); if (x.nip || x.origin) npLoad(); if (x.origin) ogLoad(); exDraw(); } else { exLoadShips(); if (x.sub === 'customs') laLoad(); exDraw(); }
+    if (x.sub === 'info') { if (x.view === 'market') { exLoadMarket(); exLoadFrom(); } else if (!x.view) exLoadTrade(); if (exMeta().market) exLoadCases(); if (x.view !== 'cases') { exLoadQ('fta'); exLoadQ('risk'); } if (!x.view) exLoadQ('req:' + x.hs); if (!EX_HS.some(([c]) => c === x.hs)) exLoadHs(); exDraw(); } else if (x.sub === 'quote') { ['kcci', 'ncfi', 'fx', 'sea'].forEach((k) => exLoadQ(k)); exDraw(); } else if (x.label) { if (exMeta().market) exLoadCases(); laLoad(); laCase(); if (laState().c === 'AU' && !x.tools) ifLoad(); if (x.tools) { npLoad(); gnLoad(); } exDraw(); } else if (x.calc || x.docs || x.nip || x.origin) { if (!x.calc) laLoad(); if (x.nip || x.origin) npLoad(); if (x.origin) ogLoad(); exDraw(); } else { exLoadShips(); if (x.sub === 'customs') laLoad(); exDraw(); }
   }
   function exDraw() {
     if (S.page !== 'export') return;
@@ -4816,6 +4816,38 @@
     const tb = (f) => `<div class="pnl"><ul class="gv-l">${LA_GL.filter((g) => !!g.f === f).map((g) => `<li>${ccFlag(g.c)}<div><p>${dcOut(esc(g.u), g.t)}</p><small>${g.n} · ${g.d}</small></div><span class="sub">${g.m}</span></li>`).join('')}</ul></div>`;
     return `${laNav('tools')}${laToolHtml(exState().tl)}${laNzHtml()}${laUkHtml()}<section aria-labelledby="la-gl">${secH('la-gl', '다른 나라의 정부 가이드')}${tb(false)}</section><section aria-labelledby="la-gf">${secH('la-gf', '정부가 주는 서식 파일')}${tb(true)}</section>`;
   }
+  /* ---------- 호주 수입검사 불합격 (라벨링 규정 › 호주) ----------
+     지난 달은 assets/label/ifis.json, 새로 나온 달과 고쳐 낸 달은 서버(action=auFail)가 받은 CSV 를 P.ifMerge 로 합침. 우리말 이름과 이유는 pipeline.js 의 IF_KO·IF_W */
+  const IF_U = 'https://data.gov.au/data/dataset/imported-food-inspection-scheme-monthly-failing-food-reports', ifMo = (y) => `${y.slice(0, 4)}년 ${Number(y.slice(5))}월`;
+  const ifStd = (f) => (P.IF_STD[f] ? dcOut(`https://www.legislation.gov.au/${P.IF_STD[f][1]}/latest/text`, `${f} ${P.IF_STD[f][0]}`) : f ? `<span>${f}</span>` : '');
+  async function ifLoad(force) {
+    const x = exState(), f = (x.fl = x.fl || {kr: true, cat: '', w: '', show: 8}); if (f.busy || (!force && (f.rows || f.err))) return;
+    f.busy = true; f.err = false;
+    if (!f.rows) try { const r = await fetch(LA_DIR + 'ifis.json', {signal: AbortSignal.timeout(20000)}); if (!r.ok) throw new Error(String(r.status)); const d = await r.json(); f.rows = P.ifRows(d); f.from = d.ym[0]; f.base = {last: d.last, upd: d.upd}; f.last = d.last; } catch (e) { f.err = true; }
+    if (f.rows && exMeta().ifis) { f.chk = 'busy'; ifDraw(); try { const r = await apiGet({action: 'auFail', last: f.base.last, upd: f.base.upd.slice(0, 19)}); f.rows = P.ifMerge(f.rows, r.files); f.last = f.rows.reduce((m, q) => (q.y > m ? q.y : m), f.last); f.chk = 'ok'; } catch (e) { f.chk = 'bad'; } }
+    f.busy = false; ifDraw();
+  }
+  function ifDraw() { const v = $('#la-if'); if (v && S.page === 'export') v.outerHTML = ifHtml(); }
+  function ifHtml() {
+    const f = exState().fl || {}, wrap = (right, h) => `<section id="la-if" aria-labelledby="la-ifh">${secH('la-ifh', '수입검사에서 떨어진 식품', right)}<div class="pnl">${h}</div></section>`;
+    if (f.err) return wrap('', '<p class="nil xqn" role="status"><span>자료를 받지 못했습니다.</span><button type="button" class="link" data-act="if-re">다시 시도</button></p>');
+    if (!f.rows) return wrap('', exQWait(5));
+    const q = P.ifPick(f.rows, f), all = P.ifPick(f.rows, {kr: f.kr}), cat = P.IF_CAT.map(([k, n]) => [k, n, P.ifPick(f.rows, {kr: f.kr, cat: k}).n]).filter((c) => c[2]), kr = P.ifPick(f.rows, {kr: true}), nk = kr.n, vit = kr.list.filter((r) => r.g === 2).length, fl = P.ifPick(f.rows, {cat: 'mix', w: '비타민 C'}).list.filter((r) => r.c !== 'KR'), fy = fl.map((r) => r.d.slice(0, 4)).sort(), top = q.top.slice(0, 7);
+    const right = `<span class="if-t"><span class="seg2" role="group" aria-label="원산지">${[['1', `한국산 ${fmt(nk)}`], ['0', `모든 나라 ${fmt(f.rows.length)}`]].map(([v, l]) => `<button type="button" id="if-kr-${v}" data-act="if-kr" data-v="${v}" aria-pressed="${f.kr === (v === '1')}">${l}</button>`).join('')}</span><select id="if-cat" class="hm-in" aria-label="품목">${[['', '모든 품목', all.n]].concat(cat).map(([k, n, c]) => `<option value="${k}"${k === f.cat ? ' selected' : ''}>${n} (${fmt(c)})</option>`).join('')}</select></span>`;
+    const why = (r) => (r.w.length ? r.w.join(', ') : r.e && !/^composition:?$/i.test(r.e) ? `<span lang="en">${esc(r.e)}</span>` : '원문에 물질 이름 없음'), cut = (s) => { const l = s.split(', '); return l.length > 2 ? `${l.slice(0, -1).join(', ')}${/^[<>\d]/.test(l[l.length - 1]) ? ', ' : ' '}${l[l.length - 1]}` : s; };
+    const li = (r) => { const ko = P.ifKo(r.p); return `<li><span class="la-d mono">${r.d}</span><div>${f.kr ? '' : `<span class="if-c">${r.c ? `${ccFlag(r.c)}${esc(koCountry(r.c))}` : ''}</span>`}<b${ko ? '' : ' lang="en"'}>${ko || esc(r.p)}</b>${ko ? `<small lang="en">${esc(r.p)}</small>` : ''}${r.m ? `<small>제조사 <span lang="en">${esc(r.m)}</span></small>` : ''}</div><div><b>${why(r)}</b>${r.s ? `<span class="pill">${r.s}</span>` : ''}${r.r ? `<small>${esc(cut(r.r))}</small>` : ''}</div><div class="if-s">${ifStd(r.f)}</div></li>`; };
+    const tip = f.kr && !f.cat ? `<div class="if-k"><h3>수출 전에 확인할 것</h3><dl><dt>비타민·무기질</dt><dd>한국산 ${vit}건이 걸렸습니다. 영양을 보태는 비타민·무기질은 호주가 정한 식품에만 넣을 수 있습니다.</dd>${fl.length ? `<dt>밀가루의 비타민 C</dt><dd>${fy[0]}~${fy[fy.length - 1]}년에 다른 나라 밀가루 ${fl.length}건이 떨어졌습니다. 믹스에 쓰는 밀가루의 원재료를 확인하세요.</dd>` : ''}<dt>고사리</dt><dd>금지 식물이라 들깨탕처럼 국에 든 것도 걸렸습니다.</dd></dl></div>` : '';
+    const chk = f.chk === 'busy' ? ' · 새 자료 확인 중' : f.chk === 'bad' ? ' · 새로 나온 달은 지금 확인하지 못했습니다' : '';
+    return wrap(right, `<div class="if-w"><div><h3>떨어진 이유</h3><ol class="if-r">${top.map(([w, n]) => `<li><button type="button" id="if-w-${f.kr ? 1 : 0}-${top.findIndex((v) => v[0] === w)}" data-act="if-w" data-v="${esc(w)}" aria-pressed="${f.w === w}"><span>${esc(w)}</span><b>${fmt(n)}</b><span class="xb" aria-hidden="true"><i style="width:${Math.max(2, (100 * n) / top[0][1]).toFixed(1)}%"></i></span></button></li>`).join('')}</ol>${tip}</div>
+      <div>${f.w ? `<p class="if-f"><b>${esc(f.w)}</b> 때문에 떨어진 ${fmt(q.list.length)}건<button type="button" class="link" data-act="if-w" data-v="${esc(f.w)}">모두 보기</button></p>` : ''}<ul class="if-l">${q.list.slice(0, f.show).map(li).join('')}</ul>${q.list.length > f.show ? `<div class="ht-f xf"><span>${fmt(q.list.length)}건 가운데 ${fmt(f.show)}건</span><button type="button" class="lk" id="if-more" data-act="if-more">더 보기${icon('down')}</button></div>` : ''}</div></div>
+      <p class="la-src">출처 ${dcOut(IF_U, '호주 농업수산임업부 수입식품 검사')} CC&nbsp;BY&nbsp;4.0 · ${ifMo(f.from)}~${ifMo(f.last)}${chk} · 라벨 표기만 잘못된 제품은 이 자료에 없습니다. 우리말은 이 화면이 옮긴 것이고, 제조사는 원문 그대로입니다.</p>`);
+  }
+  function ifAct(a, d, id) {
+    const f = exState().fl; if (!f) return; if (a === 'if-re') { ifLoad(true); ifDraw(); return; }
+    if (a === 'if-kr') { f.kr = d.v === '1'; f.cat = f.w = ''; f.show = 8; } else if (a === 'if-w') { f.w = f.w === d.v ? '' : d.v; f.show = 8; } else if (a === 'if-more') f.show += 40;
+    ifDraw(); const b = document.getElementById(id) || $('#la-if .if-r [aria-pressed="true"]') || $('#la-if .if-r button'); if (b) b.focus({preventScroll: true});
+  }
+  document.addEventListener('change', (e) => { if (e.target.id !== 'if-cat') return; const f = exState().fl; f.cat = e.target.value; f.w = ''; f.show = 8; ifDraw(); const b = $('#if-cat'); if (b) b.focus({preventScroll: true}); });
   function laHtml() {
     const s = laState(), c = s.c, a = LA[c], g = a.img, no = (n) => `<i class="dq-n">${n}</i>`;
     const li = ([t, d, w], i) => `<li${i == null ? '' : ` data-n="${i + 1}"`}>${i == null ? '<i class="la-ck" aria-hidden="true"></i>' : no(i + 1)}<div><b>${t}</b><p>${d}</p>${w ? '<span class="pill warn">그림과 다름</span>' : ''}</div></li>`;
@@ -4825,7 +4857,7 @@
     const doc = `<section aria-labelledby="la-dc">${secH('la-dc', '공식 문서')}<div class="pnl"><ul class="dq-u">${docs.map(([t, u, m]) => `<li>${dcOut(esc(u), esc(t))}<small>${esc(m)}</small></li>`).join('')}</ul></div></section>`;
     const left = g ? `<section aria-labelledby="dq-h">${secH('dq-h', g.cap, '<span class="sub">누르면 크게 보입니다</span>')}${fig}</section>` : `<section aria-labelledby="dq-h">${secH('dq-h', '라벨에 적을 것', dcOut(a.eg[1], a.eg[0]))}${more}</section>`;
     const right = g ? `<section aria-labelledby="dq-i">${secH('dq-i', '번호별 설명')}<ol class="pnl dq-o">${a.tip.map(li).join('')}</ol></section>${a.more.length ? `<section aria-labelledby="la-mo">${secH('la-mo', '그림 밖에 더 적을 것')}${more}</section>` : ''}` : '';
-    const cs = laCaseHtml(c), nw = laNewsHtml(c), gv = laGovHtml(c), ex = c === 'AU' ? laNzHtml() : c === 'GB' ? laUkHtml() : '';
+    const cs = laCaseHtml(c), nw = laNewsHtml(c), gv = laGovHtml(c), ex = c === 'AU' ? ifHtml() + laNzHtml() : c === 'GB' ? laUkHtml() : '';
     return `${laNav(c)}${laStatHtml(c)}<div class="dq-w la-b"><div class="hg-side">${left}${g ? cs : ''}</div><div class="hg-side">${right}${g ? '' : cs}${nw}${gv}${doc}</div></div>${ex}${laPhotoHtml(c)}`;
   }
 
@@ -6115,6 +6147,7 @@
     if (act === 'bk-open') { bkOpened(); return; } // 링크 기본 동작(새 탭)은 그대로
     if (act === 'bk-vopen') { bkVOpened(); return; }
     if (el.tagName === 'A') return;
+    if (/^if-/.test(act) && S.page === 'export') { ifAct(act, el.dataset, el.id); return; } // 호주 수입검사 불합격
     if (/^gn-/.test(act) && S.page === 'export') { gnAct(act, el.dataset); return; } // 홍콩·대만·사우디 영양성분표
     if (/^og-/.test(act) && S.page === 'export') { ogAct(act, el.dataset); return; } // 원산지 라벨
     if (/^np-/.test(act) && S.page === 'export') { npAct(act, el.dataset); return; } // 영양정보표
