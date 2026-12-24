@@ -42,7 +42,7 @@
     {k: 'linkedin', ko: 'LinkedIn 1촌 신청', tone: 'new', hint: '재직은 확인됐지만 쓸 수 있는 이메일이 없습니다. 1촌 신청 메시지로 접촉합니다. 신청은 사람이 직접 합니다. (지침 8)'},
     {k: 'recheck', ko: '이메일 추가 검증', tone: '', hint: 'Unverified·Catch-all 이메일은 추가 검증 전까지 발송을 보류합니다. (지침 6-3)'},
     {k: 'verify', ko: '재직 교차 검증', tone: '', hint: 'Apollo 담당자와 LinkedIn 현재 재직·직책이 같은지 확인합니다. (지침 5)'},
-    {k: 'evaluate', ko: '적합성 평가', tone: '', hint: '100점 기준으로 평가해 A·B·C 등급을 매깁니다. (지침 6-1)'},
+    {k: 'evaluate', ko: '적합성 평가', tone: '', hint: '제품 30 · 수입·유통 25 · B2B 20 · 담당자 15 · 신뢰도 10으로 평가해 A·B·C 등급을 매깁니다. (지침 6-1)'},
     {k: 'replace', ko: '대체 담당자 탐색', tone: '', hint: 'Mismatch·Left Company. 기존 이력은 두고 같은 회사의 새 구매 담당자를 찾습니다. (지침 10-3)'},
     {k: 'wait', ko: '대기', tone: '', hint: '회신 또는 1촌 수락을 기다리는 중입니다.'},
     {k: 'hold', ko: '보류', tone: '', hint: 'C등급, 2차 팔로우업 뒤 미회신, 거래 의사 없음·수신 거부.'}
@@ -71,10 +71,10 @@
     target: {ko: '신청 대상', tone: 'new'}, none: {ko: '미신청', tone: ''}, nourl: {ko: '프로필 없음', tone: ''}
   };
 
-  // 바이어 우선순위: ① Apollo·LinkedIn 상호 검증 + 업무용 이메일 보유(유효 바이어) ② 등급 순. 추천 품목은 종류(열)로 나눕니다.
+  // 바이어 우선순위: ① Apollo·LinkedIn 상호 검증 + 이메일 보유(유효 바이어) ② 등급 순. 추천 품목은 종류(열)로 나눕니다.
   const PRIORITY = [
-    {k: 'p1', n: 1, ko: '1순위', title: '유효 바이어 · A등급', desc: 'Apollo·LinkedIn 재직 일치 + 업무용 이메일 Verified + A등급(80점 이상)'},
-    {k: 'p2', n: 2, ko: '2순위', title: '유효 바이어 · B등급', desc: 'Apollo·LinkedIn 재직 일치 + 업무용 이메일 Verified + B등급(60~79점)'},
+    {k: 'p1', n: 1, ko: '1순위', title: '유효 바이어 · A등급', desc: 'Apollo·LinkedIn 재직 일치 + 이메일 Verified + A등급(80점 이상)'},
+    {k: 'p2', n: 2, ko: '2순위', title: '유효 바이어 · B등급', desc: 'Apollo·LinkedIn 재직 일치 + 이메일 Verified + B등급(60~79점)'},
     {k: 'p3', n: 3, ko: '3순위', title: '재직 확인 · 이메일 미확보', desc: 'A·B등급, 재직 일치. 이메일 미열람·없음 → Apollo 열람 승인 또는 LinkedIn 접촉, Unverified → 경고 보고 발송'},
     {k: 'p4', n: 4, ko: '4순위', title: '검증·평가 진행 중', desc: 'LinkedIn 재직 교차 검증 전이거나 등급 미평가'},
     {k: 'hold', n: 5, ko: '보류', title: '보류·중단', desc: 'C등급, Mismatch·Left Company, 반송·수신 거부·거래 의사 없음, 2차 팔로우업 뒤 미회신'}
@@ -86,7 +86,7 @@
   const STAGES = [
     {k: 'find', n: 1, ko: '발굴·등록', ref: '흐름 1·2·5', desc: '전시회 참가사·Apollo 탐색으로 찾아 시트에 기록'},
     {k: 'verify', n: 2, ko: '재직 검증', ref: '지침 5', desc: 'Apollo 담당자와 LinkedIn 현재 재직·직책 교차 확인'},
-    {k: 'grade', n: 3, ko: '적합성 평가', ref: '지침 6', desc: '100점 기준 평가 → A 80~100 · B 60~79 · C 59 이하'},
+    {k: 'grade', n: 3, ko: '적합성 평가', ref: '지침 6', desc: '제품 30 · 수입·유통 25 · B2B 20 · 담당자 15 · 신뢰도 10 → A 80~100 · B 60~79 · C 59 이하'},
     {k: 'email', n: 4, ko: '이메일 확보', ref: '시트 지침 4', desc: 'Apollo 이메일 열람(1명당 1크레딧, 승인 후)과 Verified 확인'},
     {k: 'linkedin', n: 5, ko: 'LinkedIn 1촌', ref: '지침 8', desc: '쓸 이메일이 없으면 1촌 신청으로 접촉 (메시지 지침 8-2)'},
     {k: 'mail', n: 6, ko: '콜드메일', ref: '지침 9', desc: 'C/L 원문 초안 → 발송 전 체크리스트 → 승인 범위에서 발송'},
@@ -331,7 +331,7 @@
         linkedin: get(r, 'linkedin'), liKey: li.key, liId: li.id,
         countryRaw: get(r, 'country'), country: cty.country || '미기재', region: cty.region,
         history: get(r, 'history'), grade: /^[ABC]$/.test(grade) ? grade : '', gradeRaw: get(r, 'grade'),
-        score: sc === '' || isNaN(Number(sc)) ? null : Number(sc),
+        score: sc === '' || isNaN(Number(sc)) ? null : Number(sc), scoreRaw: sc,
         recommend: get(r, 'recommend'), prod: productKeys(get(r, 'recommend')),
         person: get(r, 'person'), mail: get(r, 'mail'), process: get(r, 'process'), liCell: get(r, 'li'),
         raw: head.map((h, j) => [h, str(r[j])]).filter(([h, v]) => h && v)
@@ -546,7 +546,7 @@
     const sm = hist.match(RX.sent);
     const sent = sm ? {date: sm[1], time: sm[2] || '', src: r.sentSrc || 'sheet', to: r.addrDiff || ''} : null;
     // 재직이 확인됐으면(담당자 상태 Verified) Unverified 주소로도 보냅니다. 화면은 경고를 붙입니다 (사용자 결정 2026-12-21)
-    const usable = r.emailOk && (mk === 'verified' || (mk === 'unverified' && !r.freeMail));
+    const usable = r.emailOk && (mk === 'verified' || mk === 'unverified');
     const c = {pk, mk, sent, fu: null, li: 'none', sales: '', action: '', note: '', priorNote: ''};
 
     if (/연결|수락|connected|accepted/i.test(r.liCell) || RX.liConnected.test(hist)) c.li = 'connected';
@@ -619,10 +619,11 @@
 
   /* ---------- 우선순위 · 바이어별 단계 ---------- */
 
-  // 유효 바이어: LinkedIn 재직 Verified + Apollo 이메일 Verified + 업무용 주소 있음
-  function isValid(r, c) { return c.pk === 'verified' && c.mk === 'verified' && r.emailOk && !r.freeMail; }
-  // 재직 확인 + Unverified 업무용 주소: 유효 바이어는 아니지만 경고를 보고 보낼 수 있음
-  function isUnv(r, c) { return c.pk === 'verified' && c.mk === 'unverified' && r.emailOk && !r.freeMail; }
+  // 유효 바이어: LinkedIn 재직 Verified + 이메일 Verified + 주소 있음.
+  // 개인 메일(Gmail 등)도 업무용 주소와 똑같이 봅니다. 화면은 '개인 메일' 표시만 붙입니다 (사용자 결정 2026-12-24, 지침 11-6 변경)
+  function isValid(r, c) { return c.pk === 'verified' && c.mk === 'verified' && r.emailOk; }
+  // 재직 확인 + Unverified 주소: 유효 바이어는 아니지만 경고를 보고 보낼 수 있음
+  function isUnv(r, c) { return c.pk === 'verified' && c.mk === 'unverified' && r.emailOk; }
 
   function priorityOf(r, c) {
     if (['bounced', 'dnc', 'not_interested', 'hold'].includes(c.sales) || r.grade === 'C' || c.pk === 'mismatch' || c.pk === 'left') return 'hold';
@@ -644,11 +645,11 @@
       : st('now', (c.pk === 'none' ? '확인 전' : r.person) + (r.liKey ? '' : ' · LinkedIn URL 없음'));
     o.grade = ab ? st('done', g + '등급' + scoreTxt) : g === 'C' ? st('fail', 'C등급' + scoreTxt + ' — 적합성 낮음') : st('now', '미평가');
 
-    if (valid) o.email = st('done', 'Verified · ' + r.email);
-    else if (c.mk === 'verified' && r.freeMail) o.email = st('alt', '개인 메일 — 업무용 이메일만 사용');
+    if (valid) o.email = st('done', 'Verified · ' + r.email + (r.freeMail ? ' (개인 메일)' : ''));
+    else if (c.mk === 'verified' && r.emailOk) o.email = st('todo', 'Verified 주소 있음 — 재직 확인 뒤 발송 가능');
     else if (c.mk === 'verified') o.email = st('now', '상태는 Verified인데 주소 칸이 비어 있음');
-    else if (isUnv(r, c)) o.email = st('done', 'Unverified · ' + r.email + ' — 반송 위험, 경고 보고 발송');
-    else if (c.mk === 'unverified' && r.emailOk && !r.freeMail) o.email = st('todo', 'Unverified 주소 — 재직 확인 뒤 발송 가능');
+    else if (isUnv(r, c)) o.email = st('done', 'Unverified · ' + r.email + (r.freeMail ? ' (개인 메일)' : '') + ' — 반송 위험, 경고 보고 발송');
+    else if (c.mk === 'unverified' && r.emailOk) o.email = st('todo', 'Unverified 주소 — 재직 확인 뒤 발송 가능');
     else if (c.mk === 'unverified') o.email = st('alt', 'Unverified — 발송 보류, 추가 검증');
     else if (c.mk === 'noemail') o.email = st('alt', 'No email — LinkedIn으로 접촉');
     else if (c.mk === 'oldco') o.email = st('alt', '이전 회사 메일만 있음 — 사용 금지');
@@ -722,10 +723,11 @@
       if (res.missing.length) missing.push({sheet: s.name, cols: res.missing});
       rows = rows.concat(res.rows);
     }
-    applyOrigin(rows, memo.entries);
+    applyOrigin(rows, memo.entries); applyFitLog(rows, memo.entries);
     const draftText = memo.entries.filter((e) => /초안/.test(e.text)).map((e) => e.text).join('\n');
     const gm = norm.gmail && norm.gmail.ok ? norm.gmail : null;
     const ctx = {today};
+    const apiFree = !!(norm.api && norm.api.freeMail); // 개인 메일을 막던 예전 Apps Script(v37 이하)면 개인 메일은 보낼 사람에서 뺌
     const apiFu = !!(norm.api && norm.api.followup); // 예전 Apps Script(팔로우업 발송 없음)면 팔로우업 버튼을 켜지 않음
     for (const r of rows) {
       applyGmail(r, gm);
@@ -738,7 +740,7 @@
       const sg = stagesOf(r, r.c);
       r.stages = sg.list; r.cur = sg.cur;
       // 대시보드에서 바로 보낼 수 있는 사람: Gmail 연동 + (유효 바이어 A·B 또는 재직 확인된 Unverified A·B) + Gmail 발송 없음 + 시트 발송 기록 없음
-      r.canSend = !!gm && (r.valid ? r.prio === 'p1' || r.prio === 'p2' : r.unv && r.prio === 'p3') && r.c.sales === 'drafted' && !r.sheetOnly;
+      r.canSend = !!gm && (r.valid ? r.prio === 'p1' || r.prio === 'p2' : r.unv && r.prio === 'p3') && r.c.sales === 'drafted' && !r.sheetOnly && (!r.freeMail || apiFree);
       // 대시보드에서 바로 팔로우업할 수 있는 사람: Gmail 보낸편지함에 원래 메일 있음 + 팔로우업 기간 시작(지남 포함) + 회신·반송 없음
       r.fuStep = r.c.fu && r.c.fu.win ? r.c.fu.step : 0;
       r.canFollow = !!gm && apiFu && r.sentSrc === 'gmail' && r.c.sales === 'followup' && r.fuStep > 0 && r.fuStep <= 2 && !r.addrDiff;
@@ -903,7 +905,7 @@
     ].map(([item, value, basis]) => ({item, value, basis}));
   }
 
-  // 데이터 점검: 지침 7-2 중복, 6-2 등급 구간, 업무용 이메일, 필수 열, 7-1 관리 항목
+  // 데이터 점검: 지침 7-2 중복, 6-2 등급 구간, 개인 메일, 필수 열, 7-1 관리 항목
   function audit(data) {
     const rows = data.rows, out = [];
     const push = (k, title, tone, desc, items) => { if (items.length) out.push({k, title, tone, desc, items}); };
@@ -919,12 +921,11 @@
       rows.filter((r) => /\(Gmail\)/.test(r.hist || '')).map((r) => ({id: r.id, text: r.name + ' · ' + r.company + ' — ' + r.hist.split(' / ').filter((x) => /\(Gmail\)/.test(x)).join(', ')})));
     push('dupes', '중복 의심 (지침 7-2)', 'bad', '같은 담당자를 두 번 등록하지 않습니다. 하나만 남기고 나머지 행에 이력을 합쳐 주세요.',
       data.dupes.map((g) => ({text: g.label, ids: g.ids})));
-    const band = (s) => (s >= 80 ? 'A' : s >= 60 ? 'B' : 'C');
     push('grade-band', '등급과 점수 구간이 다름 (지침 6-2)', 'warn', 'A 80~100, B 60~79, C 59 이하.',
-      rows.filter((r) => r.grade && r.score != null && band(r.score) !== r.grade).map((r) => ({id: r.id, text: r.name + ' · ' + r.company + ' — ' + r.grade + '등급, ' + r.score + '점'})));
+      rows.filter((r) => r.grade && r.score != null && fitBand(r.score) !== r.grade).map((r) => ({id: r.id, text: r.name + ' · ' + r.company + ' — ' + r.grade + '등급, ' + r.score + '점'})));
     push('mail-mismatch', '이메일 상태와 주소 칸이 맞지 않음', 'warn', '상태는 Verified인데 주소가 없거나, 주소는 있는데 상태가 비어 있습니다.',
       rows.filter((r) => (r.c.mk === 'verified' && !r.emailOk) || (r.emailOk && r.c.mk === 'none')).map((r) => ({id: r.id, text: r.name + ' · ' + r.company + ' — ' + (r.mail || '상태 빈 칸') + ' / ' + (r.emailOk ? r.email : '주소 없음')})));
-    push('free-mail', '개인 메일 주소 (지침 11-6)', 'warn', '업무용 이메일만 씁니다.',
+    push('free-mail', '개인 메일 주소', '', '보낼 수 있습니다(2026-12-24 지침 변경). 업무용 주소를 알게 되면 바꿔 주세요.',
       rows.filter((r) => r.freeMail).map((r) => ({id: r.id, text: r.name + ' · ' + r.email})));
     push('domain', '이메일 도메인과 회사명 확인 (지침 5-4)', '', '회사명 단어가 도메인에 없습니다. 계열사·브랜드 도메인일 수 있으니 홈페이지로 확인해 주세요.',
       rows.filter((r) => r.emailOk && !r.freeMail && !domainMatches(r)).map((r) => ({id: r.id, text: r.company + ' — ' + r.email.split('@')[1]})));
@@ -947,6 +948,144 @@
     return words.some((w) => compact.includes(w)) || compact.includes(words.map((w) => w[0]).join(''));
   }
 
+  /* ---------- 적합성 평가 (지침 6-1 배점 + 항목별 기준, v38) ----------
+     배점 30·25·20·15·10 과 등급 구간(6-2)은 지침 그대로 두고, 항목마다 '무엇이 있으면 몇 점'을 정했습니다.
+     시트에 적힌 말(회사 소개·취급 품목·직책·상담일지)로만 계산한 제안이고, 기록은 사람이 확인한 뒤에 합니다.
+     2026-12-24 사람이 매긴 214명과 견주면 등급 일치 약 80%, 점수 차이 평균 4점. 규칙을 고치면 다시 견줘 볼 것.
+     lv: 화면에서 고를 수 있는 단계 [점수, 설명] */
+  const FIT = [
+    {k: 'prod', ko: '제품 적합성', s: '제품', max: 30, ask: '우리 4개 품목을 팔거나 쓸 곳인가', lv: [[28, '한국 식품 + 부침·튀김 믹스 취급'], [26, '한국 식품 취급·관심, 한국식 치킨'], [21, '아시아 식품 취급'], [18, '월드푸드·외식 식자재·할랄'], [15, '일반 식료품'], [8, '신선식품 등 다른 품목 중심'], [0, '식품 회사가 아님']]},
+    {k: 'chan', ko: '수입·유통 역량', s: '수입·유통', max: 25, ask: '직접 수입해 넓게 팔 수 있나', lv: [[24, '대형 수입·도매사'], [22, '수입·도매사'], [20, '리테일 체인'], [18, '수입 무역·유통사'], [16, '온라인·소매점'], [10, '단독 식당'], [5, '수입 경험 확인 안 됨']]},
+    {k: 'b2b', ko: 'B2B 구매 가능성', s: 'B2B', max: 20, ask: '박스 단위로 되풀이해 살 곳인가', lv: [[19, '대형 도매·외식 도매'], [18, '도매·외식 도매'], [16, '리테일 체인·수입 유통'], [15, '외식 체인·무역사'], [12, '온라인·소매점·중개'], [9, '단독 식당'], [4, '확인 안 됨']]},
+    {k: 'who', ko: '담당자 적합성', s: '담당자', max: 15, ask: '이 품목의 구매를 정하는 사람인가', lv: [[15, '아시아·월드푸드 구매 담당'], [14, '구매 책임자'], [13, '구매 담당'], [12, '대표·소유주'], [10, '구매 보조'], [8, '운영·물류'], [6, '영업·마케팅'], [4, '다른 품목 담당']]},
+    {k: 'src', ko: '정보 신뢰도', s: '신뢰도', max: 10, ask: '회사·담당자 정보를 믿을 수 있나', lv: [[10, 'LinkedIn·재직·공공자료·업무 메일 모두'], [8, '재직 확인 + 근거 한 가지 더'], [5, 'LinkedIn 프로필만 있음'], [3, '확인된 근거 없음']]}
+  ];
+  const FIT_EDGE = 2; // 80점·60점에서 이만큼 안쪽이면 '경계'
+  const fitBand = (s) => (s >= 80 ? 'A' : s >= 60 ? 'B' : 'C');
+  const FR = {
+    non: /도자기|섬유|비식품|의류|가구/, fresh: /신선\s*농산물|수경재배|채소|과일|청과|농산물\s*생산/,
+    mix: /부침|튀김|김치전|프리믹스|덴푸라|tempura|batter|pancake|frying\s*mix|1901|제과용\s*믹스|곡물\s*가루|\bflours?\b/i,
+    kr: /한국|한식|한인|korea|k-?food|k-?푸드|농심|오뚜기|비비고|종가|삼양|팔도|\bcj\b|떡볶이|라볶이|김치|고추장/i,
+    south: /남아시아|인도(?!네시아)/, asia: /아시아|아시안|동양|일본|중국|태국|베트남|oriental|asian|스시/i,
+    world: /월드푸드|세계\s*식품|할랄|비건|유기농|외식|푸드서비스|food\s*service|horeca|catering|식자재|간편식|밀키트|딤섬|다른\s*국가\s*제품|여러\s*(?:나라|국가)\s*제품/i,
+    food: /식료품|식품|그로서리|grocery|food|fmcg|식음료/i,
+    buy: /buy(?:er|ing)|purchas|procure|sourc|import|categor|merchandis|einkauf|einkäuf|achat|acheteur|catman|product|produit|kategori|구매|소싱/i
+  };
+  // 회사 설명에서 판단에 쓸 말만 남깁니다: 출처·검증 꼬리표, 우리가 적은 제안 문구, '… 확인 필요' 는 근거가 아님
+  function fitText(r) {
+    return [r.intro, r.handles].map(str).join(' · ').replace(/\[SIAL Paris 2026[^\]]*상담\]/g, ' ').replace(/제안:.*?(?=·\s*근거:|$)/g, ' ')
+      .replace(/\[(?:검증|출처):[^\]]*\]/g, ' ').replace(/\[[^\]]*한국관\]/g, ' ').replace(/[^·\[\]]*확인\s*필요/g, ' ');
+  }
+  const rawCell = (r, re) => { const x = (r.raw || []).find(([h]) => re.test(h.replace(/\s/g, ''))); return x ? x[1] : ''; };
+
+  // 한 사람 평가 제안. peers: 같은 회사 다른 줄(소개가 비었을 때 근거로, 추천 제품·기존 등급 비교에)
+  // → {parts:{prod,chan,b2b,who,src} (근거가 없으면 null), why:{…}, gate:탈락 사유, ready, score, grade, edge, rec}
+  function fitEval(r, peers) {
+    const mates = peers || [], met = rawCell(r, /관심도/), rel = rawCell(r, /관련성$/), relWhy = rawCell(r, /관련성판단근거/).replace(/[^.·]*확인\s*필요/g, ' ');
+    let own = fitText(r);
+    if (!FR.food.test(own) && !FR.kr.test(own)) { const m = mates.find((x) => FR.food.test(fitText(x))); if (m) own += ' · ' + fitText(m); }
+    const t = own + ' · ' + relWhy, all = r.company + ' · ' + t, notSeen = t.replace(/상담 품목:[^·]*/g, ' '); // 상담 품목은 우리 쪽 부스 품목이라 '취급'으로 세지 않음
+    const n = Number(((/약\s*([\d,]+)\s*명/.exec(t) || [])[1] || '').replace(/,/g, '')) || 0, big = n >= 100 || /최대|대형/.test(t), small = /소규모/.test(t) || (n > 0 && n < 20);
+    const customs = /HMRC|통관|수입사 DB|FDA 등록|수입업자|수입검사/.test(r.intro);
+    const parts = {prod: null, chan: null, b2b: null, who: 5, src: 3}, why = {};
+    let gate = r.prod.includes('hold') ? '추천 제품 칸에 ' + r.recommend : '';
+
+    // ① 제품 적합성
+    const mix = FR.mix.test(notSeen) || /김치전/.test(t), chicken = /치킨/.test(notSeen);
+    const P1 = FR.non.test(t) ? [0, '식품 회사가 아님'] : FR.fresh.test(t) && !FR.kr.test(t) && !FR.asia.test(t) ? [8, '신선 농산물 중심']
+      : chicken ? [25, '치킨 튀김옷 수요'] : FR.kr.test(all) ? [FR.asia.test(t) && !/한국\s*(?:식품|가공)|한식|한인/.test(t) ? 24 : 26, '한국 식품 취급·관심']
+      : FR.south.test(t) ? [14, '남아시아 식품 중심'] : FR.asia.test(all) ? [21, '아시아 식품 취급'] : FR.world.test(all) ? [18, '외식 식자재·월드푸드·할랄'] : FR.food.test(t) ? [15, '일반 식료품'] : null;
+    if (P1) {
+      [parts.prod, why.prod] = P1;
+      if (P1[0] <= 8) gate = gate || P1[1];
+      else {
+        if (mix) { parts.prod += 2; why.prod += ' + 믹스·가루'; }
+        if (/높음/.test(rel)) { parts.prod += 1; why.prod += ' + 상담 관련성 높음'; }
+      }
+    }
+
+    // ②③ 수입·유통 역량, B2B 구매 가능성
+    const imp = /수입/.test(t) || /\bimport/i.test(r.company), whole = /도매|cash\s*&?\s*(?:and\s*)?carry|wholesal|식자재 마트/i.test(all);
+    const fs = /푸드서비스|food\s*service|외식 유통|외식 식자재 (?:유통|공급)|외식 도매/i.test(all), dist = /유통|공급|distribut/i.test(t);
+    const eat = /레스토랑|외식 (?:브랜드|프랜차이즈|그룹)|치킨|BBQ|패스트캐주얼|호텔|스테이크하우스|무한리필/i.test(notSeen) && !/공급|납품|유통사/.test(t);
+    const C1 = eat ? (/체인|프랜차이즈|그룹|법인|다수 매장/.test(t) ? [17, 15, '외식 체인'] : [10, 9, '단독 식당'])
+      : /슈퍼마켓|하이퍼마켓|마트 체인|리테일 체인|대형 소매|대형 리테일|리테일러/.test(t) && !whole ? [20, 16, '리테일 체인']
+      : /온라인|배달/.test(t) && !whole && !imp ? [16, 12, '온라인 판매'] : /브로커|벤더|대행/.test(t) ? [15, 12, '중개']
+      : imp && whole ? [22, 18, '수입·도매'] : whole || fs ? [21, 18, fs ? '외식 도매' : '도매'] : imp && dist ? [21, 16, '수입·유통'] : /제조/.test(t) ? [15, 13, '제조']
+      : imp || /무역/.test(t) ? [18, 15, '수입·무역'] : dist ? [18, 15, '유통'] : /마트|소매|리테일|매장|store|market/i.test(all) ? [16, 12, '소매점'] : null;
+    if (C1) {
+      const liked = /S/.test(met) ? 2 : /A/.test(met) ? 1 : 0;
+      parts.chan = Math.min(25, C1[0] + (big ? 2 : 0) - (small ? 2 : 0) + (customs ? 1 : 0));
+      parts.b2b = Math.min(20, C1[1] + (big ? 1 : 0) - (small ? 1 : 0) + liked);
+      why.chan = C1[2] + (big ? ' · 큰 회사' : small ? ' · 작은 회사' : '') + (customs ? ' · 수입 기록 있음' : '');
+      why.b2b = C1[2] + (liked ? ' · 상담 관심도 ' + met : '');
+    }
+
+    // ④ 담당자 적합성
+    const ti = r.title, buyer = FR.buy.test(ti);
+    if (/produce|seafood|non-?food|confect|biscuit|meat|vegetable/i.test(ti)) { parts.who = 4; why.who = '다른 품목 담당'; }
+    else if (buyer) {
+      if (/world|asia|orient|korea|japan|ethnic|grocer/i.test(ti)) {
+        parts.who = 15; why.who = '아시아·월드푸드 구매 담당';
+        if (parts.prod != null && !gate && parts.prod < 21) { parts.prod = 21; why.prod += ' + 담당 품목'; }
+      } else if (/head|director|chief|\bvp\b|vice president|leit|responsable|senior|\bsr\b|총괄/i.test(ti)) { parts.who = 14; why.who = '구매 책임자'; }
+      else if (/assistant|junior|\bjr\b|admin|büro|mitarbeiter|coordinator|executive\b/i.test(ti)) { parts.who = 10; why.who = '구매 보조'; }
+      else { parts.who = 13; why.who = '구매 담당'; }
+    } else if (/franchise/i.test(ti)) { parts.who = 9; why.who = '가맹점주'; }
+    else if (/ceo|chief executive|owner|founder|president|managing director|chairman|geschäftsführer|gérant|director|partner|pdg|대표/i.test(ti) && !/sales|marketing|operation|project|supply|general/i.test(ti)) {
+      const far = n >= 100 || /최대|대형|체인/.test(t); parts.who = far ? 9 : 12; why.who = far ? '큰 회사 대표 — 구매 실무와 멂' : '대표·소유주';
+    } else if (/general manager|operation|\bcoo\b|supply|logist/i.test(ti)) { parts.who = 8; why.who = '운영·물류'; }
+    else if (ti) { parts.who = 6; why.who = '영업·마케팅 등'; }
+    else why.who = '직책 모름';
+
+    // ⑤ 정보 신뢰도. 개인 메일은 막지 않는 대신 업무 메일 1점을 주지 않습니다
+    const pk = personKey(r.person), seen = [];
+    if (r.liKey) { parts.src += 2; seen.push('LinkedIn'); }
+    if (pk === 'verified') { parts.src += 2; seen.push('재직 확인'); }
+    if (customs) { parts.src += 1; seen.push('수입 기록'); }
+    if (customs || /Companies House|SIAL|K-SURE/.test(r.intro)) { parts.src += 1; seen.push('공공·전시 자료'); }
+    if (r.emailOk && !r.freeMail) { parts.src += 1; seen.push('업무 메일'); }
+    parts.src = Math.min(10, parts.src); why.src = seen.join(' · ') || '확인된 근거 없음';
+
+    return Object.assign({parts, why, gate, rec: r.prod.length ? '' : fitRec(why, gate, mates)}, fitTotal(parts, gate));
+  }
+  // 점수·등급. 탈락 사유가 있으면 합계가 높아도 59점(C)에서 멈춥니다. 빈 항목이 있으면 등급을 내지 않습니다
+  function fitTotal(parts, gate) {
+    if (FIT.some((f) => parts[f.k] == null)) return {ready: false, score: null, grade: '', edge: false};
+    const sum = FIT.reduce((a, f) => a + parts[f.k], 0), score = gate ? Math.min(59, sum) : sum;
+    return {ready: true, score, grade: fitBand(score), edge: !gate && [80, 60].some((c) => score >= c - FIT_EDGE && score < c + FIT_EDGE)};
+  }
+  // 추천 제품 제안: 같은 회사에 이미 적힌 것 → 업태·취급 품목 (기존 시트에서 많이 쓴 짝)
+  function fitRec(why, gate, mates) {
+    if (gate) return '보류(' + gate + ')';
+    const m = mates.find((x) => x.prod.some((p) => p !== 'hold'));
+    if (m) return m.recommend;
+    const p = why.prod || '', c = why.chan || '', kr = /한국 식품/.test(p);
+    if (/치킨/.test(p)) return '치킨튀김가루';
+    if (/외식 도매/.test(c)) return '튀김가루·치킨튀김가루';
+    if (/외식 체인|단독 식당/.test(c)) return kr ? '부침가루·김치전믹스' : '튀김가루';
+    if (/도매/.test(c)) return kr ? '김치전믹스·부침가루' : '김치전믹스·튀김가루';
+    if (/리테일 체인/.test(c)) return kr ? '김치전믹스·부침가루' : '김치전믹스·튀김가루';
+    return p ? '김치전믹스' : '';
+  }
+  // 평가 대상: 담당자가 있는데 등급이 비어 있고, 중복·퇴사·반송으로 멈춘 줄이 아닌 사람. 재직 확인 전이라도 됩니다
+  const fitWhyNot = (r) => (!str(r.name) ? '담당자 찾기 전' : /중복/.test(r.process) ? '중복 줄' : r.c && (r.c.pk === 'left' || r.c.pk === 'mismatch') ? '퇴사·업무 불일치' : r.c && ['bounced', 'dnc', 'not_interested'].includes(r.c.sales) ? '반송·거절' : '');
+  const needFit = (r) => !r.grade && !fitWhyNot(r);
+  // 메모 탭에 남긴 평가 기록에서 이 사람의 항목별 점수 (Code.gs gradeMark_ 가 적는 모양): '이름(회사) A 84(26/22/18/13/5) 근거'
+  function applyFitLog(rows, entries) {
+    const logs = entries.filter((e) => /적합성 평가 기록$/.test(e.title));
+    if (!logs.length) return;
+    rows.forEach((r) => {
+      if (!r.grade || r.score == null || !r.name) return;
+      const head = r.name + '(' + r.company + ') ' + r.grade + ' ' + r.score + '(';
+      for (let i = logs.length - 1; i >= 0; i--) {
+        const b = logs[i].body, at = b.indexOf(head);
+        const m = at >= 0 && /^(\d+)\/(\d+)\/(\d+)\/(\d+)\/(\d+)\)([^|]*)/.exec(b.slice(at + head.length));
+        if (m) { r.fitLog = {date: logs[i].date, parts: m.slice(1, 6).map(Number), why: m[6].trim()}; return; }
+      }
+    });
+  }
+
   /* ---------- 접촉 준비: 체크리스트·메시지 ---------- */
 
   // 지침 9-4 발송 전 체크리스트. auto 는 시트로 확인, manual 은 Gmail에서 사람이 확인합니다.
@@ -956,7 +1095,7 @@
     it(c.pk === 'verified' ? true : false, '현재 재직 확인', PERSON[c.pk] ? '담당자 상태 ' + (r.person || '빈 칸') : '');
     it(r.grade === 'A' || r.grade === 'B' ? true : false, '적합성 A·B 등급', r.grade ? r.grade + '등급 ' + (r.score == null ? '' : r.score + '점') : '미평가');
     it(c.mk === 'verified' && r.emailOk ? true : isUnv(r, c) ? null : false, 'Apollo 이메일 Verified', r.emailOk ? r.email + (isUnv(r, c) ? ' · Unverified — 반송될 수 있음' : '') : (r.mail || '미열람'));
-    it(r.emailOk ? (r.freeMail ? false : domainMatches(r) ? true : null) : null, '업무용 도메인', r.emailOk ? (r.freeMail ? '개인 메일' : domainMatches(r) ? r.email.split('@')[1] : '회사명과 도메인 다름 — 확인') : '');
+    it(r.emailOk ? (!r.freeMail && domainMatches(r) ? true : null) : null, '메일 도메인', r.emailOk ? (r.freeMail ? '개인 메일 — 명함·상담에서 받은 주소인지 확인' : domainMatches(r) ? r.email.split('@')[1] : '회사명과 도메인 다름 — 확인') : '');
     it(!c.sent && !r.sheetOnly, '이 담당자 기존 발송 없음', c.sent ? (c.sent.src === 'gmail' ? 'Gmail 발송 ' : '시트 기록 ') + c.sent.date : r.sheetOnly ? '시트에 발송 기록 ' + r.sheetOnly.date + ' (Gmail엔 없음)' : '');
     it(!['dnc', 'bounced', 'not_interested'].includes(c.sales), '수신 거부·반송 없음', '');
     it(c.priorNote ? null : true, '회사 단위 이전 이력', c.priorNote || '없음');
@@ -1636,7 +1775,7 @@
     SALES, SALES_BY, PHASES, ACTIONS, ACTION_BY, PRODUCTS, PRODUCT_BY, PERSON, MAIL, LI, MANAGED, MANUAL_CHECKS, COLD_MAIL, REPLY_SALES,
     PRIORITY, PRIORITY_BY, STAGES, isValid, isUnv, priorityOf, stagesOf, addrKey, applyGmail, fuPick,
     build, classify, followup, mapHeader, shortLabel, normalizeResponse, readMemo, productKeys, companyKey, linkedinKey,
-    personKey, mailKey, checklist, linkedinNote, category, domainMatches, lawHint,
+    personKey, mailKey, FIT, fitEval, fitTotal, fitBand, fitWhyNot, needFit, checklist, linkedinNote, category, domainMatches, lawHint,
     search, parseQuery, applyOrigin,
     todayKST, addBiz, bizDays, dayDiff, md2, isEmail, ktClean, ktNameWhy, ktCountry, ktHs, ktFood
   };

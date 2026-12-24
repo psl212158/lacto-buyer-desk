@@ -1237,7 +1237,7 @@ h1[tabindex="-1"]:focus{outline:none}
 .unv-p{margin-top:6px;display:inline-flex;align-items:center;gap:4px} .unv-p svg{width:13px;height:13px}
 .bk-vf .kv{margin:0 0 10px}
 .bk-rail .s-x i{background:var(--ink-3);border-color:var(--ink-3);color:#fff}
-.vf-alt{align-items:center}
+.vf-alt{align-items:center;margin-top:8px}
 .btn.pm-b svg{width:15px;height:15px;flex:none}
 @media (max-width:560px),(pointer:coarse){ .btn.pm-b,.dlg-bk .dlg-f .btn{min-height:44px} }
 @media (max-width:900px){ .vf-b{right:16px;top:auto;bottom:9px;transform:none} .brow.has-vf .prog-t{padding-right:116px} }
@@ -1252,7 +1252,7 @@ h1[tabindex="-1"]:focus{outline:none}
 .pk-all:hover{background:var(--sunk)}
 #pk-slot{position:sticky;bottom:16px;z-index:6}
 .pk-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-top:12px;padding:10px 10px 10px 18px;border:1px solid color-mix(in srgb,var(--accent) 28%,var(--line));border-radius:14px;background:var(--surface);box-shadow:0 10px 30px -8px rgba(15,23,42,.22)}
-.pk-bar .pk-n{font-size:14px}
+.pk-bar .pk-n{font-size:14px} .pk-bar .btn svg{width:15px;height:15px;flex:none}
 .pk-bar .pk-n b,.pk-bar .sub b{font-variant-numeric:tabular-nums}
 @media (pointer:coarse){ .pk-c input,.pk-all input{width:22px;height:22px} .brow-w.pk > .brow{padding-left:54px} }
 @media (max-width:560px){ .brow-w.pk > .brow{padding-left:46px} .pk-c{left:4px} .pk-bar{padding:10px 12px} .pk-bar .spacer{display:none} }
@@ -2105,6 +2105,37 @@ mark{padding:0 1px;border-radius:3px;background:color-mix(in srgb,#FFC83D 42%,tr
 @media (max-width:1080px){ .tl-w{grid-template-columns:minmax(0,1fr)} .gn-st,.gn-st.sa{grid-template-columns:minmax(0,1fr)} .gn-st > li + li{border-left:0;border-top:1px solid var(--line-2)} }
 @media (max-width:640px){ .gn-ls.tw{grid-template-columns:minmax(0,1fr)} .gn-cp{height:44px} .gn-tr .sh{flex-wrap:wrap} .gn-tr .gn-a .link{padding:10px 0} }
 @media (max-width:640px){ .gn-top .seg2{display:flex;flex-wrap:nowrap} .gn-top .seg2 button{flex:1 1 auto;padding:0 6px} .gn-u li{grid-template-columns:minmax(0,1fr) 138px} .gn-u .np-g{grid-column:2} .gn-u .seg2{grid-column:1/-1;grid-row:2;display:flex} .gn-u .seg2 button{flex:1} .gn-u .hm-in{height:44px} .gn-a .link{padding:10px 0} .wide .dtb.hp-tb{min-width:0;table-layout:auto} .wide .dtb.hp-tb th,.wide .dtb.hp-tb td{width:auto;padding-right:12px;word-break:keep-all} .wide .dtb.hp-tb tbody th{white-space:normal;word-break:normal;min-width:92px} .gd-h{flex-direction:column;gap:2px} .gd-h span{flex-wrap:wrap;gap:0 12px} .gd-h .link{padding:8px 0} .gn-g{grid-template-columns:minmax(0,1fr)} .gn-g figure{border-right:0;border-bottom:1px solid var(--line-2)} .gd-2 .gn-i2,.gd-3:not(.gd-x):has(.gn-i2) .gd-i{height:220px} .gn-i2 svg,.gd-3 .gn-i2 svg{max-height:200px} .gd-1.gn-p .gd-i{height:150px} .gn-p .gd-i img{max-height:130px} .gd-2:has(.gn-i2){grid-template-columns:minmax(0,1fr)} .tl-o .btn{min-height:44px} .gv-n{grid-template-columns:minmax(0,1fr)} .gv-n figure{border-right:0;border-bottom:1px solid var(--line-2)} .gv-u{grid-template-columns:minmax(0,1fr)} .gv-u li + li{border-left:0;border-top:1px solid var(--line-2)} .dtb.gv-t th,.dtb.gv-t td{font-size:12px;padding-right:6px} .gv-t i{margin-right:4px} .gv-l li{grid-template-columns:auto minmax(0,1fr)} .gv-l .sub{grid-column:2;margin-top:-8px} }
+/* 적합성 평가 (v38) */
+.free-t{color:var(--ink-2);background:var(--surface-2)}
+.dlg-ge{width:min(1080px,calc(100vw - 32px))}
+.dlg-ge .dlg-in{grid-template-rows:auto auto minmax(0,1fr) auto}
+.dlg-ge .dlg-in:not(:has(.ge-top)){grid-template-rows:auto minmax(0,1fr) auto}
+.dlg-ge .dlg-h h2{display:flex;align-items:center;gap:10px} .dlg-ge .dlg-h .sub{margin-top:4px} .ge-hb{display:flex;gap:8px;flex:none}
+.ge-top{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;padding:12px 22px;border-bottom:1px solid var(--line-2)}
+.ge-m button{min-height:34px;padding:0 14px;font-size:13px} .ge-m b{margin-left:6px;font-variant-numeric:tabular-nums;font-weight:700} .ge-m button[aria-pressed="true"] b{color:var(--accent)} .ge-m button:disabled{opacity:.45;cursor:default}
+.ge-c{min-height:30px;padding:0 11px;border:1px solid var(--line);border-radius:99px;background:var(--surface);color:var(--ink-2);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer} .ge-c:hover{border-color:var(--ink-3)} .ge-c[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)} .ge-c:focus-visible{outline:2px solid var(--accent);outline-offset:2px} .ge-c b{margin-left:3px;font-variant-numeric:tabular-nums;font-weight:700}
+.ge-b{padding:0;gap:0}
+.ge-th,.ge-g{display:grid;grid-template-columns:44px minmax(0,1fr) repeat(5,72px) 148px 36px;gap:0 8px;align-items:center;padding:0 14px 0 10px}
+.ge-th{position:sticky;top:0;z-index:2;min-height:38px;background:var(--sunk);border-bottom:1px solid var(--line-2);font-size:12px;font-weight:600;color:var(--ink-2)} .ge-th .ge-n{display:block;text-align:center;white-space:nowrap;font-weight:600} .ge-th small{font-size:11px;color:var(--ink-3);font-weight:500} .ge-th > .ge-n:nth-last-child(2){text-align:right}
+.ge-l{list-style:none;margin:0;padding:0} .ge-r + .ge-r{border-top:1px solid var(--line-2)} .ge-r.on > .ge-g{background:color-mix(in srgb,var(--accent-soft) 55%,transparent)} .ge-g{min-height:68px;padding-block:9px}
+.ge-ck{display:grid;place-items:center;width:44px;height:44px;cursor:pointer} .ge-ck input{width:18px;height:18px;margin:0;accent-color:var(--accent);cursor:pointer} .ge-ck input:disabled{cursor:not-allowed;opacity:.4}
+.ge-who{display:grid;gap:1px;min-width:0} .ge-who > *{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .ge-who b{font-size:13.5px;font-weight:650} .ge-co{font-size:12.5px;color:var(--ink-2)}
+.ge-n{display:grid;justify-items:center;gap:3px;font-variant-numeric:tabular-nums} .ge-n b{font-size:13.5px;font-weight:650} .ge-n i{display:block;width:40px;height:3px;border-radius:9px;background:var(--surface-2);overflow:hidden} .ge-n u{display:block;height:100%;background:var(--accent);border-radius:inherit} .ge-n.none b{color:var(--warn)} .ge-lb{display:none}
+.ge-s{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:4px 7px} .ge-s > b{font-size:15px;font-weight:700;min-width:20px;text-align:right} .ge-was{flex:1 0 100%;text-align:right;font-size:11.5px;color:var(--ink-3)}
+.ge-x{display:grid;place-items:center;width:36px;height:36px;border:0;border-radius:9px;background:none;color:var(--ink-3);cursor:pointer} .ge-x:hover{background:var(--surface-2);color:var(--ink)} .ge-x:focus-visible{outline:2px solid var(--accent);outline-offset:-2px} .ge-x svg{width:16px;height:16px;transform:rotate(90deg);transition:transform .15s} .ge-r.open .ge-x svg{transform:rotate(-90deg)}
+.ge-ed{display:grid;gap:10px;padding:14px 18px 18px 62px;background:var(--sunk);border-top:1px solid var(--line-2)}
+.ge-e{display:grid;grid-template-columns:200px minmax(0,300px) minmax(0,1fr);gap:4px 14px;align-items:center} .ge-e > div:first-child{display:grid} .ge-e label,.ge-lab{font-size:13px;font-weight:650} .ge-e label small{font-weight:500;color:var(--ink-3)} .ge-e .sub{font-size:12px}
+.ge-e select{width:100%;height:38px;border:1px solid var(--line);border-radius:9px;background:var(--surface);padding:0 10px;font-size:13px} .ge-w{font-size:12.5px;color:var(--ink-2)} .ge-p{grid-column:2 / -1;display:flex;flex-wrap:wrap;gap:6px}
+.ge-kv{margin:4px 0 0;padding-top:12px;border-top:1px solid var(--line-2)}
+.ge-sum{display:grid;gap:0;font-variant-numeric:tabular-nums} .ge-sum b{font-size:15px} .ge-fn{max-width:460px}
+.ge-hp + .ge-hp{margin-top:14px} .ge-hp h4{margin:0;font-size:13.5px} .ge-hp h4 small{font-weight:500;color:var(--ink-3)} .ge-hp p{font-size:12.5px;color:var(--ink-2)} .ge-hp ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:3px;font-size:13px} .ge-hp li{display:grid;grid-template-columns:32px minmax(0,1fr)} .ge-hp li b{color:var(--accent)}
+@media (max-width:900px){
+  .ge-top{padding-inline:16px} .ge-th{grid-template-columns:44px minmax(0,1fr)} .ge-th > :nth-child(n+3){display:none}
+  .ge-g{grid-template-columns:44px repeat(5,minmax(0,1fr)) 36px;gap:8px 4px} .ge-g .ge-ck{grid-row:1} .ge-g .ge-who{grid-column:2 / 7} .ge-g .ge-x{grid-column:7;grid-row:1} .ge-g .ge-n{grid-row:2} .ge-g .ge-n:nth-of-type(1){grid-column:2} .ge-g .ge-n:nth-of-type(2){grid-column:3} .ge-g .ge-n:nth-of-type(3){grid-column:4} .ge-g .ge-n:nth-of-type(4){grid-column:5} .ge-g .ge-n:nth-of-type(5){grid-column:6} .ge-g .ge-s{grid-column:2 / -1;grid-row:3;justify-content:flex-start} .ge-was{flex:none}
+  .ge-lb{display:block;font-size:10.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%} .ge-n{min-width:0}
+  .ge-ed{padding:14px 16px 18px} .ge-e{grid-template-columns:minmax(0,1fr)} .ge-e select{height:44px;font-size:16px} .ge-p{grid-column:auto} .ge-c{min-height:40px}
+}
+@media (max-width:560px){ .dlg-ge{width:calc(100vw - 16px)} .dlg-ge .dlg-h .sub,.ge-fn:not(.must){display:none} .dlg-ge .dlg-h{align-items:center} .ge-sum{display:flex;align-items:baseline;gap:8px} .ge-top .spacer{display:none} .ge-m{width:100%} .ge-m button{flex:1;min-height:42px} .dlg-ge .dlg-f .btn{flex:1 1 100%;min-height:44px} .ge-fn{max-width:none} .ph-act{width:100%} .ph-act .btn{flex:1 1 auto;justify-content:center} }
 </style>
 </head>
 <body>
@@ -2136,6 +2167,7 @@ mark{padding:0 1px;border-radius:3px;background:color-mix(in srgb,#FFC83D 42%,tr
 <dialog id="help" class="dlg dlg-help" aria-labelledby="help-t"></dialog>
 <dialog id="find" class="dlg dlg-find" aria-label="바이어 찾기"></dialog>
 <dialog id="bulk" class="dlg dlg-bk" aria-labelledby="bk-title"></dialog>
+<dialog id="grade" class="dlg dlg-ge" aria-labelledby="ge-title"></dialog>
 
 <div id="login" class="login">
   <form class="login-card" id="login-form" novalidate>
@@ -2153,8 +2185,8 @@ mark{padding:0 1px;border-radius:3px;background:color-mix(in srgb,#FFC83D 42%,tr
   </form>
 </div>
 
-<script src="config.js?v=02c088b"></script>
-<script src="pipeline.js?v=45e6d83"></script>
-<script src="app.js?v=f678834"></script>
+<script src="config.js?v=fc8e5df"></script>
+<script src="pipeline.js?v=c9afcb0"></script>
+<script src="app.js?v=70e29c2"></script>
 </body>
 </html>
