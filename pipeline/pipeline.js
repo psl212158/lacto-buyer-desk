@@ -34,16 +34,16 @@
 
   // 담당자별 '다음 행동'. 순서가 곧 우선순위입니다.
   const ACTIONS = [
-    {k: 'reply', ko: '회신 대응', tone: 'bad', hint: '회신 내용을 분석하고 후속 답변 초안을 작성합니다. (지침 10-2)'},
+    {k: 'reply', ko: '회신 대응', tone: 'bad', hint: '받은 회신을 Gmail에서 읽고 답장한 뒤, 시트의 영업 상태를 고칩니다. (지침 10-2)'},
     {k: 'followup', ko: '팔로우업 메일', tone: 'bad', hint: '발송 후 5~7영업일 미회신이면 1차, 그 뒤 7~10영업일 미회신이면 2차 팔로우업을 검토합니다. (지침 10-2)'},
     {k: 'bounce', ko: '반송 재검증', tone: 'bad', hint: '추가 발송을 멈추고 담당자·이메일 정보를 다시 검증합니다. (지침 10-2)'},
-    {k: 'send', ko: '발송 승인', tone: 'warn', hint: '재직·이메일 모두 Verified, 아직 발송 기록이 없습니다. 체크리스트를 확인한 뒤 사용자가 승인한 범위에서 발송합니다. (지침 9-4)'},
-    {k: 'reveal', ko: '이메일 열람 승인', tone: 'warn', hint: '재직 Verified, 이메일 미열람. Apollo 열람에 1명당 1크레딧이 들어 승인 후 진행합니다. (시트 지침 4)'},
+    {k: 'send', ko: '콜드메일 보내기', tone: 'warn', hint: '재직을 확인했고 아직 보낸 기록이 없습니다. 이메일이 확인 안 된 사람은 따로 표시합니다. 받는 사람과 내용을 확인해 승인한 사람에게만 보냅니다. (지침 9-4)'},
+    {k: 'reveal', ko: '이메일 열기', tone: 'warn', hint: '재직은 확인했고 이메일 주소를 아직 열지 않았습니다. Apollo에서 열 때 1명당 1크레딧이 들어 승인 후 진행합니다. (시트 지침 4)'},
     {k: 'linkedin', ko: 'LinkedIn 1촌 신청', tone: 'new', hint: '재직은 확인됐지만 쓸 수 있는 이메일이 없습니다. 1촌 신청 메시지로 접촉합니다. 신청은 사람이 직접 합니다. (지침 8)'},
-    {k: 'recheck', ko: '이메일 추가 검증', tone: '', hint: 'Unverified·Catch-all 이메일은 추가 검증 전까지 발송을 보류합니다. (지침 6-3)'},
-    {k: 'verify', ko: '재직 교차 검증', tone: '', hint: 'Apollo 담당자와 LinkedIn 현재 재직·직책이 같은지 확인합니다. (지침 5)'},
+    {k: 'recheck', ko: '이메일 추가 검증', tone: '', hint: '받는 주소인지 확인되지 않은 이메일(Unverified·Catch-all)은 더 확인할 때까지 보내지 않습니다. (지침 6-3)'},
+    {k: 'verify', ko: '재직 확인', tone: '', hint: 'Apollo 담당자와 LinkedIn 현재 재직·직책이 같은지 확인합니다. (지침 5)'},
     {k: 'evaluate', ko: '적합성 평가', tone: '', hint: '제품 30 · 수입·유통 25 · B2B 20 · 담당자 15 · 신뢰도 10으로 평가해 A·B·C 등급을 매깁니다. (지침 6-1)'},
-    {k: 'replace', ko: '대체 담당자 탐색', tone: '', hint: 'Mismatch·Left Company. 기존 이력은 두고 같은 회사의 새 구매 담당자를 찾습니다. (지침 10-3)'},
+    {k: 'replace', ko: '대체 담당자 탐색', tone: '', hint: '담당 업무가 다르거나(Mismatch) 퇴사한(Left Company) 사람입니다. 기존 이력은 두고 같은 회사의 새 구매 담당자를 찾습니다. (지침 10-3)'},
     {k: 'wait', ko: '대기', tone: '', hint: '회신 또는 1촌 수락을 기다리는 중입니다.'},
     {k: 'hold', ko: '보류', tone: '', hint: 'C등급, 2차 팔로우업 뒤 미회신, 거래 의사 없음·수신 거부.'}
   ];
@@ -73,11 +73,11 @@
 
   // 바이어 우선순위: ① Apollo·LinkedIn 상호 검증 + 이메일 보유(유효 바이어) ② 등급 순. 추천 품목은 종류(열)로 나눕니다.
   const PRIORITY = [
-    {k: 'p1', n: 1, ko: '1순위', title: '유효 바이어 · A등급', desc: 'Apollo·LinkedIn 재직 일치 + 이메일 Verified + A등급(80점 이상)'},
-    {k: 'p2', n: 2, ko: '2순위', title: '유효 바이어 · B등급', desc: 'Apollo·LinkedIn 재직 일치 + 이메일 Verified + B등급(60~79점)'},
-    {k: 'p3', n: 3, ko: '3순위', title: '재직 확인 · 이메일 미확보', desc: 'A·B등급, 재직 일치. 이메일 미열람·없음 → Apollo 열람 승인 또는 LinkedIn 접촉, Unverified → 경고 보고 발송'},
-    {k: 'p4', n: 4, ko: '4순위', title: '검증·평가 진행 중', desc: 'LinkedIn 재직 교차 검증 전이거나 등급 미평가'},
-    {k: 'hold', n: 5, ko: '보류', title: '보류·중단', desc: 'C등급, Mismatch·Left Company, 반송·수신 거부·거래 의사 없음, 2차 팔로우업 뒤 미회신'}
+    {k: 'p1', n: 1, ko: '1순위', title: '유효 바이어 · A등급', desc: '재직과 이메일을 모두 확인했고 A등급(80점 이상)'},
+    {k: 'p2', n: 2, ko: '2순위', title: '유효 바이어 · B등급', desc: '재직과 이메일을 모두 확인했고 B등급(60~79점)'},
+    {k: 'p3', n: 3, ko: '3순위', title: '재직 확인 · 이메일 미확보', desc: 'A·B등급이고 재직은 확인. 이메일 주소를 아직 안 열었거나 없으면 Apollo 열람이나 LinkedIn 1촌으로, 확인 안 된 주소는 경고를 보고 발송'},
+    {k: 'p4', n: 4, ko: '4순위', title: '검증·평가 진행 중', desc: '재직을 아직 확인하지 않았거나 등급이 없음'},
+    {k: 'hold', n: 5, ko: '보류', title: '보류·중단', desc: 'C등급, 담당 업무가 다름, 퇴사, 반송, 수신 거부, 거래 의사 없음, 2차 팔로우업 뒤 미회신'}
   ];
   const PRIORITY_BY = Object.fromEntries(PRIORITY.map((p) => [p.k, p]));
 
@@ -87,9 +87,9 @@
     {k: 'find', n: 1, ko: '발굴·등록', ref: '흐름 1·2·5', desc: '전시회 참가사·Apollo 탐색으로 찾아 시트에 기록'},
     {k: 'verify', n: 2, ko: '재직 검증', ref: '지침 5', desc: 'Apollo 담당자와 LinkedIn 현재 재직·직책 교차 확인'},
     {k: 'grade', n: 3, ko: '적합성 평가', ref: '지침 6', desc: '제품 30 · 수입·유통 25 · B2B 20 · 담당자 15 · 신뢰도 10 → A 80~100 · B 60~79 · C 59 이하'},
-    {k: 'email', n: 4, ko: '이메일 확보', ref: '시트 지침 4', desc: 'Apollo 이메일 열람(1명당 1크레딧, 승인 후)과 Verified 확인'},
+    {k: 'email', n: 4, ko: '이메일 확보', ref: '시트 지침 4', desc: 'Apollo에서 이메일 주소 열기(1명당 1크레딧, 승인 후)와 받는 주소 확인'},
     {k: 'linkedin', n: 5, ko: 'LinkedIn 1촌', ref: '지침 8', desc: '쓸 이메일이 없으면 1촌 신청으로 접촉 (메시지 지침 8-2)'},
-    {k: 'mail', n: 6, ko: '콜드메일', ref: '지침 9', desc: 'C/L 원문 초안 → 발송 전 체크리스트 → 승인 범위에서 발송'},
+    {k: 'mail', n: 6, ko: '콜드메일', ref: '지침 9', desc: '소개 메일(C/L) 초안 → 발송 전 확인 → 승인한 사람에게만 발송'},
     {k: 'followup', n: 7, ko: '팔로우업', ref: '지침 10-2', desc: '5~7영업일 미회신 1차, 그 뒤 7~10영업일 2차'},
     {k: 'reply', n: 8, ko: '회신·상담', ref: '지침 10-1', desc: '회신·관심·샘플 요청·조건 협의·거래 성사'}
   ];
@@ -596,7 +596,7 @@
         else note = g === 'C' ? '적합성 낮음(C등급)' : '보류';
         break;
       case 'new': a = 'evaluate'; note = '적합성 평가 + LinkedIn 재직 확인'; break;
-      case 'researching': a = 'verify'; note = pk === 'pending_more' ? '정보 상충 — 추가 확인' : 'LinkedIn 재직 교차 검증'; break;
+      case 'researching': a = 'verify'; note = pk === 'pending_more' ? '정보 상충 — 추가 확인' : 'LinkedIn에서 재직 확인'; break;
       case 'drafted':
         if (r.sheetOnly) { a = 'recheck'; note = '시트엔 발송 기록, Gmail 보낸편지함엔 없음 — 확인'; }
         else { a = 'send'; note = (mk === 'unverified' ? 'Unverified 주소 — 반송 위험 확인 · ' : '') + (r.draft ? '임시보관함 초안 있음(안 보냄) → 발송' : '콜드메일 발송 승인'); }
