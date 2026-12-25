@@ -32,18 +32,35 @@
   ];
   const REPLY_SALES = ['replied', 'interested', 'sample', 'negotiating', 'converted'];
 
+  // 메일에 남은 자리 표시 찾기. 서버(Code.gs fill_)가 채우는 {{name}}·{{first_name}}·{{company}} 말고, [이름 ]·{{firstname}}처럼 글자 그대로 나가 버릴 것.
+  // 원본 메일에 처음부터 있던 대괄호 문구는 두지만, 이름·회사를 적으려던 것과 {{ }}는 원본에 있어도 잡습니다. fix 는 바르게 쓴 모양(모르면 빈 값)
+  const TOKEN_KO = {first_name: '[이름]', name: '[전체 이름]', company: '[회사명]'};
+  function leftTokens(text, orig) {
+    const hold = {first_name: '\uE001', name: '\uE002', company: '\uE003'}, show = {'\uE001': '[이름]', '\uE002': '[전체 이름]', '\uE003': '[회사명]'};
+    const s = String(text || '').replace(/\{\{\s*(first_name|name|company)\s*\}\}/gi, (m, k) => hold[k.toLowerCase()]), o = String(orig || ''), out = [];
+    const rx = /\{\{[^{}\n]*\}\}|\{\{[^{}\n]{0,24}\}|\{[^{}\n]{0,24}\}\}|\{\{|\}\}|\[[^\[\]\n]*\]|[［【][^［【］】\n]*[］】]|\[\s*(?:전체\s*)?(?:이름|회사명?)/g;
+    (s.match(rx) || []).forEach((m) => {
+      const x = m.replace(/[\uE001-\uE003]/g, (c) => show[c]);
+      const fix = /[\uE001-\uE003]/.test(m) ? '' : /회사|company/i.test(m) ? TOKEN_KO.company : /전체|full/i.test(m) ? TOKEN_KO.name : /이름|name/i.test(m) ? TOKEN_KO.first_name : '';
+      if (!/[{}]/.test(m) && !fix && o.includes(m)) return;
+      if (!out.some((y) => y.t === x)) out.push({t: x, fix});
+    });
+    return out;
+  }
+
   // 담당자별 '다음 행동'. 순서가 곧 우선순위입니다.
   const ACTIONS = [
     {k: 'reply', ko: '회신 대응', tone: 'bad', hint: '받은 회신을 Gmail에서 읽고 답장한 뒤, 시트의 영업 상태를 고칩니다. (지침 10-2)'},
     {k: 'followup', ko: '팔로우업 메일', tone: 'bad', hint: '발송 후 5~7영업일 미회신이면 1차, 그 뒤 7~10영업일 미회신이면 2차 팔로우업을 검토합니다. (지침 10-2)'},
     {k: 'bounce', ko: '반송 재검증', tone: 'bad', hint: '추가 발송을 멈추고 담당자·이메일 정보를 다시 검증합니다. (지침 10-2)'},
-    {k: 'send', ko: '콜드메일 보내기', tone: 'warn', hint: '재직을 확인했고 아직 보낸 기록이 없습니다. 이메일이 확인 안 된 사람은 따로 표시합니다. 받는 사람과 내용을 확인해 승인한 사람에게만 보냅니다. (지침 9-4)'},
-    {k: 'reveal', ko: '이메일 열기', tone: 'warn', hint: '재직은 확인했고 이메일 주소를 아직 열지 않았습니다. Apollo에서 열 때 1명당 1크레딧이 들어 승인 후 진행합니다. (시트 지침 4)'},
+    {k: 'send', ko: '콜드메일 보내기', tone: 'warn', hint: '재직을 확인했고 아직 보낸 기록이 없습니다. 이메일이 확인 안 된 사람은 따로 표시하니, 반송될 수 있다는 경고를 보고 보낼지 정합니다. 승인한 사람에게만 보냅니다. (지침 9-4)'},
+    {k: 'reveal', ko: '이메일 주소 확보', tone: 'warn', hint: '재직은 확인했고 이메일 주소를 아직 열지 않았습니다. Apollo에서 열 때 1명당 1크레딧이 들어 승인 후 진행합니다. (시트 지침 4)'},
     {k: 'linkedin', ko: 'LinkedIn 1촌 신청', tone: 'new', hint: '재직은 확인됐지만 쓸 수 있는 이메일이 없습니다. 1촌 신청 메시지로 접촉합니다. 신청은 사람이 직접 합니다. (지침 8)'},
-    {k: 'recheck', ko: '이메일 추가 검증', tone: '', hint: '받는 주소인지 확인되지 않은 이메일(Unverified·Catch-all)은 더 확인할 때까지 보내지 않습니다. (지침 6-3)'},
+    {k: 'record', ko: '발송 기록 확인', tone: '', hint: '시트에는 보냈다고 적혀 있는데 Gmail 보낸편지함에는 없는 사람입니다. 실제로 보냈는지 확인해 시트를 고치면 다음 할 일로 넘어갑니다.'},
+    {k: 'recheck', ko: '이메일 추가 검증', tone: '', hint: '재직은 확인했지만 시트에 보낼 주소가 없습니다. 주소를 찾아 넣으면 메일을 보낼 수 있습니다. (지침 6-3)'},
     {k: 'verify', ko: '재직 확인', tone: '', hint: 'Apollo 담당자와 LinkedIn 현재 재직·직책이 같은지 확인합니다. (지침 5)'},
     {k: 'evaluate', ko: '적합성 평가', tone: '', hint: '제품 30 · 수입·유통 25 · B2B 20 · 담당자 15 · 신뢰도 10으로 평가해 A·B·C 등급을 매깁니다. (지침 6-1)'},
-    {k: 'replace', ko: '대체 담당자 탐색', tone: '', hint: '담당 업무가 다르거나(Mismatch) 퇴사한(Left Company) 사람입니다. 기존 이력은 두고 같은 회사의 새 구매 담당자를 찾습니다. (지침 10-3)'},
+    {k: 'replace', ko: '대체 담당자 탐색', tone: '', hint: '담당 업무가 다르거나 퇴사한 사람입니다(시트에는 Mismatch, Left Company로 적힘). 기존 이력은 두고 같은 회사의 새 구매 담당자를 찾습니다. (지침 10-3)'},
     {k: 'wait', ko: '대기', tone: '', hint: '회신 또는 1촌 수락을 기다리는 중입니다.'},
     {k: 'hold', ko: '보류', tone: '', hint: 'C등급, 2차 팔로우업 뒤 미회신, 거래 의사 없음·수신 거부.'}
   ];
@@ -75,7 +92,7 @@
   const PRIORITY = [
     {k: 'p1', n: 1, ko: '1순위', title: '유효 바이어 · A등급', desc: '재직과 이메일을 모두 확인했고 A등급(80점 이상)'},
     {k: 'p2', n: 2, ko: '2순위', title: '유효 바이어 · B등급', desc: '재직과 이메일을 모두 확인했고 B등급(60~79점)'},
-    {k: 'p3', n: 3, ko: '3순위', title: '재직 확인 · 이메일 미확보', desc: 'A·B등급이고 재직은 확인. 이메일 주소를 아직 안 열었거나 없으면 Apollo 열람이나 LinkedIn 1촌으로, 확인 안 된 주소는 경고를 보고 발송'},
+    {k: 'p3', n: 3, ko: '3순위', title: '재직 확인 · 유효 이메일 없음', desc: 'A·B등급이고 재직은 확인. 이메일 주소를 아직 안 열었거나 없으면 Apollo 열람이나 LinkedIn 1촌으로, 확인 안 된 주소는 경고를 보고 발송'},
     {k: 'p4', n: 4, ko: '4순위', title: '검증·평가 진행 중', desc: '재직을 아직 확인하지 않았거나 등급이 없음'},
     {k: 'hold', n: 5, ko: '보류', title: '보류·중단', desc: 'C등급, 담당 업무가 다름, 퇴사, 반송, 수신 거부, 거래 의사 없음, 2차 팔로우업 뒤 미회신'}
   ];
@@ -85,9 +102,9 @@
   // 단계 상태: done 완료 · now 지금 할 일 · wait 상대·기간 대기 · alt 경로 전환(이메일 없음 등) · skip 해당 없음 · fail 중단 · todo 아직
   const STAGES = [
     {k: 'find', n: 1, ko: '발굴·등록', ref: '흐름 1·2·5', desc: '전시회 참가사·Apollo 탐색으로 찾아 시트에 기록'},
-    {k: 'verify', n: 2, ko: '재직 검증', ref: '지침 5', desc: 'Apollo 담당자와 LinkedIn 현재 재직·직책 교차 확인'},
+    {k: 'verify', n: 2, ko: '재직 확인', ref: '지침 5', desc: 'Apollo 담당자와 LinkedIn 현재 재직·직책 교차 확인'},
     {k: 'grade', n: 3, ko: '적합성 평가', ref: '지침 6', desc: '제품 30 · 수입·유통 25 · B2B 20 · 담당자 15 · 신뢰도 10 → A 80~100 · B 60~79 · C 59 이하'},
-    {k: 'email', n: 4, ko: '이메일 확보', ref: '시트 지침 4', desc: 'Apollo에서 이메일 주소 열기(1명당 1크레딧, 승인 후)와 받는 주소 확인'},
+    {k: 'email', n: 4, ko: '이메일 주소 확보', ref: '시트 지침 4', desc: 'Apollo에서 이메일 주소 열기(1명당 1크레딧, 승인 후)와 받는 주소 확인'},
     {k: 'linkedin', n: 5, ko: 'LinkedIn 1촌', ref: '지침 8', desc: '쓸 이메일이 없으면 1촌 신청으로 접촉 (메시지 지침 8-2)'},
     {k: 'mail', n: 6, ko: '콜드메일', ref: '지침 9', desc: '소개 메일(C/L) 초안 → 발송 전 확인 → 승인한 사람에게만 발송'},
     {k: 'followup', n: 7, ko: '팔로우업', ref: '지침 10-2', desc: '5~7영업일 미회신 1차, 그 뒤 7~10영업일 2차'},
@@ -598,7 +615,7 @@
       case 'new': a = 'evaluate'; note = '적합성 평가 + LinkedIn 재직 확인'; break;
       case 'researching': a = 'verify'; note = pk === 'pending_more' ? '정보 상충 — 추가 확인' : 'LinkedIn에서 재직 확인'; break;
       case 'drafted':
-        if (r.sheetOnly) { a = 'recheck'; note = '시트엔 발송 기록, Gmail 보낸편지함엔 없음 — 확인'; }
+        if (r.sheetOnly) { a = 'record'; note = '시트엔 발송 기록, Gmail 보낸편지함엔 없음 — 확인'; }
         else { a = 'send'; note = (mk === 'unverified' ? 'Unverified 주소 — 반송 위험 확인 · ' : '') + (r.draft ? '임시보관함 초안 있음(안 보냄) → 발송' : '콜드메일 발송 승인'); }
         break;
       case 'li_pending': a = 'wait'; note = '1촌 수락 대기'; break;
@@ -700,6 +717,29 @@
   }
   const SALES_BY = Object.fromEntries(SALES.map((s) => [s.k, s]));
   const ACTION_BY = Object.fromEntries(ACTIONS.map((a) => [a.k, a]));
+
+  /* ---------- 방금 보낸 메일을 화면 자료에 먼저 반영 ---------- */
+
+  // 발송에 성공했는데 새로고침이 실패해도 보낸 사람이 할 일과 명단에서 빠지게, 서버가 시트와 Gmail에 남긴 것과 같은 기록을 받은 자료의 사본에 적습니다.
+  // step: 0 콜드메일, 1·2 팔로우업. items: 발송 결과(sheet, row, email, at, thread). 원래 자료는 바꾸지 않습니다
+  function markSent(raw, step, items) {
+    const sheets = (raw.sheets || []).map((s) => Object.assign({}, s)), gm = raw.gmail ? Object.assign({}, raw.gmail, {contacts: Object.assign({}, raw.gmail.contacts)}) : raw.gmail;
+    items.forEach((x) => {
+      const s = sheets.find((y) => y.name === x.sheet), at = str(x.at).slice(0, 16), day = at.slice(0, 10), i = Number(x.row) - 1;
+      const col = s ? mapHeader((s.values[0] || []).map(str)).history : null;
+      if (col == null || !s.values[i] || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
+      const was = str(s.values[i][col]), win = (a, b) => [a, b].map((n) => addBiz(day, n).slice(5).replace('-', '/')).join('~');
+      const note = step ? `${step}차 팔로우업 발송 ${at} KST(대시보드 발송)` + (step === 1 ? ' / 2차 팔로우업 ' + win(7, 10) : '') : `Email Sent ${at} KST(대시보드 발송) / 1차 팔로우업 ${win(5, 7)}`;
+      s.values = s.values.slice(); s.values[i] = s.values[i].slice(); s.values[i][col] = was && was !== '없음' ? note + ' / ' + was : note;
+      if (!gm) return;
+      const k = addrKey(x.email), c = gm.contacts[k] || {}, first = (c.sent || [])[0];
+      const mail = {at, subject: step && first ? 'Re: ' + str(first.subject) : str(x.subject), thread: x.thread || (first && first.thread) || '', to: step && first ? first.to : x.email};
+      gm.contacts[k] = Object.assign({}, c, {sent: (step ? c.sent || [] : []).concat([mail]), draft: null});
+    });
+    return Object.assign({}, raw, {sheets, gmail: gm});
+  }
+  // 서버가 '이미 보낸 사람'이라 막은 것인지(Code.gs sendOne_·followOne_ 의 문구). 보내지 못한 것과 달리 다시 보낼 필요가 없습니다
+  const alreadySent = (message) => /이미 발송 기록이 있습니다|보낸 메일이 이미 있습니다|이미 \d차 팔로우업을 보냈습니다|팔로우업까지 보냈습니다/.test(str(message));
 
   /* ---------- 전체 묶음 ---------- */
 
@@ -901,7 +941,7 @@
       ['팔로우업 진행 필요', k.fuDue, '팔로우업 기간이 시작된 담당자'], ['팔로우업 예정', k.fuWait, '발송 후 회신 대기'],
       ['이메일 열람 승인 대기', cnt((r) => r.c.action === 'reveal'), '열람 시 1명당 1크레딧'],
       ['추가 확인 필요', cnt((r) => r.c.pk === 'pending_more'), '담당자 상태 Pending(추가확인)'],
-      ['이메일 발송 보류', cnt((r) => r.c.action === 'recheck'), 'Unverified 등']
+      ['이메일 발송 보류', cnt((r) => r.c.action === 'recheck' || r.c.action === 'record'), '보낼 주소 없음, 발송 기록 확인 전']
     ].map(([item, value, basis]) => ({item, value, basis}));
   }
 
@@ -2108,13 +2148,152 @@
   }
   /* 공식 엑셀 계산기 끝 */
 
+  /* ---------- 나라별 통관 기준 (v39, aT 파일데이터 3종) ----------
+     사람이 공공데이터포털에서 받은 CSV 를 브라우저에서 읽어, 화면에 필요한 칸만 골라 나라 순서로 묶습니다(시트에는 app.js cusImport 가 보냄).
+     열 이름은 2026-12-25 에 받은 실제 파일의 이름을 먼저, 비슷한 이름도 함께 찾습니다. 포털이 파일을 바꿀 수 있어
+     못 찾으면 무엇이 없고 파일에 어떤 열이 있는지 알려 주고, 쓰지 않은 열은 '조건·비고'에 이름과 함께 남깁니다. */
+  const CUS_CTRY = [['ctry', '나라', ['수출국가명', '수입국가명', '수출대상국가명', '수출대상국가', '수출대상국', '수출국가', '수입국가', '대상국가', '국가명', '국가', '나라', '수출국', '수입국']]];
+  const CUS_STD = (name, limit) => CUS_CTRY.concat([['food', '한국 식품유형', ['한국 식품유형', '한국식품유형명', '국내 식품유형', '식품유형명', '식품유형']], ['local', '수출국 식품유형', ['수출국 식품유형', '수출국가 식품유형', '수입국 식품유형', '해외 식품유형', '현지 식품유형']],
+    ['name', '물질명', name], ['limit', '기준', limit], ['note', '조건·비고', ['비고', '사용조건', '조건', '제한사항', '참고사항']], ['kind', '구분', ['구분', '물질구분명', '구분명', '분류']]]);
+  const CUS = {
+    add: {ko: '식품첨가물 사용기준', id: '15177492', need: ['ctry', 'food', 'name', 'limit'], cols: CUS_STD(['물질명', '식품첨가물명', '첨가물명', '식품첨가물', '첨가물', '성분명'], ['물질 사용 기준', '사용기준', '첨가물 사용기준', '허용기준', '최대사용량', '최대허용량', '사용량', '기준값', '기준치', '기준'])},
+    res: {ko: '유해물질 잔류허용기준', id: '15177496', need: ['ctry', 'food', 'name', 'limit'], cols: CUS_STD(['물질명', '유해물질명', '유해물질', '성분명'], ['잔류허용기준', '허용기준', '최대허용량', '기준값', '기준치', '기준'])},
+    case: {ko: '농식품 통관문제 사례', id: '15071796', need: ['ctry', 'item', 'why'], cols: CUS_CTRY.concat([['ym', '발생연월', ['발생연월', '발생년월', '발생일자', '발생일', '통보일자']], ['big', '대분류', ['대분류명', '대분류']], ['item', '품목', ['품목명', '제품명', '품목']],
+      ['place', '검역소', ['검역소정보', '검역소', '검역소명']], ['why', '사유', ['사유정보', '사유', '거부사유', '위반내용', '부적합사유']], ['act', '조치', ['조치사항', '조치', '조치내용']], ['kind', '구분', ['구분명', '구분']]])}
+  };
+  // 시트에 넣는 줄 수 한도. 넘으면 우리 제품과 가까운 식품유형(통관 사례는 한국산도)만 남깁니다
+  const CUS_MAX = 60000;
+  const cusHead = (h) => str(h).replace(/^\uFEFF/, '').replace(/[\s_()\[\]·ㆍ/.\-]/g, '');
+  // 머리글 → {ix: {칸: 열 번호}, miss: [없는 칸]}. 똑같은 이름을 모두 먼저 찾고, 남은 열에서 이름이 들어 있는 것
+  function cusCols(kind, row) {
+    const head = row.map(cusHead), ix = {}, used = new Set(), C = CUS[kind];
+    const put = (k, i) => { ix[k] = i; used.add(i); };
+    C.cols.forEach(([k, , names]) => { for (const n of names) { const i = head.findIndex((h, j) => h === cusHead(n) && !used.has(j)); if (i >= 0) return put(k, i); } });
+    C.cols.forEach(([k, , names]) => { if (ix[k] != null) return; for (const n of names) { const i = head.findIndex((h, j) => !used.has(j) && cusHead(n).length > 1 && h.includes(cusHead(n)) && !/일자|일시|번호|코드|주소|URL/i.test(h) && !(k === 'ctry' && /유형|품목/.test(h))); if (i >= 0) return put(k, i); } });
+    return {ix, miss: C.need.filter((k) => ix[k] == null)};
+  }
+  // 다른 칸에 넣을 파일을 고른 것인지: 머리글의 뚜렷한 낱말 → 파일 이름
+  function cusKindOf(row, file) {
+    const h = row.map(cusHead).join('|'), f = str(file).normalize('NFC');
+    if (/사유정보|발생연월|검역소/.test(h)) return 'case';
+    if (/잔류허용|유해물질/.test(h)) return 'res';
+    if (/첨가물|사용기준/.test(h)) return 'add';
+    return /통관\s*문제/.test(f) ? 'case' : /잔류\s*허용/.test(f) ? 'res' : /첨가물/.test(f) ? 'add' : '';
+  }
+  // 우리말 나라 이름 → 코드. 나라가 아닌 기구는 EU · CODEX · GCC(걸프) · EAEU(유라시아)
+  const CUS_ALIAS = {'유럽연합': 'EU', '유럽': 'EU', 'eu': 'EU', 'codex': 'CODEX', '코덱스': 'CODEX', '국제식품규격위원회': 'CODEX', '국제식품규격': 'CODEX', 'gcc': 'GCC', '걸프협력회의': 'GCC', '걸프협력이사회': 'GCC', 'eaeu': 'EAEU', '유라시아경제연합': 'EAEU',
+    '호주': 'AU', '터키': 'TR', '튀르키예': 'TR', 'uae': 'AE', '아랍에미리트연합': 'AE', '아랍에미리트연합국': 'AE', '사이프러스': 'CY', '키프로스공화국': 'CY', '체코공화국': 'CZ', '북아일랜드': 'GB', '타이완': 'TW', '타이': 'TH', '사우디': 'SA', '남아공': 'ZA', '러시아연방': 'RU', '마카오': 'MO', '홍콩': 'HK', '미얀마': 'MM'};
+  let cusNames = null;
+  function cusOne(s) {
+    const k = s.replace(/\s+/g, '').toLowerCase();
+    if (!k) return '';
+    if (CUS_ALIAS[k]) return CUS_ALIAS[k];
+    if (!cusNames) {
+      cusNames = {};
+      try { const dn = new Intl.DisplayNames(['ko'], {type: 'region'}), A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'; for (const a of A) for (const b of A) { const c = a + b, n = dn.of(c); if (n && n !== c && ktCode(c) === c) cusNames[n.replace(/\(.*\)/, '').replace(/\s+/g, '').toLowerCase()] = c; } } catch (e) { /* Intl 이 없으면 별칭만 */ }
+    }
+    const v = cusNames[k] || ktCountry(s);
+    return /^[A-Z]{2}$/.test(v) ? v : '';
+  }
+  // '유럽연합(EU)' · '호주/뉴질랜드'(두 나라) · 'USA'. 모르면 빈 배열
+  function cusCountry(raw) {
+    const s = str(raw).normalize('NFC'), bare = s.replace(/[(（\[].*?[)）\]]/g, ' ').trim(), one = cusOne(bare) || cusOne((/[(（]([^)）]+)/.exec(s) || [])[1] || '');
+    if (one) return [one];
+    const list = bare.split(/\s*(?:[,/·ㆍ&+]|\s및\s)\s*/).filter(Boolean).map(cusOne);
+    return list.length > 1 && list.every(Boolean) ? [...new Set(list)] : [];
+  }
+  // 우리 제품(부침·튀김·치킨튀김가루, 김치전믹스)과 가까운 식품유형·품목. 어디까지나 처음에 골라 두는 값이고 화면에서 바꿀 수 있음.
+  // aT 기준 파일은 곡류가공품을 따로 두지 않고 윗갈래인 '기타 농산가공품류'로 묶음. mix 가 먼저 골라지고 flour·kimchi 는 가까운 유형으로만 나옴
+  const cusTag = (s) => (/곡류\s*가공품|기타\s*농산\s*가공품|부침\s*가루|튀김\s*가루|프리믹스|제조용\s*혼합물|가루\s*반죽/.test(s) ? 'mix' : /^밀가루류?$/.test(str(s)) ? 'flour' : /^김치/.test(str(s)) ? 'kimchi' : '');
+  // '기타 농산가공품류'에는 과일·채소도 들어 있어, 수출국 식품유형 이름으로 앞에 보일 것을 고름: 반죽·튀김옷 → 곡물·가루 → 모든 식품 → 나머지
+  const cusNear = (s) => (/튀김\s*(가루|반죽)|배터\s*\(|반죽\s*\(|코팅용\s*반죽|브레딩|프리믹스|베이킹제품용|베이커리\s*제품용|batter|breading|premix/i.test(s) ? 0 : /곡류|곡분|곡물|밀가루|전분|세몰리나|cereal|flour|starch/i.test(s) && !/디저트|스낵|간식|dessert|snack/i.test(s) ? 1 : /모든\s*식품|all foods/i.test(s) ? 2 : 3);
+  const cusYm = (v) => { const m = /^(20\d{2})\s*[.\-/년]?\s*(1[0-2]|0?[1-9])(?!\d{3})/.exec(str(v)); return m ? m[1] + '-' + m[2].padStart(2, '0') : ''; };
+  const cusFileDate = (f) => { const m = /(20\d{2})[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])(?!\d)/.exec(str(f)); return m ? m.slice(1).join('-') : ''; };
+  // rows: csvParse 결과(머리글 포함). recs 는 나라 순서. 시트 탭의 칸 순서(Code.gs CUS)와 같아야 함
+  //   add·res [나라, 한국 식품유형, 수출국 식품유형, 물질명, 기준, 조건·비고, 구분, 우리 제품]
+  //   case    [나라, 발생연월, 품목, 대분류, 사유, 조치, 검역소, 한국산 Y, 우리 제품]
+  function cusClean(kind, rows, o) {
+    const rd = cusReader(kind, o);
+    rows.forEach(rd.add);
+    return rd.end();
+  }
+  // 한 줄씩 받는 읽기(식품첨가물 실제 파일은 101만 줄). add(칸 배열) → end(): cusClean 결과
+  function cusReader(kind, o) {
+    o = o || {};
+    const C = CUS[kind], file = str(o.file), max = o.max || CUS_MAX, STD = kind !== 'case', HEAD = 5;
+    const ctryOf = new Map(), unknown = new Map(), yms = new Set();
+    let m = null, names = [], rest = [], head = [], seen = new Set(), recs = [], rows = 0, all = 0, blank = 0, dup = 0, home = 0, other = 0, over = false;
+    const clip = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s), near = (x) => x[x.length - 1] || (!STD && x[7] === 'Y');
+    const cell = (r, k) => (m.ix[k] == null ? '' : str(r[m.ix[k]]).replace(/\s+/g, ' '));
+    // 머리글 위에 제목 줄이 있을 수 있어 앞 5줄에서 찾음
+    function start() {
+      if (!head.length || !head[0].some((c) => str(c))) throw new Error('빈 파일입니다. 공공데이터포털에서 다시 받아 주세요.');
+      let hi = 0; m = cusCols(kind, head[0]);
+      for (let i = 1; m.miss.length && i < head.length; i++) { const t = cusCols(kind, head[i]); if (!t.miss.length) { hi = i; m = t; } }
+      const is = cusKindOf(head[hi], file);
+      if (is && is !== kind) throw new Error(`이 파일은 ‘${CUS[is].ko}’ 파일로 보입니다. 그 자료의 버튼으로 넣어 주세요.`);
+      names = head[hi].map((h) => str(h).replace(/^\uFEFF/, '')); const nm = (k) => C.cols.find((c) => c[0] === k);
+      if (m.miss.length) throw new Error(`‘${C.ko}’에 꼭 필요한 열을 찾지 못했습니다: ${m.miss.map((k) => `${nm(k)[1]}(찾은 이름: ${nm(k)[2].slice(0, 4).join(', ')})`).join(' / ')}. 이 파일의 열: ${names.slice(0, 20).map((n) => (n.length > 24 ? n.slice(0, 24) + '…' : n) || '(빈 이름)').join(', ')}`);
+      const at = Object.values(m.ix); rest = names.map((n, i) => [n, i]).filter(([n, i]) => n && !at.includes(i) && !/^(no|번호|순번|연번)$/i.test(n));
+      const body = head.slice(hi + 1); head = null; body.forEach(row);
+    }
+    function row(r) {
+      rows++;
+      const raw = cell(r, 'ctry');
+      if (C.need.some((k) => k !== 'limit' && !cell(r, k))) { blank++; return; }
+      let cs = ctryOf.get(raw); if (!cs) ctryOf.set(raw, cs = cusCountry(raw));
+      if (!cs.length) { unknown.set(raw, (unknown.get(raw) || 0) + 1); return; }
+      // 수출국 기준만 필요하므로 대한민국 줄은 뺌. 식품첨가물 파일에는 유해물질 파일과 같은 줄이 섞여 있어 그것도 뺌
+      if (STD && cs[0] === 'KR') { home++; return; }
+      if (kind === 'add' && /^유해물질/.test(cell(r, 'kind'))) { other++; return; }
+      const tag = cusTag(cell(r, STD ? 'food' : 'item')), kr = !STD && /^(한국|국내|우리)/.test(cell(r, 'kind')) ? 'Y' : '';
+      const ym = STD ? '' : cusYm(cell(r, 'ym')); if (ym) yms.add(ym);
+      if (over && !tag && !kr) { all += cs.length; return; }
+      const extra = STD ? clip([cell(r, 'note')].concat(rest.map(([n, i]) => (str(r[i]) ? `${n}: ${str(r[i])}` : ''))).filter(Boolean).join(' · ').replace(/\s+/g, ' '), 400) : '';
+      cs.forEach((c) => {
+        const x = STD ? [c, clip(cell(r, 'food'), 80), clip(cell(r, 'local'), 200), clip(cell(r, 'name'), 200), clip(cell(r, 'limit'), 400) || '값 없음', extra, clip(cell(r, 'kind'), 60), tag]
+          : [c, ym, clip(cell(r, 'item'), 200), clip(cell(r, 'big'), 60), clip(cell(r, 'why'), 400), clip(cell(r, 'act'), 80), clip(cell(r, 'place'), 80), kr, tag];
+        // 기준은 똑같은 줄을 한 번만. 통관 사례는 같은 내용이 여러 건일 수 있어 그대로 둠
+        if (STD) { const k = x.join('\u0001'); if (seen.has(k)) { dup++; return; } seen.add(k); }
+        all++; recs.push(x);
+      });
+      if (!over && recs.length > max) { over = true; recs = recs.filter(near); seen = new Set(STD ? recs.map((x) => x.join('\u0001')) : []); }
+      if (over && recs.length > max) tooMany();
+    }
+    function tooMany() {
+      throw new Error(`줄이 너무 많습니다(${all.toLocaleString('ko-KR')}줄${recs.length ? ' 넘게 읽음' : ''}, 한도 ${max.toLocaleString('ko-KR')}줄). 우리 제품과 가까운 줄만 골라도 ${recs.length ? '한도를 넘어' : '남는 줄이 없어'} 넣지 않았습니다.`);
+    }
+    function add(r) {
+      if (!head) return row(r);
+      head.push(r);
+      if (head.length >= HEAD || !cusCols(kind, r).miss.length) start();
+    }
+    function end() {
+      if (head) start();
+      const lost = [...unknown].sort((a, b) => b[1] - a[1]);
+      if (!recs.length) {
+        if (over) tooMany();
+        throw new Error(lost.length ? `나라 이름을 하나도 알아보지 못했습니다. ‘${names[m.ix.ctry]}’ 열의 값: ${lost.slice(0, 5).map(([n]) => n.slice(0, 30)).join(', ')}` : home || other ? '파일에 다른 나라의 기준이 없습니다. 받은 파일이 맞는지 확인해 주세요.' : '머리글 아래에 읽을 줄이 없습니다. 파일이 끝까지 받아졌는지 확인해 주세요.');
+      }
+      // 발생연월을 믿을 수 있는지: 2026년 3월까지의 자료가 모든 줄을 2026년으로 적은 적이 있음(파일 날짜보다 뒤의 달이 나옴)
+      const date = cusFileDate(file), last = [...yms].sort().pop() || '', oneYear = new Set([...yms].map((y) => y.slice(0, 4))).size === 1;
+      const ymOk = !!last && last <= (date || o.today || todayKST()).slice(0, 7) && !(oneYear && yms.size === 12 && !date);
+      // 나라 순서. 같은 나라에서는 기준은 부침·튀김가루에 가까운 수출국 유형부터, 사례는 발생연월을 믿을 수 있으면 최근 것부터
+      const rank = new Map(), rk = (x) => { if (!STD) return 0; let v = rank.get(x[2]); if (v == null) rank.set(x[2], v = cusNear(x[2])); return v; };
+      recs = recs.map((r, i) => [r, i]).sort(([a, i], [b, j]) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : rk(a) - rk(b) || (!STD && ymOk && a[1] !== b[1] ? (a[1] > b[1] ? -1 : 1) : i - j))).map(([r]) => r);
+      return {kind, recs, rows, all, over, blank, dup, home, other, lost, date, ymOk: STD ? null : ymOk, cols: C.cols.filter(([k]) => m.ix[k] != null).map(([k, ko]) => [ko, names[m.ix[k]]]), rest: STD ? rest.map(([n]) => n) : []};
+    }
+    return {add, end};
+  }
+
   const api = {
+    CUS, CUS_MAX, cusCols, cusCountry, cusClean, cusReader, cusTag, cusYm,
     NIP, nipCalc, nipOwn, nipFmt, npcBackup, nipLabel, labelSvg, labelPdf, GOV, GOV_F, govNums, govSteps, govText, govLabel, ORIGIN, originForms, originPct, originBar, originText, originLabel, originGov, ORIGIN_GOV, IF_G, IF_STD, IF_CAT, ifParse, ifCat, ifKo, ifYm, ifRows, ifMerge, ifPick, AU_FOOD, AU_RISK, AU_HSR, AU_CHAR, AU_AL, auKey, auIndex, auAdd, auParse, auFind, auRun, auText, auClaims, auReduce, auNpsc, auHsr, auHsrUp, auHand, auSig0, xlOpen, xlSave, xlParse, xlSheet, xlCalc, hsrBook, hsrRun, hsrFill, auChar, labelRev, labelState, labelAllergens, labelFda, labelFsa,
     BOXES, PALLETS, PL_GAP, PL_TOP, PL_LCL, packFloor, loadOne, palStack, palMost, palOne, loadPlan, ceil4, PRICE_HOME, priceQuote,
     SALES, SALES_BY, PHASES, ACTIONS, ACTION_BY, PRODUCTS, PRODUCT_BY, PERSON, MAIL, LI, MANAGED, MANUAL_CHECKS, COLD_MAIL, REPLY_SALES,
     PRIORITY, PRIORITY_BY, STAGES, isValid, isUnv, priorityOf, stagesOf, addrKey, applyGmail, fuPick,
     build, classify, followup, mapHeader, shortLabel, normalizeResponse, readMemo, productKeys, companyKey, linkedinKey,
-    personKey, mailKey, FIT, fitEval, fitTotal, fitBand, fitWhyNot, needFit, checklist, linkedinNote, category, domainMatches, lawHint,
+    personKey, mailKey, FIT, fitEval, fitTotal, fitBand, fitWhyNot, needFit, checklist, leftTokens, markSent, alreadySent, linkedinNote, category, domainMatches, lawHint,
     search, parseQuery, applyOrigin,
     todayKST, addBiz, bizDays, dayDiff, md2, isEmail, ktClean, ktNameWhy, ktCountry, ktHs, ktFood
   };
