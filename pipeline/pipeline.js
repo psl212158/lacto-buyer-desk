@@ -1947,12 +1947,16 @@
   const auReduce = (ref, v) => (ref > 0 && v >= 0 ? {p: Math.round((1000 * (ref - v)) / ref) / 10, ok: v <= ref * 0.75 + 1e-9} : null);
   const auOver = (v, list) => list.reduce((n, t) => n + (v > t ? 1 : 0), 0), auProP = (v, n) => { let p = 0; [1.6, 3.2, 4.8, 6.4, 8, 9.6, 11.6, 13.9, 16.7, 20, 24, 28.9, 34.7, 41.6, 50].slice(0, n).forEach((t, i) => { if (i === 1 ? v >= t : v > t) p = i + 1; }); return p; };
   const AU_FIB = [0.9, 1.9, 2.8, 3.7, 4.7, 5.4, 6.3, 7.3, 8.4, 9.7, 11.2, 13, 15, 17.3, 20], auStep = (a, d, n) => Array.from({length: n}, (_, i) => Math.round((a + d * i) * 10) / 10);
-  // 건강 효과 문구의 기준 점수(Schedule 5). c: 1 음료 · 2 그 밖 · 3 치즈·기름. 과일·채소는 말리지 않은 것 기준
+  // 말리거나 농축한 과일·채소(fc)와 그 밖의 과일·채소·견과·콩(fv)이 섞이면 물기를 되돌린 셈으로 합침(S5—4(8)). 견과·콩·향신료·버섯·해조류·씨앗은 말렸어도 fv
+  const auMix = (fv, fc) => { const a = fv + 2 * fc, n = a + Math.max(0, 100 - fv - fc); return n > 0 ? (100 * a) / n : 0; };
+  // 건강 효과 문구의 기준 점수(Schedule 5). c: 1 음료 · 2 그 밖 · 3 치즈·기름
   function auNpsc(q, c) {
-    const [kj, pro, , sat, , sug, na] = q.u, b = auOver(kj, auStep(335, 335, c === 3 ? 11 : 10)) + auOver(sat, auStep(1, 1, c === 3 ? 30 : 10)) + auOver(sug, [5, 9, 13.5, 18, 22.5, 27, 31, 36, 40, 45]) + auOver(na, auStep(90, 90, c === 3 ? 30 : 10)), fv = q.fv || 0, v = fv >= 100 ? 8 : fv > 80 ? 5 : fv > 60 ? 2 : fv > 40 ? 1 : 0;
+    const [kj, pro, , sat, , sug, na] = q.u, b = auOver(kj, auStep(335, 335, c === 3 ? 11 : 10)) + auOver(sat, auStep(1, 1, c === 3 ? 30 : 10)) + auOver(sug, [5, 9, 13.5, 18, 22.5, 27, 31, 36, 40, 45]) + auOver(na, auStep(90, 90, c === 3 ? 30 : 10)), fc = q.fc || 0, only = fc > 0 && !q.fv, fv = fc ? auMix(q.fv || 0, fc) : q.fv || 0, v = only ? (fc >= 100 ? 8 : fc >= 67 ? 5 : fc >= 43 ? 2 : fc >= 25 ? 1 : 0) : fv >= 100 ? 8 : fv > 80 ? 5 : fv > 60 ? 2 : fv > 40 ? 1 : 0;
     const p = b >= 13 && v < 5 ? 0 : auProP(pro, 5), f = c === 1 ? 0 : auOver(q.fib || 0, AU_FIB.slice(0, 5)), lim = [0, 1, 4, 28][c]; return {score: b - v - p - f, lim, ok: b - v - p - f < lim};
   }
-  /* ---------- 건강별점 (P1067 2차 의견수렴안 Attachment A, Schedule 30) ----------
+  /* ---------- 건강별점 ----------
+     점수표는 P1067 2차 의견수렴안 Attachment A 의 Schedule 30 에서 옮김. FSANZ 는 점수표와 별 환산표를 바꾸지 않았다고 밝힘(2차 문서 3.1.2.2)이라 지금 자율 제도(공식 계산기)도 같은 표.
+     지금 제도와 초안이 다른 것은 말리거나 농축한 과일·채소: 지금은 따로 표(P1067 1차 기술 문서 SD5 표 18)가 있고, 초안은 구별하지 않음
      표 2: 유제품 음료(1D)·일반(2)·유제품(2D), 표 3: 기름(3)·치즈(3D), 표 1: 음료·젤리·빙과(1) */
   const AU_HSR = {
     T: {
@@ -1965,10 +1969,12 @@
     S: {1: [null, null, 0, 1, 3, 5, 7, 9, 11], '1D': [-2, -1, 0, 1, 2, 3, 4, 5, 6], 2: [-11, -7, -2, 2, 6, 11, 15, 20, 24], '2D': [-2, 0, 2, 3, 5, 7, 8, 10, 12], 3: [13, 16, 20, 23, 27, 30, 34, 37, 41], '3D': [24, 26, 28, 30, 31, 33, 35, 37, 39]}
   };
   const auV = (fv, c) => (String(c) === '1' ? [25, 33, 41, 49, 57, 65, 73, 81, 89, 96].filter((t) => fv >= t).length : auOver(fv, [40, 60, 67, 75, 80, 90, 95]) + (fv >= 100 ? 1 : 0));
-  // q: {kj, sat, sug, na, pro, fib, fv} 100g(mL)당
-  function auHsr(q, c) {
+  // 지금 제도의 과일·채소 점수. 말리거나 농축한 것만 있으면 첫째 칸, 섞였으면 합쳐서 둘째 칸
+  const auVnow = (fv, fc, c) => (String(c) === '1' || !fc ? auV(fv + fc, c) : !fv ? [25, 43, 52, 63, 67, 80, 90, 100].filter((t) => fc >= t).length : auV(auMix(fv, fc), c));
+  // q: {kj, sat, sug, na, pro, fib, fv, fc} 100g(mL)당. draft: 의무화 초안의 셈
+  function auHsr(q, c, draft) {
     const [t, use] = AU_HSR.C[c], T = AU_HSR.T[t], pt = {}; let b = 0; Object.keys(T).forEach((k) => { pt[k] = auOver(q[k] || 0, T[k]); b += pt[k]; });
-    const v = use.includes('V') ? auV(q.fv || 0, c) : 0, blk = b >= 13 && v < 5, p0 = use.includes('P') ? auProP(q.pro || 0, 15) : 0, p = blk ? 0 : p0, f = use.includes('F') ? auOver(q.fib || 0, AU_FIB) : 0, n = b - v - p - f, i = AU_HSR.S[c].findIndex((m) => m != null && n <= m);
+    const v = !use.includes('V') ? 0 : draft ? auV(Math.min(100, (q.fv || 0) + (q.fc || 0)), c) : auVnow(q.fv || 0, q.fc || 0, c), blk = b >= 13 && v < 5, p0 = use.includes('P') ? auProP(q.pro || 0, 15) : 0, p = blk ? 0 : p0, f = use.includes('F') ? auOver(q.fib || 0, AU_FIB) : 0, n = b - v - p - f, i = AU_HSR.S[c].findIndex((m) => m != null && n <= m);
     return {pt, b, v, p, p0, blk: blk && p0 > 0, f, n, star: i < 0 ? 0.5 : 5 - i / 2};
   }
   // 한 가지만 바꿔 별을 0.5 올리려면
@@ -1976,8 +1982,13 @@
     const now = auHsr(q, c), T = AU_HSR.T[AU_HSR.C[c][0]], use = AU_HSR.C[c][1], out = []; if (now.star >= 5) return out;
     Object.keys(T).forEach((k) => { for (let p = now.pt[k] - 1; p >= 0; p--) { const to = T[k][p]; if (to < 0) break; const r = auHsr(Object.assign({}, q, {[k]: to}), c); if (r.star > now.star) { out.push({k, dir: 'down', to, from: q[k] || 0, star: r.star}); break; } } });
     if (use.includes('F')) for (const t of AU_FIB) { if (t < (q.fib || 0)) continue; const r = auHsr(Object.assign({}, q, {fib: t + 0.1}), c); if (r.star > now.star) { out.push({k: 'fib', dir: 'up', to: Math.round((t + 0.1) * 10) / 10, from: q.fib || 0, star: r.star}); break; } }
-    if (use.includes('V')) for (const t of (String(c) === '1' ? [25, 33, 41, 49, 57, 65, 73, 81, 89, 96] : [41, 61, 68, 76, 81, 91, 96, 100])) { if (t <= (q.fv || 0)) continue; const r = auHsr(Object.assign({}, q, {fv: t}), c); if (r.star > now.star) { out.push({k: 'fv', dir: 'up', to: t, from: q.fv || 0, star: r.star}); break; } }
+    if (use.includes('V') && !q.fc) for (const t of (String(c) === '1' ? [25, 33, 41, 49, 57, 65, 73, 81, 89, 96] : [41, 61, 68, 76, 81, 91, 96, 100])) { if (t <= (q.fv || 0)) continue; const r = auHsr(Object.assign({}, q, {fv: t}), c); if (r.star > now.star) { out.push({k: 'fv', dir: 'up', to: t, from: q.fv || 0, star: r.star}); break; } }
     return out;
+  }
+  /* 공식 계산기로 넘길 값: 공식 안내에 적힌 순서(기본 네 가지 → 빼 주는 네 가지). 빈 칸이 없어야 해서 모르는 값은 0 */
+  function auHand(q, liq) {
+    const u = liq ? '100 mL' : '100 g', n = (v) => String(Math.round((v || 0) * 100) / 100);
+    return [['kj', 'Energy', 'kJ/' + u], ['sat', 'Saturated fat', 'g/' + u], ['sug', 'Total sugars', 'g/' + u], ['na', 'Sodium', 'mg/' + u], ['fib', 'Fibre', 'g/' + u], ['pro', 'Protein', 'g/' + u], ['fv', 'Non-concentrated FVNL', '%'], ['fc', 'Concentrated fruit or vegetables', '%']].map(([k, en, unit]) => ({k, en, u: unit, t: n(q[k])}));
   }
   // 용량 글자의 가장 낮은 높이(mm). 포장에서 가장 긴 변(mm)으로 정함(4.12)
   const AU_CHAR = [[120, 2], [230, 2.5], [360, 3.3], [Infinity, 4.8]], auChar = (mm) => (mm > 0 ? AU_CHAR.find((r) => mm <= r[0])[1] : 0);
@@ -1986,7 +1997,7 @@
   /* 호주 식품 규제 끝 */
 
   const api = {
-    NIP, nipCalc, nipOwn, nipFmt, npcBackup, nipLabel, labelSvg, labelPdf, GOV, GOV_F, govNums, govSteps, govText, govLabel, ORIGIN, originForms, originPct, originBar, originText, originLabel, originGov, ORIGIN_GOV, IF_G, IF_STD, IF_CAT, ifParse, ifCat, ifKo, ifYm, ifRows, ifMerge, ifPick, AU_FOOD, AU_RISK, AU_HSR, AU_CHAR, AU_AL, auKey, auIndex, auAdd, auParse, auFind, auRun, auText, auClaims, auReduce, auNpsc, auHsr, auHsrUp, auChar, labelRev, labelState, labelAllergens, labelFda, labelFsa,
+    NIP, nipCalc, nipOwn, nipFmt, npcBackup, nipLabel, labelSvg, labelPdf, GOV, GOV_F, govNums, govSteps, govText, govLabel, ORIGIN, originForms, originPct, originBar, originText, originLabel, originGov, ORIGIN_GOV, IF_G, IF_STD, IF_CAT, ifParse, ifCat, ifKo, ifYm, ifRows, ifMerge, ifPick, AU_FOOD, AU_RISK, AU_HSR, AU_CHAR, AU_AL, auKey, auIndex, auAdd, auParse, auFind, auRun, auText, auClaims, auReduce, auNpsc, auHsr, auHsrUp, auHand, auChar, labelRev, labelState, labelAllergens, labelFda, labelFsa,
     BOXES, PALLETS, PL_GAP, PL_TOP, PL_LCL, packFloor, loadOne, palStack, palMost, palOne, loadPlan, ceil4, PRICE_HOME, priceQuote,
     SALES, SALES_BY, PHASES, ACTIONS, ACTION_BY, PRODUCTS, PRODUCT_BY, PERSON, MAIL, LI, MANAGED, MANUAL_CHECKS, COLD_MAIL, REPLY_SALES,
     PRIORITY, PRIORITY_BY, STAGES, isValid, isUnv, priorityOf, stagesOf, addrKey, applyGmail, fuPick,

@@ -3534,7 +3534,7 @@
   const exSubs = () => EX_SUBS.filter(([k]) => k !== 'quote' || exMeta().quote); // 서버가 v35 이상일 때만
   // 수출 정보 안의 세 화면. 나라별 수입·통관 문제는 서버가 v30 이상일 때만
   const EX_VIEWS = [['', '한국 수출', 'chart'], ['market', '나라별 수입', 'globe'], ['cases', '통관 문제', 'alert']];
-  const EX_LEDE = {au: '제품 하나를 원재료부터 수입검사까지 호주 법령 원문과 맞춰 봅니다.', auing: '한글 원재료명을 붙여 넣으면 호주에서 쓸 수 있는지 보고, 라벨에 적을 영어 문구로 바꿉니다.', auclaim: '저지방, 단백질 함유처럼 포장에 내세우는 말을 써도 되는지 봅니다.', auhsr: '호주 식품 앞면에 붙는 별점을 정부 계산식으로 미리 셉니다.', aupack: '포장 크기를 넣으면 내용량 글자를 몇 mm로 적어야 하는지 나옵니다.', aucheck: '호주 통관에서 무엇을 얼마나 검사하고, 한국산이 왜 떨어졌는지 봅니다.', origin: '호주에서 팔 제품의 원산지 라벨을 고르면 호주 정부 도구가 만든 원본 파일을 받습니다.', nip: '배합비를 넣으면 호주·뉴질랜드 정부 계산기와 같은 영양정보표가 나옵니다.', price: '원가와 운임을 넣어 EXW·FOB·CFR·CIF 단가를 정합니다.', docs: '상업송장과 포장명세서를 예시를 보며 작성합니다.', label: '나라별 라벨에 무엇을 적는지 공식 예시로 보고, 규정이 바뀌면 알려 줍니다.', info: '품목마다 어느 나라에 시장이 있는지 보고, 그 나라의 바이어를 찾습니다.', quote: '견적에 쓸 환율과 부산발 컨테이너 운임을 확인합니다.', customs: '수출신고번호로 수리·선적·출항을 확인하고, 적재 기한을 놓치지 않게 챙깁니다.', cargo: '저장한 수출 건과 화물의 위치·통관 단계를 한 화면에서 봅니다.', calc: '박스 크기와 수량으로 CBM과 컨테이너 적재량을 계산합니다.'};
+  const EX_LEDE = {au: '제품 하나를 원재료부터 수입검사까지 호주 법령 원문과 맞춰 봅니다.', auing: '한글 원재료명을 붙여 넣으면 호주에서 쓸 수 있는지 보고, 라벨에 적을 영어 문구로 바꿉니다.', auclaim: '저지방, 단백질 함유처럼 포장에 내세우는 말을 써도 되는지 봅니다.', auhsr: '호주 식품 앞면에 붙는 별점을 미리 셈하고, 값을 공식 계산기로 넘겨 확인합니다.', aupack: '포장 크기를 넣으면 내용량 글자를 몇 mm로 적어야 하는지 나옵니다.', aucheck: '호주 통관에서 무엇을 얼마나 검사하고, 한국산이 왜 떨어졌는지 봅니다.', origin: '호주에서 팔 제품의 원산지 라벨을 고르면 호주 정부 도구가 만든 원본 파일을 받습니다.', nip: '배합비를 넣으면 호주·뉴질랜드 정부 계산기와 같은 영양정보표가 나옵니다.', price: '원가와 운임을 넣어 EXW·FOB·CFR·CIF 단가를 정합니다.', docs: '상업송장과 포장명세서를 예시를 보며 작성합니다.', label: '나라별 라벨에 무엇을 적는지 공식 예시로 보고, 규정이 바뀌면 알려 줍니다.', info: '품목마다 어느 나라에 시장이 있는지 보고, 그 나라의 바이어를 찾습니다.', quote: '견적에 쓸 환율과 부산발 컨테이너 운임을 확인합니다.', customs: '수출신고번호로 수리·선적·출항을 확인하고, 적재 기한을 놓치지 않게 챙깁니다.', cargo: '저장한 수출 건과 화물의 위치·통관 단계를 한 화면에서 봅니다.', calc: '박스 크기와 수량으로 CBM과 컨테이너 적재량을 계산합니다.'};
   const EX_HELP = `<section><h3>수출 업무</h3><dl class="hp-d">
           <div><dt>HS 코드</dt><dd>관세청 품목 번호. 6자리까지는 전 세계가 같고, 10자리는 한국 기준입니다.</dd></div>
           <div><dt>수출신고 수리</dt><dd>세관이 수출을 허락한 때. 이 날부터 30일이 적재의무기한입니다.</dd></div>
@@ -4612,7 +4612,8 @@
     auclaim: () => ['영양 강조 문구', `<section><h3>기준</h3>${hpTb('Schedule 4 기준', ['문구', '고체 100g', '액체 100mL'], [['Low fat, 00% fat free', '지방 3g 이하', '1.5g 이하'], ['Low saturated fat', '포화+트랜스 1.5g 이하', '0.75g 이하'], ['Low sugar', '당류 5g 이하', '2.5g 이하'], ['Low salt', '나트륨 120mg 이하', '120mg 이하'], ['Low energy', '170kJ 이하', '80kJ 이하'], ['Source / Good source of protein', '1회분에 5g / 10g', '같음'], ['Source / Good / Excellent source of fibre', '1회분에 2g / 4g / 7g', '같음'], ['Reduced, Light', '비교 제품보다 25% 이상 적게', '같음']])}</section>
         <section><h3>쓸 때</h3><ul class="hp-u"><li>정해진 영어 문장은 없지만 뜻이 같으면 같은 기준이 적용됩니다(1.2.7—10).</li><li>물에 개어 먹는 제품이면 갠 뒤 값으로 보고, 그 상태를 문구 옆에 적습니다(1.2.7—7, 11).</li><li>표에 없는 영양소를 강조하면 영양정보표에도 그 값을 적습니다.</li></ul></section>`],
     auhsr: () => ['건강별점 계산', `<section><h3>계산식</h3><p>열량·포화지방·당류·나트륨이 많을수록 점수가 오르고, 단백질·식이섬유·과일과 채소가 많을수록 내려갑니다. 점수가 낮을수록 별이 많습니다. 나쁜 쪽 점수가 13점 이상이면 단백질은 빼 주지 않습니다.</p>${hpTb('일반 식품의 점수와 별', ['별', '점수'], [['5', '−11 이하'], ['4.5', '−10 ~ −7'], ['4', '−6 ~ −2'], ['3.5', '−1 ~ 2'], ['3', '3 ~ 6'], ['2.5', '7 ~ 11'], ['2', '12 ~ 15'], ['1.5', '16 ~ 20'], ['1', '21 ~ 24'], ['0.5', '25 이상']])}</section>
-        <section><h3>어느 계산식인가</h3><p>FSANZ가 2026년 10월에 낸 의무화 초안(P1067, Schedule 30)입니다. 지금 자율 제도의 계산식을 법 문장에 맞춘 것이라, 확정될 때 숫자가 달라질 수 있습니다. 지금 라벨에 붙이려면 ${HA(AU_ART, '공식 사이트')}의 계산기로 한 번 더 셉니다.</p></section>`],
+        <section><h3>어느 계산식인가</h3><p>지금 자율 제도의 계산식입니다. 점수표는 FSANZ 문서에서 옮겼습니다. 2026년 10월에 나온 의무화 초안도 같은 점수표를 쓰지만, 말리거나 농축한 과일·채소를 따로 쳐 주지 않습니다. 그래서 말린 채소가 많은 제품은 두 결과가 다를 수 있고, 다르면 별점 옆에 적어 둡니다.</p></section>
+        <section><h3>공식 계산기로 넘기는 까닭</h3><p>${HA(AU_CALC, '공식 계산기')}는 약관에 동의한 사람이 직접 쓰는 화면이고, 다른 사이트가 부르는 방법을 공개하지 않습니다. 그래서 값을 칸마다 복사해 옮기고, 나온 별점을 여기에 적어 둡니다. 라벨에는 공식 계산기의 결과를 쓰세요. 두 결과가 같은지는 적은 뒤에만 알 수 있습니다.</p></section>`],
     aupack: () => ['용량 글자 높이', `<section><h3>재는 방법</h3><ul class="hp-u"><li>상자나 봉지는 가로, 세로, 두께 가운데 가장 긴 길이로 봅니다. 둥근 통은 높이와 지름 가운데 긴 쪽입니다.</li><li>숫자뿐 아니라 g, mL 같은 단위 글자도 이 높이를 넘어야 합니다.</li><li>낱개 포장과 겉포장에 모두 적습니다. 운송용 상자와, 겉포장에만 넣어 파는 속포장은 빠집니다.</li></ul></section>
         <section><h3>이름과 주소</h3><p>계량 규정의 포장자 이름·주소 표시는 수입 포장 제품에는 적용되지 않습니다(4.8). 다만 식품기준코드 때문에 호주나 뉴질랜드 공급사의 이름과 주소는 적어야 합니다.</p></section>`],
     aucheck: () => ['수입검사', `<section><h3>검사 비율</h3><ul class="hp-u"><li>집중 검사 품목은 처음에 100% 검사합니다. 5번 이어서 합격하면 25%, 그 뒤 20번 이어서 합격하면 5%로 줄어듭니다.</li><li>한 번이라도 떨어지면 다시 100%입니다. 비율이 올라갔던 식품은 25%에서 5번 합격하면 5%가 됩니다.</li><li>비율은 제조사·포장사·공급사마다 따로 따집니다.</li><li>그 밖의 식품은 5%를 골라 검사합니다. 위험이 새로 확인되면 정부가 특정 식품을 100%로 올릴 수 있습니다.</li></ul></section>
@@ -5485,7 +5486,7 @@
      원재료·배합비·시험값은 이 브라우저(lkp-au)에만 두고 서버로 보내지 않습니다. 법령 판 날짜는 등록부 공개 API 로 확인 */
   const AU_TAB = [['', '한눈에', 'grid'], ['ing', '원재료', 'list'], ['nip', '영양정보표', 'chart'], ['claim', '강조 문구', 'tag'], ['hsr', '건강별점', 'star'], ['origin', '원산지 라벨', 'globe'], ['pack', '용량 글자', 'pen'], ['check', '수입검사', 'search']];
   const AU_LAW = {F2015L00392: ['1.2.4', '원재료명'], F2015L00397: ['1.2.3', '알레르기·경고 표시'], F2015L00479: ['Schedule 9', '알레르기 원료 이름'], F2015L00477: ['Schedule 7', '첨가물 용도 이름'], F2015L00478: ['Schedule 8', '첨가물 번호'], F2015L00396: ['1.3.1', '식품첨가물'], F2015L00439: ['Schedule 15', '식품별 첨가물 허용표'], F2015L00442: ['Schedule 16', '적정량 첨가물·색소'], F2015L00400: ['1.3.2', '비타민·무기질'], F2015L00449: ['Schedule 17', '비타민·무기질 허용 식품'], F2015L00416: ['1.4.4', '금지·제한 식물'], F2015L00435: ['Schedule 23', '금지 식물 목록'], F2015L00438: ['Schedule 24', '제한 식물 목록'], F2015L00440: ['Schedule 25', '신소재 식품'], F2015L00394: ['1.2.7', '영양·건강 문구'], F2015L00474: ['Schedule 4', '강조 문구 기준'], F2009L03479: ['계량 규정', '용량 표시'], F2019L01233: ['수입식품 명령', '집중 검사 품목'], F2019L01006: ['수입식품 규정', '검사 비율']};
-  const AU_P = 'https://www.foodstandards.gov.au/food-standards-code/proposals/p1067-health-star-rating-system', AU_ART = 'https://www.healthstarrating.gov.au/';
+  const AU_P = 'https://www.foodstandards.gov.au/food-standards-code/proposals/p1067-health-star-rating-system', AU_ART = 'https://www.healthstarrating.gov.au/', AU_CALC = AU_ART + 'calculator', AU_SD5 = 'https://www.foodstandards.gov.au/sites/default/files/2026-05/P1067_SD5%20-%20Technical%20assessments_0.pdf';
   const AL_KO = {wheat: '밀', gluten: '글루텐', barley: '보리', oats: '귀리', rye: '호밀', soy: '대두', soybean: '대두', milk: '우유', egg: '계란', fish: '생선', crustacean: '갑각류', mollusc: '연체동물(조개·오징어)', peanut: '땅콩', sesame: '참깨', almond: '아몬드', 'Brazil nut': '브라질너트', cashew: '캐슈넛', hazelnut: '헤이즐넛', macadamia: '마카다미아', pecan: '피칸', 'pine nut': '잣', pistachio: '피스타치오', walnut: '호두', lupin: '루핀', sulphites: '아황산염'};
   const AU_ST = {bad: ['쓸 수 없음', 'bad', 'x'], warn: ['확인 필요', 'warn', 'alert'], ok: ['쓸 수 있음', 'ok', 'tick']};
   // 지어낸 예시. 실제 제품의 원재료를 넣지 마세요(공개 저장소)
@@ -5497,7 +5498,7 @@
     let d = null; try { d = JSON.parse(store.get('lkp-au')); } catch (e) { d = null; } d = d && typeof d === 'object' ? d : {};
     const s = (v, n) => (typeof v === 'string' || typeof v === 'number' ? String(v).slice(0, n || 9) : ''), o = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {}), fix = {};
     Object.entries(o(d.fix)).slice(0, 80).forEach(([k, v]) => { v = o(v); fix[k] = {en: s(v.en, 60), q: s(v.q, 6), al: Array.isArray(v.al) ? v.al.filter((a) => P.AU_AL.includes(a)) : null}; });
-    return (x.auS = {txt: s(d.txt, 6000), food: P.AU_FOOD.some((f) => f[0] === d.food) ? d.food : '20.2', num: d.num !== false, ex: !!d.ex, fix, src: d.src === 'own' ? 'own' : 'nip', liq: !!d.liq, cat: P.AU_HSR.C[d.cat] ? String(d.cat) : '2', u: Object.fromEntries(AU_V.map((k) => [k, s(o(d.u)[k])])), serve: s(d.serve), fib: s(d.fib), fv: s(d.fv), rk: ['fat', 'sat', 'sug', 'na', 'kj'].includes(d.rk) ? d.rk : 'na', rv: s(d.rv), w: s(d.w), h: s(d.h), dp: s(d.dp), net: s(d.net), un: ['g', 'kg', 'mL', 'L'].includes(d.un) ? d.un : 'g', rl: false});
+    return (x.auS = {txt: s(d.txt, 6000), food: P.AU_FOOD.some((f) => f[0] === d.food) ? d.food : '20.2', num: d.num !== false, ex: !!d.ex, fix, src: d.src === 'own' ? 'own' : 'nip', liq: !!d.liq, cat: P.AU_HSR.C[d.cat] ? String(d.cat) : '2', u: Object.fromEntries(AU_V.map((k) => [k, s(o(d.u)[k])])), serve: s(d.serve), fib: s(d.fib), fv: s(d.fv), fc: s(d.fc), of: /^(0\.5|[1-4](\.5)?|5)$/.test(o(d.of).st) ? {st: String(d.of.st), sig: s(d.of.sig, 120), at: s(d.of.at, 10)} : null, rk: ['fat', 'sat', 'sug', 'na', 'kj'].includes(d.rk) ? d.rk : 'na', rv: s(d.rv), w: s(d.w), h: s(d.h), dp: s(d.dp), net: s(d.net), un: ['g', 'kg', 'mL', 'L'].includes(d.un) ? d.un : 'g', rl: false});
   }
   const auSave = () => { const s = Object.assign({}, auState()); delete s.rl; store.set('lkp-au', JSON.stringify(s)); };
   async function auLoad(force) {
@@ -5570,15 +5571,15 @@
 
   /* 2·3. 제품 값: 영양정보표에서 가져오거나 직접 넣음 */
   function auVals() {
-    const s = auState(), num = (t) => { const n = npVal(t); return n == null || Number.isNaN(n) ? null : n; }, fv = Math.min(100, num(s.fv) || 0);
-    if (s.src === 'own') { const o = {}; AU_V.forEach((k) => { o[k] = num(s.u[k]); }); const r = P.nipOwn(o); return {ok: !!r, u: r ? r.v : null, bad: r ? r.bad : '', fib: o.fib, fv, serve: num(s.serve), wet: 0, need: r ? '' : NP_OWN.filter(([k]) => !['kj', 'fib'].includes(k) && o[k] == null).map(([, l]) => l).join(', ')}; }
-    const c = npCalc(), r = c.r; return {ok: !!r, u: r ? r.unit : null, fib: num(s.fib), fv, serve: r && r.serve ? r.serve : null, wet: npState().wet, miss: c.miss.length};
+    const s = auState(), num = (t) => { const n = npVal(t); return n == null || Number.isNaN(n) ? null : n; }, fv = Math.min(100, num(s.fv) || 0), fc = Math.min(100 - fv, num(s.fc) || 0);
+    if (s.src === 'own') { const o = {}; AU_V.forEach((k) => { o[k] = num(s.u[k]); }); const r = P.nipOwn(o); return {ok: !!r, u: r ? r.v : null, bad: r ? r.bad : '', fib: o.fib, fv, fc, serve: num(s.serve), wet: 0, need: r ? '' : NP_OWN.filter(([k]) => !['kj', 'fib'].includes(k) && o[k] == null).map(([, l]) => l).join(', ')}; }
+    const c = npCalc(), r = c.r; return {ok: !!r, u: r ? r.unit : null, fib: num(s.fib), fv, fc, serve: r && r.serve ? r.serve : null, wet: npState().wet, miss: c.miss.length};
   }
   function auValPanel(hsr) {
     const s = auState(), v = auVals(), g = NP_OWN.filter(([k]) => k !== 'fib');
     const show = v.ok ? `<dl class="au-dl">${P.NIP.map((d, i) => `<div><dt>${i ? d.ko : '열량'}</dt><dd>${v.u[i].toLocaleString('en-US')}<small>${d.u}</small></dd></div>`).join('')}</dl><p class="np-hint">${v.wet === 1 ? '물에 갠 뒤 ' : v.wet === 2 ? '굽거나 졸인 뒤 ' : ''}100g당 값이고, 1회분은 ${v.serve ? `${dec1(v.serve)}g` : '아직 없습니다'}입니다. <a class="link" href="#/export/au/nip">영양정보표에서 고치기</a>${v.miss ? ` 값이 없어 빠진 원료가 ${v.miss}개 있습니다.` : ''}</p>` : `<p class="au-no">영양정보표에 배합비를 넣으면 그 값으로 바로 확인합니다. <a class="link" href="#/export/au/nip">영양정보표 만들기</a><br>시험성적서가 있으면 ‘직접 넣기’를 고르세요.</p>`;
     const own = `${g.map(([k, l, u]) => auIn('u-' + k, l, u, k === 'kj' ? '자동' : '0', s.u[k])).join('')}${auIn('u-fib', '식이섬유', 'g', '모르면 빈칸', s.u.fib)}${auIn('serve', '1회분', s.liq ? 'mL' : 'g', '30', s.serve)}<p class="np-hint" id="au-vn">${auValNote(v)}</p>`;
-    return `<section aria-labelledby="au-vh">${secH('au-vh', `제품 값 <span class="sub">${s.liq ? '100mL당' : '100g당'}</span>`, auSeg('au-src', [['nip', '영양정보표'], ['own', '직접 넣기']], s.src, '값 가져올 곳'))}<div class="pnl pad au-v">${s.src === 'own' ? own : show}${s.src === 'own' ? '' : auIn('fib', '식이섬유', 'g', '모르면 빈칸', s.fib)}${hsr ? auIn('fv', '과일·채소·견과·콩 비율', '%', '0', s.fv) : ''}<div class="pq-o"><span>먹는 형태</span>${auSeg('au-liq', [['0', '고체'], ['1', '액체']], s.liq ? '1' : '0', '먹는 형태')}</div></div></section>`;
+    return `<section aria-labelledby="au-vh">${secH('au-vh', `제품 값 <span class="sub">${s.liq ? '100mL당' : '100g당'}</span>`, auSeg('au-src', [['nip', '영양정보표'], ['own', '직접 넣기']], s.src, '값 가져올 곳'))}<div class="pnl pad au-v">${s.src === 'own' ? own : show}${s.src === 'own' ? '' : auIn('fib', '식이섬유', 'g', '모르면 빈칸', s.fib)}${hsr && !/D$/.test(s.cat) ? `${auIn('fv', '과일·채소·견과·콩', '%', '0', s.fv)}${s.cat === '1' ? '' : auIn('fc', '말리거나 농축한 과일·채소', '%', '0', s.fc)}` : ''}<div class="pq-o"><span>먹는 형태</span>${auSeg('au-liq', [['0', '고체'], ['1', '액체']], s.liq ? '1' : '0', '먹는 형태')}</div>${hsr && !/^1$|D$/.test(s.cat) ? '<p class="np-hint">말린 양파, 김치 분말, 토마토 페이스트는 ‘말리거나 농축한’ 칸에 넣습니다. 견과, 콩가루, 향신료, 버섯, 김, 씨앗은 말렸어도 앞 칸에 넣습니다. 밀가루와 전분은 세지 않습니다.</p>' : ''}</div></section>`;
   }
   const auValNote = (v) => (v.bad ? esc(v.bad) : v.need ? `${v.need} 값을 넣어 주세요.` : v.ok ? `열량 ${fmt(Math.round(v.u[0]))}kJ, 호주식 탄수화물 ${dec1(v.u[4])}g. 물에 개어 먹는 제품이면 갠 뒤 값을 넣으세요.` : '');
   function auClaimList() {
@@ -5593,7 +5594,7 @@
     return r ? `<div class="au-rd"><span class="pill ${r.ok ? 'ok' : 'bad'}">${r.ok ? '쓸 수 있음' : '쓸 수 없음'}</span><p><b lang="en">${en}</b> 비교 제품보다 ${l}${auJosa(l, '이', '가')} <b>${r.p > 0 ? `${r.p}% 적습니다` : r.p < 0 ? `${-r.p}% 많습니다` : '같습니다'}</b>. ${r.ok ? '비교한 제품과 줄인 정도도 함께 적습니다.' : `${dec1(ref * 0.75)}${u} 이하여야 25% 줄였다고 할 수 있습니다.`}</p></div>` : `<p class="np-hint">비슷한 제품의 ${s.liq ? '100mL당' : '100g당'} ${l} 값을 넣으면 ‘줄였다(Reduced, Light)’고 적어도 되는지 나옵니다. 25% 이상 적어야 합니다.</p>`;
   }
   function auNpOut() {
-    const v = auVals(), s = auState(); if (!v.ok) return ''; const c = ['1', '1D'].includes(s.cat) ? 1 : ['3', '3D'].includes(s.cat) ? 3 : 2, r = P.auNpsc({u: v.u, fib: v.fib, fv: v.fv}, c);
+    const v = auVals(), s = auState(); if (!v.ok) return ''; const c = ['1', '1D'].includes(s.cat) ? 1 : ['3', '3D'].includes(s.cat) ? 3 : 2, r = P.auNpsc({u: v.u, fib: v.fib, fv: v.fv, fc: v.fc}, c);
     return `<div class="au-np"><span class="pill ${r.ok ? 'ok' : 'bad'}">${r.ok ? '점수 통과' : '쓸 수 없음'}</span><p><b>영양 점수 ${r.score}점</b> (${r.lim}점 미만이어야 함)<small>‘뼈 건강에 좋다’처럼 몸에 좋다는 문구는 이 점수를 통과하고, 법이 정한 조합(Schedule 4)이거나 근거를 FSANZ에 미리 알린 것만 씁니다. 병을 막거나 고친다는 말은 어떤 제품도 쓸 수 없습니다(1.2.7—8).</small></p></div>`;
   }
   function auClaimHtml() {
@@ -5604,15 +5605,31 @@
 
   /* 3. 건강별점 */
   const AU_CAT = [['2', '일반 식품'], ['1', '음료·젤리·빙과'], ['1D', '우유·두유 음료'], ['2D', '요구르트 같은 유제품'], ['3', '식용유·버터·유지'], ['3D', '치즈 (칼슘 320mg/100g 이상)']];
-  const AU_HN = {kj: ['열량', 'kJ', 0], sat: ['포화지방', 'g', 3], sug: ['당류', 'g', 5], na: ['나트륨', 'mg', 6], fib: ['식이섬유', 'g', -1], fv: ['과일·채소·견과·콩', '%', -1]};
-  const auHq = (v) => ({kj: v.u[0], pro: v.u[1], sat: v.u[3], sug: v.u[5], na: v.u[6], fib: v.fib || 0, fv: v.fv || 0});
+  const AU_HN = {kj: ['열량', 'kJ', 0], sat: ['포화지방', 'g', 3], sug: ['당류', 'g', 5], na: ['나트륨', 'mg', 6], fib: ['식이섬유', 'g', -1], fv: ['과일·채소·견과·콩', '%', -1], fc: ['말리거나 농축한 과일·채소', '%', -1], pro: ['단백질', 'g', -1]};
+  const auHq = (v) => ({kj: v.u[0], pro: v.u[1], sat: v.u[3], sug: v.u[5], na: v.u[6], fib: v.fib || 0, fv: v.fv || 0, fc: v.fc || 0});
+  /* 공식 계산기로 넘기기: 공식 사이트는 다른 사이트가 부를 수 있는 API 가 없어, 값을 칸마다 복사해 옮기고 나온 별점을 적어 견줌 */
+  const auSig = (v) => [auState().cat, auState().liq ? 1 : 0].concat(P.auHand(auHq(v), false).map((r) => r.t)).join('|');
+  // 적어 둔 공식 결과. old: 적은 뒤 값이 바뀜, ok: 우리 계산과 같음
+  function auOf() { const s = auState(), v = auVals(); if (!s.of || !v.ok) return null; const old = s.of.sig !== auSig(v), my = P.auHsr(auHq(v), s.cat).star; return {st: Number(s.of.st), at: s.of.at, old, my, ok: !old && Number(s.of.st) === my}; }
+  function auOfSay() {
+    const f = auOf(), s = auState(); if (!f) return '<p>나온 별점을 고르면 이 화면의 계산과 같은지 보여 주고, 날짜와 함께 적어 둡니다.</p>';
+    if (f.old) return `<p class="au-ofr"><span class="pill warn">값이 바뀜</span><span>${esc(f.at)}에 별 ${f.st}개로 적은 뒤 제품 값이 바뀌었습니다. 공식 계산기에서 다시 확인해 고르세요.</span></p>`;
+    if (f.ok) return `<p class="au-ofr"><span class="pill ok">같음</span><span>공식 계산기와 이 화면 모두 <b>별 ${f.st}개</b>입니다. ${esc(f.at)}에 적었습니다.</span></p>`;
+    return `<p class="au-ofr"><span class="pill bad">다름</span><span>공식은 별 ${f.st}개, 이 화면은 별 ${f.my}개입니다. 라벨에는 공식 결과를 씁니다.</span></p><ul class="au-chk"><li>공식 계산기에서 고른 구분이 Category ${s.cat}인지</li><li>말리거나 농축한 과일·채소를 따로 넣었는지</li><li>빈칸 없이 0까지 넣었는지</li></ul>`;
+  }
+  function auHandHtml() {
+    const v = auVals(), s = auState(); if (!v.ok) return '<div class="pnl"><p class="nil">제품 값을 넣으면 공식 계산기에 옮길 값이 순서대로 나옵니다.</p></div>';
+    const done = exState().auCp || {}, st = (i, t, h) => `<li><h3><i class="dq-n">${i}</i>${t}</h3>${h}</li>`, kbd = (t) => `<b class="gn-bt" lang="en">${t}</b>`;
+    const li = (r) => { const no = r.k === 'fib' && v.fib == null; return `<li><div><b>${AU_HN[r.k][0]}</b><small><span lang="en">${r.en}</span>${no ? ' · 값을 몰라 0' : ''}</small></div><button type="button" class="gn-cp${no ? ' fx' : ''}${done[r.k] === r.t ? ' on' : ''}" id="au-cp-${r.k}" data-act="au-cp" data-k="${r.k}" data-v="${esc(r.t)}" aria-label="${AU_HN[r.k][0]} ${esc(r.t)} 복사"><span>${esc(r.t)}</span><small>${r.u}</small>${icon('copy')}</button></li>`; };
+    return `<div class="pnl">${s.src === 'nip' && npState().ex ? '<p class="og-need" role="status"><b>지어낸 예시입니다.</b> 제품의 값으로 바꾼 뒤 옮겨 적으세요.</p>' : ''}<ol class="gn-st au-ho">${st(1, '공식 계산기 열기', `<p>새 창으로 열립니다. 약관을 읽고 동의합니다.</p><p><a class="btn btn-sm btn-primary" id="au-go" href="${AU_CALC}" target="_blank" rel="noopener noreferrer">공식 계산기 ↗<span class="sr">, 새 창에서 열림</span></a></p><p>구분은 ${kbd('Category ' + s.cat)} (${AU_CAT.find((c) => c[0] === s.cat)[1]})을 고르고, 회사명과 제품명을 직접 적습니다.</p>`)}${st(2, '값 옮기기', `<p>누르면 복사됩니다. 칸 이름이 조금 달라도 영양소와 단위가 같은 칸에 붙여 넣으세요.</p><ol class="gn-ls tw">${P.auHand(auHq(v), s.liq).map(li).join('')}</ol>`)}${st(3, '공식 결과 적기', `<p>별점은 공식 화면 오른쪽 위에 나옵니다.</p><label class="pq-o"><span>공식 계산기의 별점</span><select id="au-of" class="hm-in"><option value="">아직 안 함</option>${[5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5].map((n) => `<option value="${n}"${s.of && Number(s.of.st) === n ? ' selected' : ''}>별 ${n}개</option>`).join('')}</select></label><div id="au-ofs" role="status">${auOfSay()}</div>`)}</ol></div>`;
+  }
   function auHsrOut() {
     const v = auVals(), c = auState().cat; if (!v.ok) return '<p class="nil">제품 값을 넣으면 별점과 점수가 나옵니다.</p>';
-    const q = auHq(v), r = P.auHsr(q, c), use = P.AU_HSR.C[c][1], up = P.auHsrUp(q, c).filter((d) => d.k !== 'fv' || q.fv > 0), T = P.AU_HSR.T[P.AU_HSR.C[c][0]], mx = Math.max(10, ...Object.values(r.pt), r.p, r.f, r.v);
+    const q = auHq(v), r = P.auHsr(q, c), dr = P.auHsr(q, c, true).star, of = auOf(), use = P.AU_HSR.C[c][1], up = P.auHsrUp(q, c).filter((d) => d.k !== 'fv' || q.fv > 0), T = P.AU_HSR.T[P.AU_HSR.C[c][0]], mx = Math.max(10, ...Object.values(r.pt), r.p, r.f, r.v);
     const line = (l, val, n, cls, note) => `<tr><th scope="row">${l}${note ? `<small>${note}</small>` : ''}</th><td class="num">${val}</td><td class="bar-c"><span class="fn-bar" aria-hidden="true"><i class="${cls}" style="width:${((100 * n) / mx).toFixed(1)}%"></i></span></td><td class="num"><b>${cls === 'dn' && n ? '−' : ''}${n}</b></td></tr>`, val = (k) => `${q[k].toLocaleString('en-US')}${AU_HN[k][1]}`;
     const say = (d) => { const [l, u] = AU_HN[d.k]; return `<li><span>${l}${auJosa(l, '을', '를')} <b>${d.to.toLocaleString('en-US')}${u} ${d.dir === 'down' ? '이하' : '이상'}</b>${d.dir === 'down' ? '로 낮추면' : '으로 높이면'}</span><small>지금 ${d.from.toLocaleString('en-US')}${u}${d.from ? `, ${Math.abs(Math.round((100 * (d.to - d.from)) / d.from))}% ${d.dir === 'down' ? '줄이기' : '늘리기'}` : ''}</small><b class="au-s">별 ${d.star}개</b></li>`; };
-    return `<div class="au-hs"><img src="${LA_DIR}hsr/${r.star}.png" width="180" height="180" alt="건강별점 ${r.star}개 표시"><div><p class="au-hv">별 <b>${r.star}</b>개</p><small>점수 ${r.n}점. 낮을수록 별이 많습니다.</small></div></div>
-      <div class="hp-s au-ht"><table class="dtb"><caption class="sr">별점 점수 계산</caption><thead><tr><th scope="col">항목</th><th scope="col" class="num">${auState().liq ? '100mL당' : '100g당'}</th><th scope="col" class="bar-c"><span class="sr">크기</span></th><th scope="col" class="num">점수</th></tr></thead><tbody>${Object.keys(T).map((k) => line(AU_HN[k][0], val(k), r.pt[k], 'up')).join('')}${use.includes('P') ? line('단백질', `${q.pro.toLocaleString('en-US')}g`, r.p, 'dn', r.blk ? '나쁜 점수가 13점 이상이라 빼 주지 않음' : '') : ''}${use.includes('F') ? line('식이섬유', v.fib == null ? '모름' : `${q.fib}g`, r.f, 'dn') : ''}${use.includes('V') ? line('과일·채소·견과·콩', `${q.fv}%`, r.v, 'dn') : ''}</tbody><tfoot><tr><th scope="row">합계</th><td></td><td class="bar-c"></td><td class="num"><b>${r.n}</b></td></tr></tfoot></table></div>
+    return `<div class="au-hs"><img src="${LA_DIR}hsr/${r.star}.png" width="180" height="180" alt="건강별점 ${r.star}개 표시"><div><p class="au-hv">별 <b>${r.star}</b>개</p><small>점수 ${r.n}점. 낮을수록 별이 많습니다.<br>${dr === r.star ? '의무화 초안 계산식으로도 같습니다.' : `의무화 초안 계산식으로는 별 ${dr}개입니다.`}</small>${of && of.ok ? `<p class="au-ofp"><span class="pill ok">${icon('tick')}공식 계산기와 같음</span></p>` : ''}</div></div>
+      <div class="hp-s au-ht"><table class="dtb"><caption class="sr">별점 점수 계산</caption><thead><tr><th scope="col">항목</th><th scope="col" class="num">${auState().liq ? '100mL당' : '100g당'}</th><th scope="col" class="bar-c"><span class="sr">크기</span></th><th scope="col" class="num">점수</th></tr></thead><tbody>${Object.keys(T).map((k) => line(AU_HN[k][0], val(k), r.pt[k], 'up')).join('')}${use.includes('P') ? line('단백질', `${q.pro.toLocaleString('en-US')}g`, r.p, 'dn', r.blk ? '나쁜 점수가 13점 이상이라 빼 주지 않음' : '') : ''}${use.includes('F') ? line('식이섬유', v.fib == null ? '모름' : `${q.fib}g`, r.f, 'dn') : ''}${use.includes('V') ? line('과일·채소·견과·콩', `${dec1(q.fv + q.fc)}%`, r.v, 'dn', q.fc ? `그 가운데 말리거나 농축한 것 ${dec1(q.fc)}%` : '') : ''}</tbody><tfoot><tr><th scope="row">합계</th><td></td><td class="bar-c"></td><td class="num"><b>${r.n}</b></td></tr></tfoot></table></div>
       ${up.length ? `<div class="au-up"><h3>한 가지만 바꿔 별을 올리려면</h3><ul>${up.map(say).join('')}</ul></div>` : r.star >= 5 ? '' : '<div class="au-up"><h3>한 가지만 바꿔 별을 올리려면</h3><p class="np-hint">한 가지만 바꿔서는 다음 별까지 가지 못합니다. 나트륨과 열량을 함께 낮춰 보세요.</p></div>'}
       <p class="la-src">그림 © FSANZ, P1067 2차 문서의 Schedule 31 초안 그대로. 등록상표라 라벨에 넣을 파일은 ${dcOut(AU_ART, '공식 사이트')}에서 약관에 동의하고 받습니다.</p>`;
   }
@@ -5620,8 +5637,9 @@
     const s = auState(), step = [['지금', '자율 표시', '붙이지 않아도 됩니다. 붙이려면 정해진 계산식과 그림을 씁니다.', 1], ['2026-12-23', '2차 의견수렴 끝', '포장 식품 대부분에 의무로 하자는 초안을 FSANZ가 정리하고 있습니다.', 1], ['고시 뒤 3년', '바꾸는 기간', '예전 라벨과 새 라벨을 모두 쓸 수 있습니다.', 0], ['그 뒤 2년', '재고 소진', '바꾸는 기간에 포장한 제품까지 팔 수 있습니다.', 0]];
     return `<div class="np-2 au"><div class="hg-side"><section aria-labelledby="au-kh">${secH('au-kh', '별점 식품 구분')}<div class="pnl pad"><label class="pq-o"><span>구분</span><select id="au-cat" class="hm-in">${AU_CAT.map(([k, l]) => `<option value="${k}"${k === s.cat ? ' selected' : ''}>${l}</option>`).join('')}</select></label><p class="np-hint au-h1">부침가루·튀김가루·김치·소스는 ‘일반 식품’입니다. 포장에 물에 개어 먹으라고 적었으면 갠 뒤 값으로, 계란이나 우유를 넣으라고 적었으면 가루 그대로의 값으로 셉니다.</p></div></section>${auValPanel(true)}</div>
       <section class="np-lb" aria-labelledby="au-hh">${secT('au-hh', '건강별점', 'auhsr')}<div class="pnl" id="au-hsr">${auHsrOut()}</div></section></div>
+      <section class="au-hd" aria-labelledby="au-dh">${secH('au-dh', '공식 계산기로 확인하기', '<span class="pill">값은 이 브라우저에만 저장</span>')}<div id="au-hand">${auHandHtml()}</div></section>
       <section aria-labelledby="au-ph">${secH('au-ph', '의무가 되는 일정', dcOut(AU_P, 'P1067 진행 상황'))}<ol class="pnl au-tl">${step.map(([d, h, t, on]) => `<li${on ? ' class="on"' : ''}><small>${d}</small><b>${h}</b><p>${t}</p></li>`).join('')}</ol></section>
-      <footer class="xs"><h2 class="sr">자료 출처</h2><ul><li><span class="stg s-done"><i aria-hidden="true"></i>${dcOut('https://www.foodstandards.gov.au/sites/default/files/2026-10/P1067%20Call%20for%20submissions-2nd%20CFS_0.pdf', 'Schedule 30 초안 계산식')}</span><span class="sub">2026년 10월, 확정 전</span></li><li><span class="sub">${AU_SAY}</span></li></ul></footer>`;
+      <footer class="xs"><h2 class="sr">자료 출처</h2><ul><li><span class="stg s-done"><i aria-hidden="true"></i>${dcOut('https://www.foodstandards.gov.au/sites/default/files/2026-10/P1067%20Call%20for%20submissions-2nd%20CFS_0.pdf', '점수표와 의무화 초안')}</span><span class="sub">FSANZ, 2026년 10월, 확정 전</span></li><li><span class="stg s-done"><i aria-hidden="true"></i>${dcOut(AU_SD5, '지금 제도의 과일·채소 점수')}</span><span class="sub">FSANZ 기술 문서 표 18</span></li><li><span class="sub">${AU_SAY}</span></li></ul></footer>`;
   }
 
   /* 4. 용량 글자 */
@@ -5660,13 +5678,13 @@
   }
   function auHomeHtml() {
     if (!auDb.D) return auOff();
-    const s = auState(), r = auRun(), v = auVals(), og = ogNow(), pk = P.auChar(Math.max(...['w', 'h', 'dp'].map((k) => npVal(s[k]) || 0))), cl = v.ok ? P.auClaims({u: v.u, fib: v.fib, serve: v.serve, liq: s.liq, has: r && r.has}).filter((c) => c.st === 'ok') : [], hs = v.ok ? P.auHsr(auHq(v), s.cat) : null, bad = r ? r.n.bad : 0, wn = r ? r.n.warn : 0, touched = !!store.get('lkp-origin');
+    const s = auState(), r = auRun(), v = auVals(), og = ogNow(), pk = P.auChar(Math.max(...['w', 'h', 'dp'].map((k) => npVal(s[k]) || 0))), cl = v.ok ? P.auClaims({u: v.u, fib: v.fib, serve: v.serve, liq: s.liq, has: r && r.has}).filter((c) => c.st === 'ok') : [], hs = v.ok ? P.auHsr(auHq(v), s.cat) : null, of = auOf(), bad = r ? r.n.bad : 0, wn = r ? r.n.warn : 0, touched = !!store.get('lkp-origin');
     const no = ['아직', '', '']; const card = (k, t, d, [p, c, say]) => `<li><a href="#/export/au/${k}">${icon(AU_TAB.find((q) => q[0] === k)[2])}<span><b>${t}</b><small>${say || d}</small></span><span class="pill ${c}">${p}</span></a></li>`;
     const list = [
       card('ing', '원재료', '한글 원재료명을 붙여 넣으면 쓸 수 있는지 보고 영어로 바꿉니다', r ? (bad ? [`쓸 수 없음 ${bad}`, 'bad', `${r.list.filter((q) => q.s === 'bad').slice(0, 3).map((q) => esc(q.n)).join(', ')}${bad > 3 ? ' 등' : ''}`] : wn ? [`확인 필요 ${wn}`, 'warn', `${r.list.filter((q) => q.s === 'warn').slice(0, 3).map((q) => esc(q.n)).join(', ')}${wn > 3 ? ' 등' : ''}`] : ['걸린 것 없음', 'ok', `원료 ${r.list.length}가지`]) : no),
       card('nip', '영양정보표', '배합비로 정부 계산기와 같은 표를 만듭니다', npCalc().r ? ['만듦', 'ok', `100g당 ${fmt(npCalc().r.unit[0])}kJ, 나트륨 ${fmt(npCalc().r.unit[6])}mg`] : no),
       card('claim', '강조 문구', 'Low fat, Source of protein 같은 말을 써도 되는지 봅니다', v.ok ? [`쓸 수 있음 ${cl.length}`, cl.length ? 'ok' : '', cl.length ? cl.slice(0, 3).map((c) => c.en).join(', ') : '기준에 드는 문구가 없습니다'] : no),
-      card('hsr', '건강별점', '앞면에 붙이는 별점을 미리 셉니다. 의무화가 논의 중입니다', hs ? [`별 ${hs.star}개`, 'new', '의무화 초안 계산식 기준'] : no),
+      card('hsr', '건강별점', '앞면에 붙이는 별점을 미리 셉니다. 의무화가 논의 중입니다', hs ? (of && of.ok ? [`별 ${hs.star}개`, 'ok', '공식 계산기와 같음'] : of && !of.old ? [`공식 별 ${of.st}개`, 'warn', `이 화면의 계산은 별 ${hs.star}개라 다릅니다`] : [`별 ${hs.star}개`, 'new', of ? '값이 바뀌어 공식 계산기 확인이 다시 필요합니다' : '공식 계산기 확인 전']) : no),
       card('origin', '원산지 라벨', '호주 정부 도구가 만든 원본 라벨을 받습니다', touched && og.okAu && !og.need.length ? ['고름', 'ok', esc(og.text)] : no),
       card('pack', '용량 글자', '포장 크기에 맞는 내용량 글자 높이를 알려 줍니다', pk ? [`${pk}mm 이상`, 'new', `가장 긴 변 ${dec1(Math.max(...['w', 'h', 'dp'].map((k) => npVal(s[k]) || 0)))}mm`] : no),
       card('check', '수입검사', '집중 검사 품목과 한국산이 떨어진 이유를 봅니다', r ? ((l) => (l.length ? [`집중 검사 ${l.length}`, 'warn', l.slice(0, 2).map((q) => P.AU_RISK[q.k][0]).join(', ')] : ['집중 검사 아님', 'ok', r.risk.length ? `${esc(r.risk[0].n[0])}${auJosa(r.risk[0].n[0], '은', '는')} 그것만 따로 보낼 때 집중 검사를 받습니다` : '집중 검사 품목에 드는 원료가 없습니다']))(r.risk.filter((q) => q.on)) : no)
@@ -5679,7 +5697,7 @@
   /* 글자를 치는 동안에는 칸을 두고 결과만 바꿉니다 */
   function auOut() {
     const v = $('#au-vn'); if (v) v.innerHTML = auValNote(auVals());
-    [['#au-claims', auClaimList], ['#au-red', auRedOut], ['#au-np', () => auNpOut() || '<p class="nil">제품 값을 넣으면 점수가 나옵니다.</p>'], ['#au-hsr', auHsrOut], ['#au-pack', auPackOut]].forEach(([q, f]) => { const e = $(q); if (e) e.innerHTML = f(); });
+    [['#au-claims', auClaimList], ['#au-red', auRedOut], ['#au-np', () => auNpOut() || '<p class="nil">제품 값을 넣으면 점수가 나옵니다.</p>'], ['#au-hsr', auHsrOut], ['#au-hand', auHandHtml], ['#au-pack', auPackOut]].forEach(([q, f]) => { const e = $(q); if (e) e.innerHTML = f(); });
   }
   document.addEventListener('input', (e) => {
     const t = e.target, d = t.dataset || {}; if (S.page !== 'export') return; const s = t.id === 'au-txt' || d.au || d.aufix ? auState() : null; if (!s) return;
@@ -5689,9 +5707,16 @@
     if (npBad(t.value)) t.setAttribute('aria-invalid', 'true'); else t.removeAttribute('aria-invalid'); auSave(); auOut();
   });
   document.addEventListener('change', (e) => {
-    const t = e.target, d = t.dataset || {}; if (S.page !== 'export' || !(d.aufix || /^au-(food|cat|rk|un)$/.test(t.id))) return; const s = auState(), id = t.id;
+    const t = e.target, d = t.dataset || {}; if (S.page !== 'export' || !(d.aufix || /^au-(food|cat|rk|un|of)$/.test(t.id))) return; const s = auState(), id = t.id;
     if (d.aufix) { const f = (s.fix[d.key] = s.fix[d.key] || {en: '', q: '', al: null}); if (d.aufix === 'al') f.al = t.value ? [t.value] : []; if (!f.en && !f.q && !f.al) delete s.fix[d.key]; auSave(); auFixRow(t, d.key); return; }
+    if (id === 'au-of') { const v = auVals(); s.of = t.value && v.ok ? {st: t.value, sig: auSig(v), at: P.todayKST()} : null; auSave(); $('#au-ofs').innerHTML = auOfSay(); $('#au-hsr').innerHTML = auHsrOut(); return; }
     s[id.slice(3)] = t.value; auSave(); exDraw(); const b = document.getElementById(id); if (b) b.focus({preventScroll: true});
+  });
+  // 공식 계산기는 넓은 화면이면 오른쪽 절반 창으로 띄워 값을 보며 옮길 수 있게. 막히면 보통 링크처럼 새 탭으로
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest && e.target.closest('#au-go'); if (!a || e.ctrlKey || e.metaKey || e.shiftKey || innerWidth < 1000) return;
+    const w = Math.round(screen.availWidth / 2), p = window.open('about:blank', 'lkHsr', `popup,width=${w},height=${screen.availHeight},left=${(screen.availLeft || 0) + screen.availWidth - w},top=${screen.availTop || 0}`); if (!p) return;
+    e.preventDefault(); try { p.opener = null; } catch (x) { /* 무시 */ } p.location.replace(a.href);
   });
   // 칸을 고치는 동안에는 그 줄의 글자만 바꾸고, 목록을 벗어나면 다시 나눠 그림(누르던 칸이 사라지지 않게)
   function auFixRow(t, key) { const r = auRun(), li = t.closest('li'), v = r && r.list.find((q) => P.auKey(q.n) === key); auIngOut(false); if (!li || !v) return; li.querySelector('small[lang]').textContent = auEn(v); const p = li.querySelector('p'); if (p) p.textContent = v.t; }
@@ -5699,6 +5724,7 @@
   function auAct(k, d) {
     const s = auState(), x = exState(); let to = d.k != null ? `${k}-${d.k}` : k;
     if (k === 'au-load') { auLoad(true); exDraw(); return; } if (k === 'au-rev') { auLoad(true); return; } if (k === 'au-copy') { auCopy(); return; }
+    if (k === 'au-cp') { const b = document.getElementById('au-cp-' + d.k); (x.auCp = x.auCp || {})[d.k] = d.v; copy(d.v, `${AU_HN[d.k][0]} ${d.v} 복사했습니다`); if (b) b.classList.add('on'); return; }
     if (k === 'au-num') s.num = d.k === '1'; if (k === 'au-src') s.src = d.k; if (k === 'au-liq') s.liq = d.k === '1'; if (k === 'au-rl') s.rl = d.k === '1';
     if (k === 'au-ex' || k === 'au-clear' || k === 'au-nip') {
       const old = [s.txt, s.ex, s.fix], had = s.txt.trim() && !s.ex;
