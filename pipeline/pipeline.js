@@ -52,11 +52,11 @@
   const ACTIONS = [
     {k: 'reply', ko: '회신 대응', tone: 'bad', hint: '받은 회신을 Gmail에서 읽고 답장한 뒤, 시트의 영업 상태를 고칩니다. (지침 10-2)'},
     {k: 'followup', ko: '팔로우업 메일', tone: 'bad', hint: '발송 후 5~7영업일 미회신이면 1차, 그 뒤 7~10영업일 미회신이면 2차 팔로우업을 검토합니다. (지침 10-2)'},
-    {k: 'bounce', ko: '반송 재검증', tone: 'bad', hint: '추가 발송을 멈추고 담당자·이메일 정보를 다시 검증합니다. (지침 10-2)'},
+    {k: 'bounce', ko: '반송 주소 확인', tone: 'bad', hint: '메일이 되돌아왔습니다. 더 보내지 말고 담당자와 이메일 주소가 맞는지 다시 확인합니다. (지침 10-2)'},
     {k: 'send', ko: '콜드메일 보내기', tone: 'warn', hint: '재직을 확인했고 아직 보낸 기록이 없습니다. 이메일이 확인 안 된 사람은 따로 표시하니, 반송될 수 있다는 경고를 보고 보낼지 정합니다. 승인한 사람에게만 보냅니다. (지침 9-4)'},
     {k: 'reveal', ko: '이메일 주소 확보', tone: 'warn', hint: '재직은 확인했고 이메일 주소를 아직 열지 않았습니다. Apollo에서 열 때 1명당 1크레딧이 들어 승인 후 진행합니다. (시트 지침 4)'},
     {k: 'linkedin', ko: 'LinkedIn 1촌 신청', tone: 'new', hint: '재직은 확인됐지만 쓸 수 있는 이메일이 없습니다. 1촌 신청 메시지로 접촉합니다. 신청은 사람이 직접 합니다. (지침 8)'},
-    {k: 'record', ko: '발송 기록 확인', tone: '', hint: '시트에는 보냈다고 적혀 있는데 Gmail 보낸편지함에는 없는 사람입니다. 실제로 보냈는지 확인해 시트를 고치면 다음 할 일로 넘어갑니다.'},
+    {k: 'record', ko: '발송 기록 확인', tone: 'warn', hint: '시트에는 보냈다고 적혀 있는데 Gmail 보낸편지함에는 없는 사람입니다. 실제로 보냈는지 확인해 시트를 고치면 다음 할 일로 넘어갑니다.'},
     {k: 'recheck', ko: '이메일 추가 검증', tone: '', hint: '재직은 확인했지만 시트에 보낼 주소가 없습니다. 주소를 찾아 넣으면 메일을 보낼 수 있습니다. (지침 6-3)'},
     {k: 'verify', ko: '재직 확인', tone: '', hint: 'Apollo 담당자와 LinkedIn 현재 재직·직책이 같은지 확인합니다. (지침 5)'},
     {k: 'evaluate', ko: '적합성 평가', tone: '', hint: '제품 30 · 수입·유통 25 · B2B 20 · 담당자 15 · 신뢰도 10으로 평가해 A·B·C 등급을 매깁니다. (지침 6-1)'},
@@ -739,6 +739,12 @@
     return Object.assign({}, raw, {sheets, gmail: gm});
   }
   // 서버가 '이미 보낸 사람'이라 막은 것인지(Code.gs sendOne_·followOne_ 의 문구). 보내지 못한 것과 달리 다시 보낼 필요가 없습니다
+  // 보낸 메일의 날짜들: 콜드메일과 1·2차 팔로우업. 발송 추이가 한도에서 줄어든 메일과 맞게 셉니다
+  function sentDates(r) {
+    const out = r.c && r.c.sent && r.c.sent.date ? [{date: r.c.sent.date, step: 0}] : [], h = str(r.hist != null ? r.hist : r.history);
+    if (out.length) [1, 2].forEach((n) => { const m = h.match(new RegExp(n + '차\\s*팔로우업\\s*(?:발송|Sent|완료)\\s*(\\d{4}-\\d{2}-\\d{2})', 'i')); if (m) out.push({date: m[1], step: n}); });
+    return out;
+  }
   const alreadySent = (message) => /이미 발송 기록이 있습니다|보낸 메일이 이미 있습니다|이미 \d차 팔로우업을 보냈습니다|팔로우업까지 보냈습니다/.test(str(message));
 
   /* ---------- 전체 묶음 ---------- */
@@ -2293,7 +2299,7 @@
     SALES, SALES_BY, PHASES, ACTIONS, ACTION_BY, PRODUCTS, PRODUCT_BY, PERSON, MAIL, LI, MANAGED, MANUAL_CHECKS, COLD_MAIL, REPLY_SALES,
     PRIORITY, PRIORITY_BY, STAGES, isValid, isUnv, priorityOf, stagesOf, addrKey, applyGmail, fuPick,
     build, classify, followup, mapHeader, shortLabel, normalizeResponse, readMemo, productKeys, companyKey, linkedinKey,
-    personKey, mailKey, FIT, fitEval, fitTotal, fitBand, fitWhyNot, needFit, checklist, leftTokens, markSent, alreadySent, linkedinNote, category, domainMatches, lawHint,
+    personKey, mailKey, FIT, fitEval, fitTotal, fitBand, fitWhyNot, needFit, checklist, leftTokens, markSent, sentDates, alreadySent, linkedinNote, category, domainMatches, lawHint,
     search, parseQuery, applyOrigin,
     todayKST, addBiz, bizDays, dayDiff, md2, isEmail, ktClean, ktNameWhy, ktCountry, ktHs, ktFood
   };
