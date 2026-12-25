@@ -1769,8 +1769,224 @@
     return {n: l.length, top: [...c].sort((a, b) => b[1] - a[1]), list: q.w ? l.filter((r) => r.w.includes(q.w)) : l};
   }
 
+  /* ---------- 호주 식품 규제 (화면 #/export/au) ----------
+     원문 표는 assets/label/au-reg.json(tools/build-aureg.py 가 연방 법령 등록부에서 추림), 우리말 원료 사전은 assets/label/au-ko.json.
+     원료 줄 → 허용 여부와 영문 원재료명(1.2.3, 1.2.4, 1.3.1, 1.3.2, 1.4.4), 영양 강조 문구(Schedule 4), 건강별점(P1067 2차 의견수렴안의 Schedule 30), 용량 글자 높이(National Trade Measurement Regulations 4.12). 2026-12-25 확인 */
+  // 식품 종류: [Schedule 15 분류, Schedule 17 식품 이름의 앞부분, 화면 이름]
+  const AU_FOOD = [
+    ['20.2', '', '섞은 가루 (부침가루, 튀김가루, 시즈닝)'], ['6.2', 'Cereal flours', '밀가루·전분 그대로'], ['6.4', 'Pasta', '국수·라면·만두피'], ['6.3', 'Breakfast cereals', '시리얼·떡 같은 곡물 가공품'], ['7.1', 'Bread', '빵'], ['7.2', 'Biscuits', '과자·케이크'],
+    ['4.3.7', '', '김치 같은 발효 채소'], ['4.3.2', '', '장아찌·절임 채소'], ['4.3.1', '', '말린 채소·버섯'], ['20.2.0.4', '', '소스·양념장·장류'], ['20.2.0.5', 'Soups', '국물·수프 베이스'], ['20.2.0.6', '', '감자·전분 스낵'],
+    ['20.2.0.2', '', '젤리'], ['5.2', '', '사탕·캐러멜'], ['5.1', '', '초콜릿'], ['3', 'Ice cream', '아이스크림'], ['14.1.3', '', '음료수 (물에 향을 더한 음료)'], ['14.1.2.2.1', 'Fruit drinks', '과일 음료'], ['14.1.2.2.3', 'Beverages containing no less than 3%', '두유'], ['14.1.5', '', '차·커피'],
+    ['8.3', '', '소시지·다진 고기 제품'], ['9.2', '', '어묵·생선 가공품'], ['2.1', 'Edible oils', '식용유·참기름'], ['12.1.1', '', '소금'], ['12.3', '', '식초']
+  ];
+  const AU_SUM = {wheat: ['wheat', 'gluten'], barley: ['gluten'], oats: ['gluten'], rye: ['gluten'], soybean: ['soy']};
+  const AU_BOLD = ['sulphites', 'barley', 'oats?', 'rye', 'wheat', 'almonds?', 'Brazil nuts?', 'cashews?', 'hazelnuts?', 'macadamias?', 'pecans?', 'pine nuts?', 'pistachios?', 'walnuts?', 'crustaceans?', 'eggs?', 'fish', 'lupin', 'milk', 'molluscs?', 'peanuts?', 'sesame', 'soya', 'soybeans?', 'soy'];
+  const AU_AL = ['wheat', 'barley', 'oats', 'rye', 'soy', 'milk', 'egg', 'fish', 'crustacean', 'mollusc', 'peanut', 'sesame', 'almond', 'Brazil nut', 'cashew', 'hazelnut', 'macadamia', 'pecan', 'pine nut', 'pistachio', 'walnut', 'lupin', 'sulphites'];
+  const auWord = (a) => new RegExp('\\b(' + AU_BOLD.filter((w) => (/^soy/.test(a) ? /^soy/.test(w) : new RegExp('^(?:' + w + ')$').test(a))).join('|') + ')\\b', 'i');
+  const auKey = (s) => String(s || '').toLowerCase().replace(/[^0-9a-z가-힣βδ]/g, '');
+  function auIndex(reg, ko) {
+    const by = new Map(), code = new Map(), en = new Map(), cls = new Map(), use = new Map();
+    ko.rows.forEach((r) => { const o = Object.assign({ko: r[0], en: r[2], k: r[3], a: r[4] ? r[4].split(',') : []}, r[5] || {}); [r[0]].concat(r[1] ? r[1].split(' ') : []).forEach((n) => { const k = auKey(n); if (!by.has(k)) by.set(k, o); }); if (o.en && !en.has(auKey(o.en))) en.set(auKey(o.en), o); if (o.k === 'a' && !use.has(o.q)) use.set(o.q, o.c); });
+    reg.name.forEach(([c, n]) => { if (!c) return; if (!code.has(c)) code.set(c, []); code.get(c).push(n); n.split(' or ').forEach((v) => { const k = auKey(v); if (k.length > 4 && !en.has(k)) en.set(k, {q: c, k: 'a', a: [], en: '', n}); }); });
+    reg.cls.forEach(([no, t, none, r]) => cls.set(no, {no, t, none: !!none, r}));
+    return {reg, by, code, en, cls, use, gmp: {a: new Set(reg.gmp.a), c: new Set(reg.gmp.c), m: new Set(reg.gmp.m)}};
+  }
+  // 용도 이름이 없을 때: 사전에 있으면 그 용도, 없으면 번호대로 짐작(라벨에는 용도 이름을 함께 적어야 함)
+  const AU_USE = [[199, 'colour'], [252, 'preservative'], [297, 'acidity regulator'], [321, 'antioxidant'], [322, 'emulsifier'], [385, 'acidity regulator'], [392, 'antioxidant'], [418, 'thickener'], [422, 'humectant'], [445, 'emulsifier'], [452, 'stabiliser'], [466, 'thickener'], [492, 'emulsifier'], [504, 'raising agent'], [519, 'mineral salt'], [530, 'acidity regulator'], [559, 'anticaking agent'], [580, 'acidity regulator'], [641, 'flavour enhancer'], [914, 'glazing agent'], [969, 'sweetener'], [1451, 'thickener']];
+  const auUse = (D, q) => D.use.get(q) || (AU_USE.find((r) => parseInt(q, 10) <= r[0]) || [0, 'stabiliser'])[1];
+  // 첨가물이 그 분류의 식품에 허용되는지. 그 분류와 윗분류에 적힌 것이 모두 허용(Schedule 15 S15—2)
+  function auAdd(D, q, no) {
+    const up = []; for (let n = no; n; n = n.includes('.') ? n.slice(0, n.lastIndexOf('.')) : '') if (D.cls.has(n)) up.push(D.cls.get(n));
+    const out = []; if (up.length && up[0].none) return out;
+    up.forEach((c) => c.r.forEach(([codes, desc, mpl, cond]) => { const g = D.gmp[codes]; if (g ? g.has(q) : codes.split(' ').includes(q)) out.push({no: c.no, mpl, cond, grp: g ? codes : ''}); }));
+    return out;
+  }
+  const auElse = (D, q) => { const l = []; D.cls.forEach((c) => { if (c.r.some(([codes]) => (D.gmp[codes] ? D.gmp[codes].has(q) : codes.split(' ').includes(q)))) l.push(c.no); }); return l; };
+
+  /* 한글 원재료명 나누기 */
+  const AU_CC = '국내|국|외국|수입|한국|미국|호주|캐나다|중국|베트남|태국|인도네시아|인도|말레이시아|러시아|우크라이나|브라질|아르헨티나|파라과이|프랑스|독일|이탈리아|스페인|튀르키예|터키|그리스|뉴질랜드|네덜란드|덴마크|벨기에|폴란드|아일랜드|영국|칠레|페루|멕시코|일본|대만|필리핀|미얀마|파키스탄|이집트|남아프리카공화국|헝가리|루마니아|불가리아|카자흐스탄|원양|유럽연합|EU|기타';
+  const AU_ORG = new RegExp('^(?:[^:：]{1,14}[:：]\\s*)?(?:(?:' + AU_CC + ')(?:산)?\\s*[:：]?\\s*(?:\\d+(?:\\.\\d+)?\\s*%)?\\s*[/·와과및,]*\\s*)+(?:등|산)?$', 'i');
+  const AU_KAL = '밀|대두|우유|유제품|계란|달걀|난류|알류|땅콩|메밀|돼지고기|쇠고기|소고기|닭고기|새우|게|고등어|오징어|조개류|굴|전복|홍합|토마토|복숭아|호두|잣|아황산류|참깨';
+  const AU_HAM = new RegExp('(?:(?:' + AU_KAL + ')(?:\\([^)]*\\))?\\s*[,、·]\\s*)*(?:' + AU_KAL + ')(?:\\([^)]*\\))?\\s*[을를]?\\s*함유', 'g');
+  function auSplit(t) {
+    const out = []; let d = 0, s = '';
+    for (const ch of t) { if (/[([{（〔［｛]/.test(ch)) d++; else if (/[)\]}）〕］｝]/.test(ch)) d = Math.max(0, d - 1); if (d === 0 && /[,，、;]/.test(ch)) { out.push(s); s = ''; } else s += ch; }
+    out.push(s); return out.map((v) => v.trim()).filter(Boolean);
+  }
+  function auParse(text) {
+    let t = String(text || '').slice(0, 6000).replace(/^\s*\[?원재료(?:명)?(?:\s*및\s*함량)?\]?\s*[:：]?/, '').replace(/[※*]?[^\n.]*(?:같은|동일한?)\s*(?:제조\s*)?시설[^\n.]*\.?/g, '').replace(AU_HAM, '');
+    t = /[,，、;]/.test(t) ? t.replace(/\s*\n\s*/g, ' ') : t.replace(/\n+/g, ',');
+    const node = (s) => {
+      const i = s.search(/[([{（〔［｛]/), j = Math.max(...[...')]}）〕］｝'].map((c) => s.lastIndexOf(c))); let pct = null;
+      const num = (v) => v.replace(/(\d+(?:\.\d+)?)\s*(?:%|퍼센트|％)/g, (m, n) => { if (pct == null) pct = Number(n); return ' '; });
+      const head = num(i < 0 ? s : `${s.slice(0, i)} ${j > i ? s.slice(j + 1) : ''}`).replace(/[.。]+$/, '').replace(/\s+/g, ' ').trim();
+      const kids = i < 0 ? [] : auSplit(s.slice(i + 1, j > i ? j : undefined)).filter((v) => { if (/^\s*\d+(?:\.\d+)?\s*[%％]\s*$/.test(v)) { num(v); return false; } if (AU_ORG.test(v.trim())) { if (pct == null && /%/.test(v)) num(v); return false; } return true; }).map(node).filter((v) => v.n);
+      return {n: head, pct, kids};
+    };
+    return auSplit(t).filter((v) => !AU_ORG.test(v)).map(node).filter((v) => v.n && !/^[.\-·]+$/.test(v.n));
+  }
+  /* 사전에서 찾기. 없으면 앞뒤 말(건조, 분말, 추출물…)을 떼고 다시 봄 */
+  const AU_SUF = [[/(?:농축분말|농축액|농축)$/, 'concentrate'], [/(?:추출농축액|추출분말|추출물분말|추출물|추출액|엑기스분말|엑기스)$/, 'extract'], [/(?:퓨레|퓌레)$/, 'puree'], [/페이스트$/, 'paste'], [/(?:플레이크|후레이크)$/, 'flakes'], [/(?:혼합분말|분말|가루|파우더|분태|분)$/, 'powder']];
+  const AU_PRE = [[/^(?:동결건조)/, 'freeze-dried '], [/^(?:건조|말린|건)/, 'dried '], [/^(?:볶은|볶음|구운)/, 'roasted '], [/^(?:절인|절임|염장)/, 'salted '], [/^(?:냉동)/, 'frozen '], [/^(?:유기농)/, 'organic '], [/^(?:국내산|국산|수입산|수입|정제|생|다진|깐)/, '']];
+  function auFind(D, name) {
+    const k = auKey(name), hit = D.by.get(k); if (hit) return hit;
+    const c = /^(?:e|ins|no)?\s*\.?\s*(\d{3,4})\s*([a-f]?)(?:\s*\(?[ivx]+\)?)?$/i.exec(String(name).trim()); if (c && D.code.has(c[1] + c[2].toLowerCase())) return {ko: name, en: '', k: 'a', a: [], q: c[1] + c[2].toLowerCase()};
+    if (D.en.has(k)) return Object.assign({ko: name}, D.en.get(k));
+    for (const [re, w] of AU_SUF) { const b = k.replace(re, ''), h = b !== k && b.length ? D.by.get(b) : null; if (h) return h.k === 'f' && !h.cmp && !new RegExp(`${w}|powder|flour|starch|extract`).test(h.en) ? Object.assign({}, h, {en: `${h.en.replace(/^(shiitake|enoki) mushrooms?$/, '$1 mushroom').replace(/([^s])s$/, '$1')} ${w}`}) : h; }
+    for (const [re, w] of AU_PRE) { const b = k.replace(re, ''); if (b === k || !b) continue; const h = auFind(D, b); if (h && h.k !== '?') return h.k === 'f' && w && !h.en.startsWith(w) ? Object.assign({}, h, {en: w + h.en}) : h; }
+    if (/(?:제제|액|용액)$/.test(k)) { const h = D.by.get(k.replace(/(?:제제|용액|액)$/, '')); if (h) return h; }
+    if (/향(?:분말|료)?$/.test(k) && k.length > 1) return D.by.get('향료');
+    if (/색소$/.test(k)) return {ko: name, en: 'colour', k: 'x', a: [], col: 1, s: 'warn', w: '이 이름의 색소를 찾지 못했습니다. 공급사에 INS 번호를 물어보세요.', ask: 1};
+    return null;
+  }
+  const AU_LAX = {966: 10, 965: 10, 421: 10, 967: 10, 968: 25, 953: 25, 1200: 25, 420: 25};
+  const AU_NA = new Set(['201', '211', '221', '222', '223', '250', '251', '262', '281', '301', '316', '325', '331', '335', '337', '339', '350', '365', '385', '401', '450', '451', '452', '466', '481', '500', '514', '524', '535', '541', '554', '576', '621', '627', '631', '635', '954', '1450']);
+  /* 한 줄의 판정: ok 쓸 수 있음 · warn 확인 필요 · bad 쓸 수 없음. law 는 근거 법령 번호 */
+  function auJudge(D, v, no, vit, up) {
+    const h = v.h, sev = (s, t, law) => ({s, t, law}); if (!h) return sev('warn', '사전에 없는 원료입니다. 영문 이름을 넣고 알레르기 원료를 고르세요.', 'F2015L00392');
+    if (h.k === 'p') return sev('bad', `금지 식물(${h.b})입니다. 한 조각만 들어도 통관되지 않습니다.`, 'F2015L00435');
+    if (h.k === 'x') return sev(h.s || 'bad', h.w || '호주 허용 색소 목록에 없습니다. 2020년에 한국산 젤리가 치자·잇꽃 색소로 떨어졌습니다.', h.l || 'F2015L00439');
+    if (h.k === 'k') return sev('warn', `용도 이름만으로는 확인할 수 없습니다. 제조사에 물질 이름을 물어보고 INS 번호를 넣으세요.${h.w ? ` ${h.w}` : ''}`, 'F2015L00392');
+    if (h.k === 'e') return sev('ok', '효소는 종류를 적지 않고 enzyme 으로만 적어도 됩니다.', 'F2015L00392');
+    if (h.k === 'v') {
+      const food = up && up.h && up.h.flour ? 'Cereal flours' : vit, f = food && D.reg.vit.find((r) => r[0].startsWith(food)), at = f && f[2].find((r) => r[0].startsWith(h.vit));
+      return at ? sev('ok', `${f[1] === 'a normal serving' ? '1회분' : f[1].split(' ')[0] === 'the' ? '마른 면 35 g' : f[1]}에 든 양을 ${at[1]}까지만 강조할 수 있습니다${at[2] ? `. 넣을 수 있는 최대량 ${at[2]}` : ''}.`, 'F2015L00449') : sev('bad', `이 식품에는 영양을 보태는 ${h.ko}을(를) 넣을 수 없습니다. 원료 밀가루에 이미 들어 있던 것이면 밀가루 옆 괄호에 적어 다시 확인하세요.`.replace(/을\(를\)/, /[가-힣]$/.test(h.ko) && (h.ko.charCodeAt(h.ko.length - 1) - 44032) % 28 === 0 ? '를' : '을'), 'F2015L00400');
+    }
+    if (h.k === 'a') {
+      const l = auAdd(D, h.q, no), mg = v.pct != null && !up ? v.pct * 1e4 : null, note = h.w ? ` ${h.w}` : '';
+      if (!l.length) {
+        const oth = auElse(D, h.q);
+        if (h.q === '541' || (up && oth.some((c) => /^0/.test(c)))) return sev('warn', '베이킹파우더 같은 첨가물 제제에 들어 있을 때만 됩니다.', 'F2015L00439');
+        if (up && oth.length) return sev('warn', '완제품에 바로 넣을 수는 없고, 원료에 들어 있다가 넘어온 양까지만 됩니다(1.3.1—3).', 'F2015L00396');
+        return sev('bad', D.cls.get(no) && D.cls.get(no).none ? '밀가루·전분에는 첨가물을 넣을 수 없습니다.' : oth.length ? '이 식품에는 허용되지 않습니다. 기름 같은 원료에 들어 있던 것이면 그 원료 옆 괄호에 적어 다시 확인하세요.' : '호주 허용 첨가물 목록에 없습니다.', 'F2015L00439');
+      }
+      const free = l.find((p) => !p.mpl && !p.cond && p.grp !== 'm'); if (free) return sev('ok', `필요한 만큼 넣을 수 있습니다(GMP).${note}`, 'F2015L00442');
+      const p = l.reduce((a, b) => (b.no.length > a.no.length || (b.no === a.no && b.mpl > a.mpl) ? b : a)), max = p.grp === 'm' ? (/^14|^20\.1/.test(no) ? 70 : 290) : p.mpl, unit = /^14|^20\.1/.test(no) ? 'mg/L' : 'mg/kg';
+      const txt = max ? `${p.grp === 'm' ? '이런 색소를 모두 더해 ' : ''}최대 ${max.toLocaleString('en-US')} ${unit}` : '필요한 만큼(GMP)', cond = p.cond ? ` 조건: ${p.cond}` : '';
+      if (mg != null && max && mg > max) return sev('bad', `${txt}인데 지금 ${Math.round(mg).toLocaleString('en-US')} mg/kg입니다.${cond}`, 'F2015L00439');
+      if (mg != null && max && !cond) return sev('ok', `${txt}. 지금 ${Math.round(mg).toLocaleString('en-US')} mg/kg입니다.${note}`, 'F2015L00439');
+      return sev('warn', `${txt}.${max ? ' 넣은 양을 확인하세요.' : ''}${cond}${note}`, 'F2015L00439');
+    }
+    if (h.cmp && !v.kids.length) return v.pct != null && v.pct < 5 ? sev('ok', '5% 미만이라 알레르기 원료와 작용하는 첨가물만 적어도 됩니다.', 'F2015L00392') : sev('warn', `여러 원료를 섞은 것이라 속 원료도 적어야 합니다. 괄호 안에 넣어 주세요. 예: ${v.n}(원료, 원료)`, 'F2015L00392');
+    return sev(h.s || 'ok', h.nv ? '허가된 신소재 식품입니다. 넣을 수 있는 식품과 조건이 정해져 있습니다.' : h.w || '', h.l ? h.l : h.nv ? 'F2015L00440' : h.r ? 'F2019L01233' : h.b ? 'F2015L00435' : /학명|투존/.test(h.w || '') ? 'F2015L00438' : h.flour ? 'F2015L00439' : /\([a-z]+\)|표시/.test(h.w || '') ? 'F2015L00397' : '');
+  }
+  const AU_NAME = (D, h) => { const l = D.code.get(h.q) || [], n = (h.n || l[0] || '').split(' or ')[0]; return /^[A-Z][^A-Z]*$/.test(n) ? n[0].toLowerCase() + n.slice(1) : n; };
+  /* 원재료 점검 한 번에: opt {food: Schedule 15 분류, num: 번호로 적기, fix: {열쇠: {en, al, q}}} */
+  function auRun(D, text, opt) {
+    const o = Object.assign({food: '20.2', num: true, fix: {}}, opt), vit = (AU_FOOD.find((f) => f[0] === o.food) || [])[1] || '', flat = [];
+    const look = (v) => { const f = o.fix[auKey(v.n)] || {}, h0 = auFind(D, v.n); let h = h0; if (f.q && D.code.has(f.q)) h = {ko: v.n, en: '', k: 'a', a: h0 ? h0.a : [], q: f.q, c: h0 && h0.k === 'k' && h0.en !== 'modified starch' ? h0.en : ''}; else if (!h0 && (f.en || !/[가-힣]/.test(v.n))) { const en = (f.en || v.n).trim(); h = {ko: v.n, en, k: 'f', a: AU_AL.filter((a) => auWord(a).test(en)), s: f.en ? 'ok' : 'warn', w: f.en ? '직접 넣은 영문 이름입니다.' : '사전에 없는 영문 이름이라 적은 그대로 씁니다. 알레르기 원료인지 고르세요.', own: 1}; } return h && f.al ? Object.assign({}, h, {a: [...new Set(h.a.concat(f.al))]}) : h; };
+    const make = (v, up, cls) => {
+      const h = look(v), kh = v.kids.map((c) => ({c, h: look(c)}));
+      // 용도 이름(산도조절제…)이나 혼합제제는 껍데기: 속 원료를 한 단계 올림
+      if (h && (h.k === 'k' || h.k === 'w') && v.kids.length && kh.some((q) => q.h)) return kh.flatMap((q) => make(q.c, up, h.k === 'k' ? h.en : cls));
+      const r = {n: v.n, pct: v.pct, h: h && h.k === 'w' ? null : h, wrap: h && h.k === 'w', cls: '', src: [], kids: [], up: up || null, id: flat.length}; flat.push(r);
+      const role = kh.find((q) => q.h && q.h.k === 'k'), rest = kh.filter((q) => !(q.h && q.h.k === 'k' && h && (h.k === 'a' || h.k === 'x'))); if (h && h.k === 'a') r.cls = (role && role.h.en !== 'modified starch' && role.h.en) || cls || h.c || auUse(D, h.q);
+      const own = h && h.k === 'f' && !h.cmp ? h.en.toLowerCase() : '';
+      const same = (q) => q.h && q.h.k === 'f' && !q.c.kids.length && new RegExp(`\\b${q.h.en.toLowerCase().replace(/s$/, '').replace(/[^a-z -]/g, '')}\\b`).test(own);
+      if (own && rest.every((q) => same(q) || (q.h && q.h.k === 'v'))) for (let i = rest.length - 1; i >= 0; i--) if (same(rest[i])) rest.splice(i, 1); // 밀가루(밀) 처럼 같은 말
+      const solo = h && !h.cmp && rest.length === 1 && rest[0].h && rest[0].h.k === 'f' && !rest[0].c.kids.length;
+      if (solo || (h && h.k !== 'f' && h.k !== 'p')) r.src = rest.flatMap((q) => (q.h ? q.h.a : [])); else r.kids = rest.flatMap((q) => make(q.c, r, ''));
+      r.a = h ? [...new Set((h.cmp && r.kids.length ? [] : h.a).concat(r.src))] : [];
+      return [r];
+    };
+    let top = auParse(text).flatMap((v) => make(v, null, '')); const all = top.length > 1 && top.every((r) => r.pct != null);
+    if (all) top = top.map((r, i) => [r, i]).sort((a, b) => b[0].pct - a[0].pct || a[1] - b[1]).map((r) => r[0]);
+    const list = []; const walk = (l, d) => l.forEach((r) => { r.d = d; Object.assign(r, auJudge(D, Object.assign({}, r), o.food, vit, r.up)); if (r.wrap) { r.s = 'warn'; r.t = '혼합제제는 속 물질을 하나씩 적어야 합니다. 괄호 안에 넣어 주세요.'; } list.push(r); walk(r.kids, d + 1); }); walk(top, 0);
+    // 영문 원재료명: [글자, 종류] 0 보통 1 굵게 2 채워야 할 칸 3 쓸 수 없는 원료
+    const seg = [], put = (t, k) => { const p = seg[seg.length - 1]; if (p && p[1] === (k || 0)) p[0] += t; else seg.push([t, k || 0]); }, seen = [];
+    const mark = (a) => { if (!seen.includes(a)) seen.push(a); };
+    const bold = (en, al, st) => { let s = en; const miss = []; const hits = []; al.forEach((a) => { mark(a); const m = auWord(a).exec(en); if (m) hits.push([m.index, m[0]]); else miss.push(a); }); hits.sort((a, b) => a[0] - b[0]); let at = 0; hits.forEach(([i, w]) => { if (i < at) return; put(s.slice(at, i), st); put(w, 1); at = i + w.length; }); put(s.slice(at), st); return miss; };
+    const names = (l) => { l.forEach((a, i) => { if (i) put(', '); put(a, 1); }); };
+    const write = (l) => {
+      for (let i = 0; i < l.length; i++) {
+        const r = l[i], h = r.h; if (i) put(', '); const st = r.s === 'bad' ? 3 : 0;
+        if (!h) { put(`[${r.n}: ${r.wrap ? 'ingredients' : 'English name'}?]`, 2); if (r.kids.length) { put(' ('); write(r.kids); put(')'); } continue; }
+        const group = h.k === 'a' || h.k === 'v', cls = (q) => (q.h ? (q.h.k === 'a' ? q.cls : q.h.k === 'v' ? (/^vitamin|^(thiamin|riboflavin|niacin|folic)/.test(q.h.en) ? 'vitamin' : 'mineral') : '') : '');
+        if (group) {
+          let j = i; while (j + 1 < l.length && l[j + 1].h && (l[j + 1].h.k === 'a' || l[j + 1].h.k === 'v') && cls(l[j + 1]) === cls(r)) j++;
+          const g = l.slice(i, j + 1); put(`${cls(r)}${j > i ? 's' : ''} (`);
+          g.forEach((q, n) => { if (n) put(', '); put(q.h.k === 'v' ? q.h.en : o.num ? q.h.q : AU_NAME(D, q.h), q.s === 'bad' ? 3 : 0); if (q.a.length) { q.a.forEach(mark); put(' from '); names(q.a); } }); put(')'); i = j; continue;
+        }
+        if (h.k === 'k' || h.ask) { put(`${h.ask ? 'colour' : h.en} (`); put('INS number?', 2); put(')'); continue; }
+        const deep = (q) => q.kids.flatMap((c) => c.a.concat(deep(c))), sub = r.kids.length ? deep(r) : []; const miss = bold(h.en || r.n, r.kids.length ? [...new Set(r.a.concat(sub))].filter((a) => auWord(a).test(h.en)) : r.a, st), pc = r.pct != null && !all && r.d === 0 ? `${r.pct}%` : '';
+        if (r.kids.length || miss.length || pc) { put(' ('); if (pc) put(pc + (r.kids.length || miss.length ? ', ' : '')); if (r.kids.length) write(r.kids); else names(miss); put(')'); }
+      }
+    };
+    write(top);
+    const sum = []; seen.forEach((a) => (AU_SUM[a] || [a]).forEach((n) => { if (!sum.includes(n)) sum.push(n); }));
+    const adv = [...new Set(list.map((r) => r.h && r.h.adv).filter(Boolean))], lax = list.filter((r) => r.h && r.h.k === 'a' && AU_LAX[r.h.q] && !(r.pct != null && !r.up && r.pct < AU_LAX[r.h.q]));
+    return {top, list, seg: seg.filter((s) => s[0]), sum, adv, lax: lax.map((r) => ({n: r.n, min: AU_LAX[r.h.q], sure: r.pct != null && !r.up})), all, n: {bad: list.filter((r) => r.s === 'bad').length, warn: list.filter((r) => r.s === 'warn').length, ok: list.filter((r) => r.s === 'ok').length},
+      has: {al: seen, sug: list.some((r) => r.h && r.h.sug), salt: list.some((r) => r.h && (r.h.salt || (r.h.k === 'a' && AU_NA.has(r.h.q)))), open: list.some((r) => !r.h || r.h.k === 'k' || r.h.ask)}, risk: auRiskOf(list, top), bio: list.filter((r) => r.h && r.h.bio).map((r) => r.n)};
+  }
+  // 집중 검사 품목에 드는 원료. on: 지금 제품에도 해당(섞여도 걸리는 품목이거나, 그 원료만 보내거나, 30%를 넘을 때)
+  function auRiskOf(list, top) {
+    const m = new Map(); list.forEach((r) => { let k = r.h && (r.h.k === 'p' ? '21' : r.h.r); if (!k) return; const more = top.length > 1 && !r.up && r.pct > 30; if (more && k === '9') k = '10'; if (more && k === '14') k = '15'; const q = m.get(k) || {k, n: [], on: false}; if (!q.n.includes(r.n)) q.n.push(r.n); q.on = q.on || !!AU_RISK[k][1] || top.length === 1 || (more && ['10', '15'].includes(k)); m.set(k, q); });
+    return [...m.values()];
+  }
+  const auText = (r) => `Ingredients: ${r.seg.map((s) => s[0]).join('')}.${r.sum.length ? `\n\nContains ${r.sum.join(', ')}.` : ''}`;
+
+  /* ---------- 영양 강조 문구 (Schedule 4, S4—3) ----------
+     u: 100g(mL)당 [열량 kJ, 단백질, 지방, 포화지방, 탄수화물, 당류, 나트륨 mg], fib: 100g당 식이섬유, serve: 1회분 g, liq: 액체, has: auRun 의 has(없으면 원재료를 모름) */
+  function auClaims(q) {
+    const [kj, pro, fat, sat, , sug, na] = q.u, L = q.liq ? 1 : 0, per = q.liq ? '100mL당' : '100g당', f1 = (n) => String(Math.round(n * 10) / 10), sv = q.serve > 0 ? q.serve / 100 : null, out = [], h = q.has;
+    const max = (k, ko, en, v, lim, unit, extra) => { const st = v <= lim ? (extra && extra.st) || 'ok' : 'no'; out.push({k, ko, en, v, lim, unit, dir: 'max', st, base: per, why: st === 'no' ? '' : (extra && extra.why) || ''}); return st; };
+    const min = (k, ko, en, v, lim, unit) => out.push({k, ko, en, v, lim, unit, dir: 'min', base: '1회분에', st: v == null ? 'chk' : v >= lim ? 'ok' : 'no', why: v == null ? (k.startsWith('fib') && q.fib == null ? '식이섬유 값을 넣으면 확인됩니다.' : '1회분 무게를 넣으면 확인됩니다.') : k.startsWith('fib') && v >= lim ? '식이섬유를 강조하면 영양정보표에도 그 값을 적습니다.' : ''});
+    max('fat', '저지방', 'Low fat', fat, [3, 1.5][L], 'g'); max('fatx', '무지방 비율', `${Math.floor(100 - fat)}% fat free`, fat, [3, 1.5][L], 'g');
+    max('sat', '저포화지방', 'Low saturated fat', sat, [1.5, 0.75][L], 'g', {st: 'chk', why: '트랜스지방까지 더한 값이 기준 안이어야 합니다. 시험성적서를 확인하세요.'});
+    max('sug', '저당', 'Low sugar', sug, [5, 2.5][L], 'g');
+    out.push({k: 'sug0', ko: '설탕 넣지 않음', en: 'No added sugar', v: h && h.sug ? null : sug, lim: h && h.sug ? null : [10, 7.5][L], unit: 'g', dir: 'max', base: per, st: sug > [10, 7.5][L] || (h && h.sug) ? 'no' : 'chk', why: h && h.sug ? '원재료에 당류가 있습니다.' : sug > [10, 7.5][L] ? '' : h ? '공정에서 당을 만들지 않았는지 확인하세요.' : '원재료 점검을 먼저 하면 당류를 넣었는지 확인됩니다.'});
+    max('na', '저염', 'Low salt', na, 120, 'mg');
+    out.push({k: 'na0', ko: '소금 넣지 않음', en: 'No added salt', st: h && h.salt ? 'no' : 'chk', why: h && h.salt ? '원재료에 소금이나 나트륨 첨가물이 있습니다.' : h ? '속 원료에도 나트륨을 넣지 않았는지 확인하세요.' : '원재료 점검을 먼저 하면 확인됩니다.'});
+    max('kj', '저열량', 'Low energy', kj, [170, 80][L], 'kJ');
+    min('pro', '단백질 함유', 'Source of protein', sv ? pro * sv : null, 5, 'g'); min('pro2', '단백질 풍부', 'Good source of protein', sv ? pro * sv : null, 10, 'g');
+    const fb = sv && q.fib != null ? q.fib * sv : null; min('fib', '식이섬유 함유', 'Source of fibre', fb, 2, 'g'); if (fb != null) { min('fib2', '식이섬유 풍부', 'Good source of fibre', fb, 4, 'g'); min('fib3', '식이섬유 매우 풍부', 'Excellent source of fibre', fb, 7, 'g'); }
+    const gl = h && h.al.filter((a) => ['wheat', 'barley', 'oats', 'rye'].includes(a)); out.push({k: 'glu', ko: '글루텐 없음', en: 'Gluten free', st: gl && gl.length ? 'no' : 'chk', why: gl && gl.length ? `원재료에 ${gl.map((a) => ({wheat: '밀', barley: '보리', oats: '귀리', rye: '호밀'})[a]).join('·')}이(가) 있습니다.`.replace(/([가-힣])이\(가\)/, (m, c) => c + ((c.charCodeAt(0) - 44032) % 28 ? '이' : '가')) : '글루텐이 검출되지 않았다는 시험성적서가 있어야 합니다. 귀리도 안 됩니다.'});
+    out.forEach((c) => { if (c.v != null) c.t = c.unit === 'g' ? f1(c.v) : String(Math.round(c.v)); });
+    return out;
+  }
+  const auReduce = (ref, v) => (ref > 0 && v >= 0 ? {p: Math.round((1000 * (ref - v)) / ref) / 10, ok: v <= ref * 0.75 + 1e-9} : null);
+  const auOver = (v, list) => list.reduce((n, t) => n + (v > t ? 1 : 0), 0), auProP = (v, n) => { let p = 0; [1.6, 3.2, 4.8, 6.4, 8, 9.6, 11.6, 13.9, 16.7, 20, 24, 28.9, 34.7, 41.6, 50].slice(0, n).forEach((t, i) => { if (i === 1 ? v >= t : v > t) p = i + 1; }); return p; };
+  const AU_FIB = [0.9, 1.9, 2.8, 3.7, 4.7, 5.4, 6.3, 7.3, 8.4, 9.7, 11.2, 13, 15, 17.3, 20], auStep = (a, d, n) => Array.from({length: n}, (_, i) => Math.round((a + d * i) * 10) / 10);
+  // 건강 효과 문구의 기준 점수(Schedule 5). c: 1 음료 · 2 그 밖 · 3 치즈·기름. 과일·채소는 말리지 않은 것 기준
+  function auNpsc(q, c) {
+    const [kj, pro, , sat, , sug, na] = q.u, b = auOver(kj, auStep(335, 335, c === 3 ? 11 : 10)) + auOver(sat, auStep(1, 1, c === 3 ? 30 : 10)) + auOver(sug, [5, 9, 13.5, 18, 22.5, 27, 31, 36, 40, 45]) + auOver(na, auStep(90, 90, c === 3 ? 30 : 10)), fv = q.fv || 0, v = fv >= 100 ? 8 : fv > 80 ? 5 : fv > 60 ? 2 : fv > 40 ? 1 : 0;
+    const p = b >= 13 && v < 5 ? 0 : auProP(pro, 5), f = c === 1 ? 0 : auOver(q.fib || 0, AU_FIB.slice(0, 5)), lim = [0, 1, 4, 28][c]; return {score: b - v - p - f, lim, ok: b - v - p - f < lim};
+  }
+  /* ---------- 건강별점 (P1067 2차 의견수렴안 Attachment A, Schedule 30) ----------
+     표 2: 유제품 음료(1D)·일반(2)·유제품(2D), 표 3: 기름(3)·치즈(3D), 표 1: 음료·젤리·빙과(1) */
+  const AU_HSR = {
+    T: {
+      1: {kj: [-1, 31, 61, 91, 121, 151, 181, 211, 241, 271], sug: [0.1, 1.6, 3.1, 4.6, 6.1, 7.6, 9.1, 10.6, 12.1, 13.6]},
+      2: {kj: auStep(335, 335, 11), sat: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11.2, 12.5, 13.9, 15.5, 17.3, 19.3, 21.6, 24.1, 26.9, 30, 33.5, 37.4, 41.7, 46.6, 52, 58, 64.7, 72.3, 80.6, 90], sug: [5, 8.9, 12.8, 16.8, 20.7, 24.6, 28.5, 32.4, 36.3, 40.3, 44.2, 48.1, 52, 55.9, 59.8, 63.8, 67.7, 71.6, 75.5, 79.4, 83.3, 87.3, 91.2, 95.1, 99], na: auStep(90, 90, 30)},
+      3: {kj: auStep(335, 335, 11), sat: auStep(1, 1, 30), sug: [5, 9, 13.5, 18, 22.5, 27, 31, 36, 40, 45], na: auStep(90, 90, 30)}
+    },
+    C: {1: [1, 'V'], '1D': [2, 'P'], 2: [2, 'VPF'], '2D': [2, 'PF'], 3: [3, 'VPF'], '3D': [3, 'PF']},
+    // 별 5, 4.5 … 1 의 가장 높은 점수(그보다 높으면 0.5). null 은 그 별이 없음
+    S: {1: [null, null, 0, 1, 3, 5, 7, 9, 11], '1D': [-2, -1, 0, 1, 2, 3, 4, 5, 6], 2: [-11, -7, -2, 2, 6, 11, 15, 20, 24], '2D': [-2, 0, 2, 3, 5, 7, 8, 10, 12], 3: [13, 16, 20, 23, 27, 30, 34, 37, 41], '3D': [24, 26, 28, 30, 31, 33, 35, 37, 39]}
+  };
+  const auV = (fv, c) => (String(c) === '1' ? [25, 33, 41, 49, 57, 65, 73, 81, 89, 96].filter((t) => fv >= t).length : auOver(fv, [40, 60, 67, 75, 80, 90, 95]) + (fv >= 100 ? 1 : 0));
+  // q: {kj, sat, sug, na, pro, fib, fv} 100g(mL)당
+  function auHsr(q, c) {
+    const [t, use] = AU_HSR.C[c], T = AU_HSR.T[t], pt = {}; let b = 0; Object.keys(T).forEach((k) => { pt[k] = auOver(q[k] || 0, T[k]); b += pt[k]; });
+    const v = use.includes('V') ? auV(q.fv || 0, c) : 0, blk = b >= 13 && v < 5, p0 = use.includes('P') ? auProP(q.pro || 0, 15) : 0, p = blk ? 0 : p0, f = use.includes('F') ? auOver(q.fib || 0, AU_FIB) : 0, n = b - v - p - f, i = AU_HSR.S[c].findIndex((m) => m != null && n <= m);
+    return {pt, b, v, p, p0, blk: blk && p0 > 0, f, n, star: i < 0 ? 0.5 : 5 - i / 2};
+  }
+  // 한 가지만 바꿔 별을 0.5 올리려면
+  function auHsrUp(q, c) {
+    const now = auHsr(q, c), T = AU_HSR.T[AU_HSR.C[c][0]], use = AU_HSR.C[c][1], out = []; if (now.star >= 5) return out;
+    Object.keys(T).forEach((k) => { for (let p = now.pt[k] - 1; p >= 0; p--) { const to = T[k][p]; if (to < 0) break; const r = auHsr(Object.assign({}, q, {[k]: to}), c); if (r.star > now.star) { out.push({k, dir: 'down', to, from: q[k] || 0, star: r.star}); break; } } });
+    if (use.includes('F')) for (const t of AU_FIB) { if (t < (q.fib || 0)) continue; const r = auHsr(Object.assign({}, q, {fib: t + 0.1}), c); if (r.star > now.star) { out.push({k: 'fib', dir: 'up', to: Math.round((t + 0.1) * 10) / 10, from: q.fib || 0, star: r.star}); break; } }
+    if (use.includes('V')) for (const t of (String(c) === '1' ? [25, 33, 41, 49, 57, 65, 73, 81, 89, 96] : [41, 61, 68, 76, 81, 91, 96, 100])) { if (t <= (q.fv || 0)) continue; const r = auHsr(Object.assign({}, q, {fv: t}), c); if (r.star > now.star) { out.push({k: 'fv', dir: 'up', to: t, from: q.fv || 0, star: r.star}); break; } }
+    return out;
+  }
+  // 용량 글자의 가장 낮은 높이(mm). 포장에서 가장 긴 변(mm)으로 정함(4.12)
+  const AU_CHAR = [[120, 2], [230, 2.5], [360, 3.3], [Infinity, 4.8]], auChar = (mm) => (mm > 0 ? AU_CHAR.find((r) => mm <= r[0])[1] : 0);
+  // 위험 식품(집중 검사). 원문은 au-reg.json 의 risk. [우리말, 섞인 제품에도 걸리는지, 증명서(g 정부 · s 안전관리 인증), 한국에서 자주 보내는 식품]
+  const AU_RISK = {1: ['쇠고기와 쇠고기 제품', 1, 'g', 1], 2: ['바로 먹는 생햄·생소시지·말린 고기', 0, 'g'], 3: ['바로 먹는 익힌 고기 가공품', 0], 4: ['바로 먹는 익힌 닭고기·가금류', 0], 5: ['가금류 파테·간 요리', 0], 6: ['리스테리아가 자랄 수 있는 치즈', 0], 7: ['생우유 치즈', 0, 'g'], 8: ['바로 먹는 익힌 새우·게', 0], 9: ['고등어·참치·멸치·정어리·꽁치류', 0, '', 1], 10: ['그 생선이 30% 넘게 든 제품', 0, '', 1], 11: ['바로 먹는 생선', 0], 12: ['굴·홍합·바지락·꼬막 같은 조개', 1, 'g', 1], 13: ['다시마·미역·톳 같은 갈조류', 0, '', 1], 14: ['땅콩·피스타치오와 그 제품', 0, '', 1], 15: ['땅콩·피스타치오가 30% 넘게 든 식품', 0], 16: ['바로 먹는 참깨·참깨 제품', 0, '', 1], 17: ['바로 먹는 생·냉동 베리', 0, 's'], '17A': ['바로 먹는 말린 베리', 0], 18: ['바로 먹는 생·냉동 석류알', 0, 's'], '18A': ['바로 먹는 말린 석류알', 0], 19: ['말린 파프리카', 0, '', 1], 20: ['말린 후추', 0, '', 1], 21: ['금지 식물·버섯 (고사리 등)', 1, '', 1], 22: ['바로 먹는 카사바칩', 0], 23: ['모유와 모유 제품', 0, 'g'], 24: ['카페인 함량이 높은 식품', 0], 25: ['카바', 0], 26: ['생 팽이버섯', 0, '', 1]};
+  /* 호주 식품 규제 끝 */
+
   const api = {
-    NIP, nipCalc, nipOwn, nipFmt, npcBackup, nipLabel, labelSvg, labelPdf, GOV, GOV_F, govNums, govSteps, govText, govLabel, ORIGIN, originForms, originPct, originBar, originText, originLabel, originGov, ORIGIN_GOV, IF_G, IF_STD, IF_CAT, ifParse, ifCat, ifKo, ifYm, ifRows, ifMerge, ifPick, labelRev, labelState, labelAllergens, labelFda, labelFsa,
+    NIP, nipCalc, nipOwn, nipFmt, npcBackup, nipLabel, labelSvg, labelPdf, GOV, GOV_F, govNums, govSteps, govText, govLabel, ORIGIN, originForms, originPct, originBar, originText, originLabel, originGov, ORIGIN_GOV, IF_G, IF_STD, IF_CAT, ifParse, ifCat, ifKo, ifYm, ifRows, ifMerge, ifPick, AU_FOOD, AU_RISK, AU_HSR, AU_CHAR, AU_AL, auKey, auIndex, auAdd, auParse, auFind, auRun, auText, auClaims, auReduce, auNpsc, auHsr, auHsrUp, auChar, labelRev, labelState, labelAllergens, labelFda, labelFsa,
     BOXES, PALLETS, PL_GAP, PL_TOP, PL_LCL, packFloor, loadOne, palStack, palMost, palOne, loadPlan, ceil4, PRICE_HOME, priceQuote,
     SALES, SALES_BY, PHASES, ACTIONS, ACTION_BY, PRODUCTS, PRODUCT_BY, PERSON, MAIL, LI, MANAGED, MANUAL_CHECKS, COLD_MAIL, REPLY_SALES,
     PRIORITY, PRIORITY_BY, STAGES, isValid, isUnv, priorityOf, stagesOf, addrKey, applyGmail, fuPick,
