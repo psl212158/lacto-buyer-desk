@@ -1964,16 +1964,17 @@
       2: {kj: auStep(335, 335, 11), sat: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11.2, 12.5, 13.9, 15.5, 17.3, 19.3, 21.6, 24.1, 26.9, 30, 33.5, 37.4, 41.7, 46.6, 52, 58, 64.7, 72.3, 80.6, 90], sug: [5, 8.9, 12.8, 16.8, 20.7, 24.6, 28.5, 32.4, 36.3, 40.3, 44.2, 48.1, 52, 55.9, 59.8, 63.8, 67.7, 71.6, 75.5, 79.4, 83.3, 87.3, 91.2, 95.1, 99], na: auStep(90, 90, 30)},
       3: {kj: auStep(335, 335, 11), sat: auStep(1, 1, 30), sug: [5, 9, 13.5, 18, 22.5, 27, 31, 36, 40, 45], na: auStep(90, 90, 30)}
     },
-    C: {1: [1, 'V'], '1D': [2, 'P'], 2: [2, 'VPF'], '2D': [2, 'PF'], 3: [3, 'VPF'], '3D': [3, 'PF']},
+    // [점수표, 지금 제도에서 빼 주는 것, 의무화 초안에서 빼 주는 것]. 지금 제도의 공식 계산기는 유제품에도 과일·채소 점수를 줌
+    C: {1: [1, 'V', 'V'], '1D': [2, 'VP', 'P'], 2: [2, 'VPF', 'VPF'], '2D': [2, 'VPF', 'PF'], 3: [3, 'VPF', 'VPF'], '3D': [3, 'VPF', 'PF']},
     // 별 5, 4.5 … 1 의 가장 높은 점수(그보다 높으면 0.5). null 은 그 별이 없음
     S: {1: [null, null, 0, 1, 3, 5, 7, 9, 11], '1D': [-2, -1, 0, 1, 2, 3, 4, 5, 6], 2: [-11, -7, -2, 2, 6, 11, 15, 20, 24], '2D': [-2, 0, 2, 3, 5, 7, 8, 10, 12], 3: [13, 16, 20, 23, 27, 30, 34, 37, 41], '3D': [24, 26, 28, 30, 31, 33, 35, 37, 39]}
   };
   const auV = (fv, c) => (String(c) === '1' ? [25, 33, 41, 49, 57, 65, 73, 81, 89, 96].filter((t) => fv >= t).length : auOver(fv, [40, 60, 67, 75, 80, 90, 95]) + (fv >= 100 ? 1 : 0));
-  // 지금 제도의 과일·채소 점수. 말리거나 농축한 것만 있으면 첫째 칸, 섞였으면 합쳐서 둘째 칸
-  const auVnow = (fv, fc, c) => (String(c) === '1' || !fc ? auV(fv + fc, c) : !fv ? [25, 43, 52, 63, 67, 80, 90, 100].filter((t) => fc >= t).length : auV(auMix(fv, fc), c));
+  // 지금 제도의 과일·채소 점수(공식 엑셀 4.2판과 같게). 말리거나 농축한 것만 있으면 첫째 칸, 섞였으면 합쳐서 둘째 칸. 100% 대신 99.5% 부터 만점. 음료는 말린 것을 따로 보지 않음
+  const auVnow = (fv, fc, c) => (String(c) === '1' ? auV(fv, c) : fc && !fv ? [25, 43, 52, 63, 67, 80, 90, 99.5].filter((t) => fc >= t).length : auOver(Math.round(auMix(fv, fc) * 100) / 100, [40, 60, 67, 75, 80, 90, 95, 99.5]));
   // q: {kj, sat, sug, na, pro, fib, fv, fc} 100g(mL)당. draft: 의무화 초안의 셈
   function auHsr(q, c, draft) {
-    const [t, use] = AU_HSR.C[c], T = AU_HSR.T[t], pt = {}; let b = 0; Object.keys(T).forEach((k) => { pt[k] = auOver(q[k] || 0, T[k]); b += pt[k]; });
+    const [t, u0, u1] = AU_HSR.C[c], use = draft ? u1 : u0, T = AU_HSR.T[t], pt = {}; let b = 0; Object.keys(T).forEach((k) => { pt[k] = auOver(q[k] || 0, T[k]); b += pt[k]; });
     const v = !use.includes('V') ? 0 : draft ? auV(Math.min(100, (q.fv || 0) + (q.fc || 0)), c) : auVnow(q.fv || 0, q.fc || 0, c), blk = b >= 13 && v < 5, p0 = use.includes('P') ? auProP(q.pro || 0, 15) : 0, p = blk ? 0 : p0, f = use.includes('F') ? auOver(q.fib || 0, AU_FIB) : 0, n = b - v - p - f, i = AU_HSR.S[c].findIndex((m) => m != null && n <= m);
     return {pt, b, v, p, p0, blk: blk && p0 > 0, f, n, star: i < 0 ? 0.5 : 5 - i / 2};
   }
@@ -1985,10 +1986,12 @@
     if (use.includes('V') && !q.fc) for (const t of (String(c) === '1' ? [25, 33, 41, 49, 57, 65, 73, 81, 89, 96] : [41, 61, 68, 76, 81, 91, 96, 100])) { if (t <= (q.fv || 0)) continue; const r = auHsr(Object.assign({}, q, {fv: t}), c); if (r.star > now.star) { out.push({k: 'fv', dir: 'up', to: t, from: q.fv || 0, star: r.star}); break; } }
     return out;
   }
-  /* 공식 계산기로 넘길 값: 공식 안내에 적힌 순서(기본 네 가지 → 빼 주는 네 가지). 빈 칸이 없어야 해서 모르는 값은 0 */
+  // 공식 계산기에 넣는 자릿수(엑셀 4.2판의 칸 설명): 열량·나트륨은 정수, 나머지는 소수 첫째 자리
+  const auSig0 = (q) => { const o = {}; ['kj', 'na'].forEach((k) => { o[k] = Math.round(q[k] || 0); }); ['sat', 'sug', 'fib', 'pro', 'fc', 'fv'].forEach((k) => { o[k] = Math.round((q[k] || 0) * 10) / 10; }); return o; };
+  /* 공식 계산기로 넘길 값: 공식 엑셀의 칸 이름과 순서. 빈 칸이 없어야 해서 모르는 값은 0 */
   function auHand(q, liq) {
-    const u = liq ? '100 mL' : '100 g', n = (v) => String(Math.round((v || 0) * 100) / 100);
-    return [['kj', 'Energy', 'kJ/' + u], ['sat', 'Saturated fat', 'g/' + u], ['sug', 'Total sugars', 'g/' + u], ['na', 'Sodium', 'mg/' + u], ['fib', 'Fibre', 'g/' + u], ['pro', 'Protein', 'g/' + u], ['fv', 'Non-concentrated FVNL', '%'], ['fc', 'Concentrated fruit or vegetables', '%']].map(([k, en, unit]) => ({k, en, u: unit, t: n(q[k])}));
+    const u = liq ? '100 mL' : '100 g', v = auSig0(q);
+    return [['kj', 'Energy', 'kJ/' + u], ['sat', 'Saturated Fat', 'g/' + u], ['sug', 'Total Sugars', 'g/' + u], ['na', 'Sodium', 'mg/' + u], ['fib', 'Fibre', 'g/' + u], ['pro', 'Protein', 'g/' + u], ['fc', 'Concentrated Fruit and Vegetable', '%'], ['fv', 'FVNL', '%']].map(([k, en, unit]) => ({k, en, u: unit, t: String(v[k])}));
   }
   // 용량 글자의 가장 낮은 높이(mm). 포장에서 가장 긴 변(mm)으로 정함(4.12)
   const AU_CHAR = [[120, 2], [230, 2.5], [360, 3.3], [Infinity, 4.8]], auChar = (mm) => (mm > 0 ? AU_CHAR.find((r) => mm <= r[0])[1] : 0);
@@ -1996,8 +1999,117 @@
   const AU_RISK = {1: ['쇠고기와 쇠고기 제품', 1, 'g', 1], 2: ['바로 먹는 생햄·생소시지·말린 고기', 0, 'g'], 3: ['바로 먹는 익힌 고기 가공품', 0], 4: ['바로 먹는 익힌 닭고기·가금류', 0], 5: ['가금류 파테·간 요리', 0], 6: ['리스테리아가 자랄 수 있는 치즈', 0], 7: ['생우유 치즈', 0, 'g'], 8: ['바로 먹는 익힌 새우·게', 0], 9: ['고등어·참치·멸치·정어리·꽁치류', 0, '', 1], 10: ['그 생선이 30% 넘게 든 제품', 0, '', 1], 11: ['바로 먹는 생선', 0], 12: ['굴·홍합·바지락·꼬막 같은 조개', 1, 'g', 1], 13: ['다시마·미역·톳 같은 갈조류', 0, '', 1], 14: ['땅콩·피스타치오와 그 제품', 0, '', 1], 15: ['땅콩·피스타치오가 30% 넘게 든 식품', 0], 16: ['바로 먹는 참깨·참깨 제품', 0, '', 1], 17: ['바로 먹는 생·냉동 베리', 0, 's'], '17A': ['바로 먹는 말린 베리', 0], 18: ['바로 먹는 생·냉동 석류알', 0, 's'], '18A': ['바로 먹는 말린 석류알', 0], 19: ['말린 파프리카', 0, '', 1], 20: ['말린 후추', 0, '', 1], 21: ['금지 식물·버섯 (고사리 등)', 1, '', 1], 22: ['바로 먹는 카사바칩', 0], 23: ['모유와 모유 제품', 0, 'g'], 24: ['카페인 함량이 높은 식품', 0], 25: ['카바', 0], 26: ['생 팽이버섯', 0, '', 1]};
   /* 호주 식품 규제 끝 */
 
+  /* ---------- 공식 건강별점 엑셀 계산기 (HSR Calculator .xlsm) ----------
+     사용자가 정부 사이트에서 받은 파일을 브라우저 안에서 열어, 그 파일에 적힌 계산식과 표를 그대로 돌림(4.2판의 구조로 만듦). 매크로는 읽지 않음.
+     xlOpen(파일) → 책, hsrBook(책) → 칸 자리, hsrRun(자리, 값, 구분) → 공식 결과, hsrFill(…) → 값을 채운 공식 파일.
+     파일은 약관에 동의한 사람만 쓰는 것이라 저장소와 공개 사이트에 넣지 않음 */
+  const XL_CRC = Array.from({length: 256}, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+  const xlCrc = (b) => { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = XL_CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const xlPipe = async (b, S) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(S)).arrayBuffer());
+  async function xlOpen(buf) {
+    const b = buf instanceof Uint8Array ? buf : new Uint8Array(buf), v = new DataView(b.buffer, b.byteOffset, b.byteLength), bad = () => { throw new Error('엑셀 파일이 아닙니다'); };
+    let e = b.length - 22; while (e >= 0 && e > b.length - 66000 && v.getUint32(e, true) !== 0x06054b50) e--; if (e < 0 || v.getUint32(e, true) !== 0x06054b50) bad();
+    const list = [], dec = new TextDecoder(); let p = v.getUint32(e + 16, true), sum = 0;
+    for (let n = v.getUint16(e + 10, true); n > 0; n--) {
+      if (p + 46 > b.length || v.getUint32(p, true) !== 0x02014b50) bad(); const nl = v.getUint16(p + 28, true), xl = v.getUint16(p + 30, true), cl = v.getUint16(p + 32, true), lo = v.getUint32(p + 42, true), cs = v.getUint32(p + 20, true), us = v.getUint32(p + 24, true), at = lo + 30 + v.getUint16(lo + 26, true) + v.getUint16(lo + 28, true);
+      sum += us; if (sum > 2e8 || at + cs > b.length) bad(); list.push({name: dec.decode(b.subarray(p + 46, p + 46 + nl)), m: v.getUint16(p + 10, true), t: v.getUint32(p + 12, true), crc: v.getUint32(p + 16, true), us, raw: b.subarray(at, at + cs)}); p += 46 + nl + xl + cl;
+    }
+    const get = async (name) => { const f = list.find((q) => q.name === name); if (!f || (f.m !== 0 && f.m !== 8)) bad(); return dec.decode(f.m ? await xlPipe(f.raw, new DecompressionStream('deflate-raw')) : f.raw); };
+    return {list, get};
+  }
+  // 바꾼 파일만 새로 압축하고 나머지는 받은 바이트 그대로
+  async function xlSave(book, put) {
+    const enc = new TextEncoder(), part = [], dir = []; let at = 0;
+    for (const f of book.list) {
+      let q = f; if (put[f.name] != null) { const d = enc.encode(put[f.name]); q = {name: f.name, m: 8, t: f.t, crc: xlCrc(d), us: d.length, raw: await xlPipe(d, new CompressionStream('deflate-raw'))}; }
+      const n = enc.encode(q.name), h = new Uint8Array(30 + n.length), v = new DataView(h.buffer), c = new Uint8Array(46 + n.length), w = new DataView(c.buffer);
+      v.setUint32(0, 0x04034b50, true); v.setUint16(4, 20, true); v.setUint16(6, 2048, true); v.setUint16(8, q.m, true); v.setUint32(10, q.t, true); v.setUint32(14, q.crc, true); v.setUint32(18, q.raw.length, true); v.setUint32(22, q.us, true); v.setUint16(26, n.length, true); h.set(n, 30);
+      w.setUint32(0, 0x02014b50, true); w.setUint16(4, 20, true); w.setUint16(6, 20, true); c.set(h.subarray(6, 28), 8); w.setUint16(30, 0, true); w.setUint32(42, at, true); c.set(n, 46);
+      part.push(h, q.raw); dir.push(c); at += h.length + q.raw.length;
+    }
+    const e = new Uint8Array(22), v = new DataView(e.buffer), ds = dir.reduce((a, c) => a + c.length, 0); v.setUint32(0, 0x06054b50, true); v.setUint16(8, dir.length, true); v.setUint16(10, dir.length, true); v.setUint32(12, ds, true); v.setUint32(16, at, true);
+    const out = new Uint8Array(at + ds + 22); let o = 0; part.concat(dir, [e]).forEach((x) => { out.set(x, o); o += x.length; }); return out;
+  }
+  const xlUn = (s) => s.replace(/&(lt|gt|quot|apos|amp|#\d+|#x[\da-f]+);/gi, (m, k) => ({lt: '<', gt: '>', quot: '"', apos: "'", amp: '&'}[k] || String.fromCodePoint(k[1] === 'x' ? parseInt(k.slice(2), 16) : Number(k.slice(1))))), xlEsc = (s) => String(s).replace(/[&<>]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'}[c]));
+  const xlCol = (s) => [...s].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0), xlName = (n) => { let s = ''; for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; };
+  const XL_TOK = /\s*(?:(\d+(?:\.\d+)?(?:E[+-]?\d+)?)|"((?:[^"]|"")*)"|((?:'(?:[^']|'')+'|[A-Za-z_][\w.]*)!)?(\$?[A-Z]{1,3}\$?\d+)(?::(\$?[A-Z]{1,3}\$?\d+))?(?![\w(])|([A-Z][A-Z.]*)(?=\()|(TRUE|FALSE)\b|(<>|<=|>=|[-+*/&=<>(),%]))/iy;
+  // 계산식 → 나무. 이 파일이 쓰는 문법만(비교, 사칙, &, %, 함수, 다른 시트의 칸과 범위)
+  function xlParse(src) {
+    const k = []; XL_TOK.lastIndex = 0; while (XL_TOK.lastIndex < src.trimEnd().length) { const m = XL_TOK.exec(src); if (!m) throw new Error('읽지 못하는 계산식: ' + src.slice(0, 40)); k.push(m[1] != null ? {n: Number(m[1])} : m[2] != null ? {s: m[2].replace(/""/g, '"')} : m[4] ? {r: m[4], to: m[5], sh: m[3] ? m[3].slice(0, -1).replace(/^'|'$/g, '').replace(/''/g, "'") : ''} : m[6] ? {f: m[6].toUpperCase()} : m[7] ? {b: /true/i.test(m[7])} : {o: m[8]}); }
+    let i = 0; const is = (...o) => k[i] && o.includes(k[i].o), need = (o) => { if (!is(o)) throw new Error('계산식이 끊겼습니다'); i++; };
+    const bin = (next, ...ops) => () => { let a = next(); while (is(...ops)) { const o = k[i++].o; a = {o, a, b: next()}; } return a; };
+    const prim = () => { const t = k[i++]; if (!t) throw new Error('계산식이 끊겼습니다'); let v = t; if (t.o === '(') { v = cmp(); need(')'); } else if (t.o === '-' || t.o === '+') { const a = prim(); return t.o === '-' ? {o: 'neg', a} : a; } else if (t.f) { need('('); const g = []; while (!is(')')) { g.push(cmp()); if (is(',')) i++; } i++; v = {f: t.f, g}; } else if (t.o) throw new Error('읽지 못하는 계산식'); while (is('%')) { i++; v = {o: '/', a: v, b: {n: 100}}; } return v; };
+    const cmp = bin(bin(bin(bin(prim, '*', '/'), '+', '-'), '&'), '=', '<>', '<', '>', '<=', '>='), out = cmp(); if (i < k.length) throw new Error('읽지 못하는 계산식'); return out;
+  }
+  const XL_REF = /^(\$?)([A-Z]+)(\$?)(\d+)$/i, xlPos = (r) => { const m = XL_REF.exec(r); return [xlCol(m[2].toUpperCase()), Number(m[4])]; };
+  // 시트 하나를 칸 표로. rows 를 주면 그 줄까지만. 함께 쓰는 식(shared)은 처음 칸에서 밀어서 풂
+  function xlSheet(xml, str, last) {
+    const cell = new Map(), base = {}, rr = /<row\b[^>]*?\br="(\d+)"[^>]*?(?:\/>|>([\s\S]*?)<\/row>)/g; let m;
+    while ((m = rr.exec(xml))) {
+      if (last && Number(m[1]) > last) break; const cr = /<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g; let c;
+      while (m[2] && (c = cr.exec(m[2]))) {
+        const at = (/\br="([A-Z]+\d+)"/.exec(c[1]) || [])[1], ty = (/\bt="(\w+)"/.exec(c[1]) || [])[1], body = c[2] || '', f = /<f\b([^>]*?)(?:\/>|>([\s\S]*?)<\/f>)/.exec(body), v = /<v>([\s\S]*?)<\/v>/.exec(body), is = /<is>([\s\S]*?)<\/is>/.exec(body); if (!at) continue;
+        const q = {v: ty === 's' ? str[Number(v && v[1])] : ty === 'inlineStr' ? xlUn((is ? is[1].match(/<t[^>]*>[\s\S]*?<\/t>/g) || [] : []).map((x) => x.replace(/<[^>]+>/g, '')).join('')) : !v ? null : ty === 'str' || ty === 'e' ? xlUn(v[1]) : ty === 'b' ? v[1] === '1' : Number(v[1])};
+        if (f) { const si = (/\bsi="(\d+)"/.exec(f[1]) || [])[1]; if (f[2]) { q.f = xlUn(f[2]); if (si) base[si] = [at, q.f]; } else if (si && base[si]) { const [c0, r0] = xlPos(base[si][0]), [c1, r1] = xlPos(at); q.f = base[si][1].replace(/("(?:[^"]|"")*")|('(?:[^']|'')+'!)|(\$?)([A-Z]{1,3})(\$?)(\d+)(?![\w(])/g, (a, s, sh, d1, C, d2, R) => (s || sh ? a : `${d1}${d1 ? C : xlName(xlCol(C) + c1 - c0)}${d2}${d2 ? R : Number(R) + r1 - r0}`)); } }
+        cell.set(at, q);
+      }
+    }
+    return cell;
+  }
+  // 계산. over 는 바꿔 넣은 칸 {'F2': 1430}
+  function xlCalc(sheets, sheet, at, over) {
+    const memo = new Map(), tree = new Map(), num = (v) => { if (v == null || v === '') return 0; if (typeof v === 'boolean') return v ? 1 : 0; const n = Number(v); if (Number.isNaN(n)) throw new Error('숫자가 아닌 칸'); return n; };
+    const val = (sh, ref) => {
+      const k = `${sh}!${ref}`; if (memo.has(k)) { if (memo.get(k) === memo) throw new Error('돌고 도는 계산식'); return memo.get(k); }
+      if (sh === sheet && over && ref in over) return over[ref]; if (!sheets[sh]) throw new Error('없는 시트: ' + sh); const c = sheets[sh].get(ref); if (!c) return null; if (!c.f) return c.v;
+      memo.set(k, memo); if (!tree.has(c.f)) tree.set(c.f, xlParse(c.f)); const v = run(tree.get(c.f), sh); memo.set(k, v); return v;
+    };
+    const grid = (t, sh) => { const [c0, r0] = xlPos(t.r), [c1, r1] = xlPos(t.to || t.r), out = []; for (let r = r0; r <= r1; r++) { const l = []; for (let c = c0; c <= c1; c++) l.push(val(t.sh || sh, xlName(c) + r)); out.push(l); } return out; };
+    const cmp = (a, b) => { const t = (v) => (typeof v === 'string' ? 1 : typeof v === 'boolean' ? 2 : 0); if (a == null) a = t(b) === 1 ? '' : 0; if (b == null) b = t(a) === 1 ? '' : 0; if (t(a) !== t(b)) return t(a) - t(b); if (t(a) === 1) { a = a.toLowerCase(); b = b.toLowerCase(); } return a < b ? -1 : a > b ? 1 : 0; };
+    const look = (key, g, col, near) => { let hit = -1; for (let i = 0; i < g.length; i++) { const v = g[i][0]; if (v == null || typeof v !== typeof key) continue; const d = cmp(v, key); if (d === 0) { hit = i; if (!near || typeof key === 'string') break; } else if (d < 0) { if (near) hit = i; } else if (near && typeof key === 'number') break; } if (hit < 0) throw new Error('표에 없는 값'); return g[hit][col - 1]; };
+    const F = {IF: (g, sh) => (truth(run(g[0], sh)) ? run(g[1], sh) : g[2] ? run(g[2], sh) : false), AND: (g, sh) => g.every((x) => truth(run(x, sh))), OR: (g, sh) => g.some((x) => truth(run(x, sh))), SUM: (g, sh) => g.reduce((a, x) => a + (x.r ? grid(x, sh).flat().reduce((s, v) => s + (typeof v === 'number' ? v : 0), 0) : num(run(x, sh))), 0),
+      ROUND: (g, sh) => { const v = num(run(g[0], sh)), p = 10 ** num(run(g[1], sh)), a = Math.abs(v) * p; return (Math.sign(v) * Math.round(Number(a.toPrecision(15)))) / p; }, VLOOKUP: (g, sh) => look(run(g[0], sh) == null ? 0 : run(g[0], sh), grid(g[1], sh), num(run(g[2], sh)), g[3] ? truth(run(g[3], sh)) : true)};
+    const truth = (v) => (typeof v === 'boolean' ? v : num(v) !== 0);
+    const run = (t, sh) => {
+      if (t.r) { if (t.to) throw new Error('범위를 값으로 쓴 계산식'); return val(t.sh || sh, t.r.replace(/\$/g, '').toUpperCase()); } if ('n' in t) return t.n; if ('s' in t) return t.s; if (t.g) { if (!F[t.f]) throw new Error('모르는 함수: ' + t.f); return F[t.f](t.g, sh); } if (t.o === 'neg') return -num(run(t.a, sh)); if (!t.o) return t.b;
+      const a = run(t.a, sh), b = run(t.b, sh); if (t.o === '&') return `${a == null ? '' : a}${b == null ? '' : b}`; if (/[=<>]/.test(t.o)) { const d = cmp(a, b); return {'=': d === 0, '<>': d !== 0, '<': d < 0, '>': d > 0, '<=': d <= 0, '>=': d >= 0}[t.o]; }
+      const x = num(a), y = num(b); if (t.o === '/' && !y) throw new Error('0으로 나눔'); return t.o === '+' ? x + y : t.o === '-' ? x - y : t.o === '*' ? x * y : x / y;
+    };
+    return val(sheet, at);
+  }
+  /* 공식 파일에서 칸 자리를 제목으로 찾음(칸이 옮겨 가도 읽히게). 제목이 다르면 공식 계산기가 아니라고 봄 */
+  const HSR_IN = {cat: /^hsr category/i, food: /^food$/i, co: /^company/i, kj: /^energy/i, sat: /^saturated fat/i, sug: /^total sugars/i, na: /^sodium/i, fib: /^fibre/i, pro: /^protein/i, fc: /^concentrated fruit/i, fv: /^fvnl/i, n: /^hsr profiler score/i, st: /^hsr star points/i, base: /^total baseline points/i, mod: /^total modifying points/i}, HSR_BV = {food: /^product/i, co: /^company/i, kj: /^energy/i, sug: /^total sugars/i, fv: /^fvnl/i, n: /^points$/i, st: /^hsr star points/i};
+  async function hsrBook(buf) {
+    const b = await xlOpen(buf), no = () => { throw new Error('건강별점 공식 계산기(HSR Calculator) 파일이 아닙니다'); }; if (!b.list.some((f) => f.name === 'xl/workbook.xml')) no();
+    const wb = await b.get('xl/workbook.xml'), rel = await b.get('xl/_rels/workbook.xml.rels'), str = b.list.some((f) => f.name === 'xl/sharedStrings.xml') ? ((await b.get('xl/sharedStrings.xml')).match(/<si>[\s\S]*?<\/si>|<si\/>/g) || []).map((s) => xlUn((s.replace(/<rPh[\s\S]*?<\/rPh>/g, '').match(/<t[^>]*>[\s\S]*?<\/t>/g) || []).map((x) => x.replace(/<[^>]+>/g, '')).join(''))) : [];
+    const path = {}; (wb.match(/<sheet\b[^>]*>/g) || []).forEach((s) => { const id = /r:id="([^"]+)"/.exec(s), r = id && new RegExp(`<Relationship\\b[^>]*\\bId="${id[1]}"[^>]*>`).exec(rel), t = r && /Target="([^"]+)"/.exec(r[0]); if (t) path[xlUn(/\bname="([^"]*)"/.exec(s)[1])] = 'xl/' + t[1].replace(/^\/?(xl\/)?/, ''); });
+    const S = Object.keys(path).find((n) => /^hsr calculator$/i.test(n)), B = Object.keys(path).find((n) => /^non-dairy beverages/i.test(n)); if (!S || !B) no();
+    const sheets = {}, xml = {}; for (const n of Object.keys(path)) { if (/^details/i.test(n)) continue; xml[n] = await b.get(path[n]); sheets[n] = xlSheet(xml[n], str, n === S ? 2 : n === B ? 40 : 0); }
+    const map = (n, want) => { const out = {}; for (let c = 1; c <= 60; c++) { const h = sheets[n].get(xlName(c) + '1'), t = h && typeof h.v === 'string' ? h.v.replace(/\s+/g, ' ').trim() : ''; Object.keys(want).forEach((k) => { if (!out[k] && want[k].test(t)) out[k] = xlName(c) + '2'; }); } if (Object.keys(want).some((k) => !out[k])) no(); return out; };
+    const at = map(S, HSR_IN), bv = map(B, HSR_BV), cats = {}; Object.keys(sheets).forEach((n) => { if (/^lookups$/i.test(n)) sheets[n].forEach((c) => { const m = typeof c.v === 'string' && /^(1D|2D|2|3D|3) - /.exec(c.v); if (m && !cats[m[1]]) cats[m[1]] = c.v; }); }); if (Object.keys(cats).length < 5) no();
+    const hist = Object.keys(sheets).filter((n) => /amendments/i.test(n)).flatMap((n) => [...sheets[n].values()].map((c) => (typeof c.v === 'string' ? /^version\s+(\d+(?:\.\d+)?)\s*$/i.exec(c.v) : null)).filter(Boolean).map((m) => m[1]));
+    const book = {b, path, xml, sheets, S, B, at, bv, cats, ver: hist.length ? hist[hist.length - 1] : '', wb}; hsrRun(book, {kj: 1000, sat: 1, sug: 5, na: 300, fib: 2, pro: 6, fc: 0, fv: 0}, '2'); hsrRun(book, {kj: 100, sug: 5, fv: 0}, '1'); return book; // 한 번씩 돌려 보고 계산식을 못 읽으면 여기서 멈춤
+  }
+  const hsrCells = (k, q, c, food, co) => { const one = c === '1', m = one ? k.bv : k.at, o = {}; ['kj', 'sat', 'sug', 'na', 'fib', 'pro', 'fc', 'fv'].forEach((n) => { if (m[n]) o[m[n]] = q[n] || 0; }); o[m.food] = food || 'Product'; if (co) o[m.co] = co; if (!one) o[m.cat] = k.cats[c]; return o; };
+  // 공식 파일의 계산식으로 셈: 별, 점수, 기본 점수, 빼 준 점수
+  function hsrRun(k, q, c) {
+    const one = String(c) === '1', sh = one ? k.B : k.S, m = one ? k.bv : k.at, over = hsrCells(k, q, String(c)), get = (n) => (m[n] ? xlCalc(k.sheets, sh, m[n], over) : null), st = get('st'); if (typeof st !== 'number' || st < 1 || st > 10) throw new Error('공식 계산식의 결과를 읽지 못했습니다');
+    return {star: st / 2, n: get('n'), base: get('base'), mod: get('mod')};
+  }
+  // 값을 채운 공식 파일. 그 줄의 예전 결과는 지우고, 열 때 엑셀이 다시 셈하게 함
+  async function hsrFill(k, q, c, food, co) {
+    const n = String(c) === '1' ? k.B : k.S, put = hsrCells(k, q, String(c), food, co), xml = k.xml[n].replace(/(<row\b[^>]*?\br="2"[^>]*>)([\s\S]*?)(<\/row>)/, (a, h, body, t) => {
+      const l = (body.match(/<c\b[^>]*?(?:\/>|>[\s\S]*?<\/c>)/g) || []).map((s) => [/\br="([A-Z]+)\d+"/.exec(s)[1], s]);
+      Object.entries(put).forEach(([ref, v]) => { const col = ref.replace(/\d+/, ''), i = l.findIndex((x) => x[0] === col), st = i >= 0 ? (/\bs="\d+"/.exec(l[i][1]) || [''])[0] : '', s = `<c r="${ref}"${st ? ' ' + st : ''}${typeof v === 'number' ? `><v>${v}</v>` : ` t="inlineStr"><is><t xml:space="preserve">${xlEsc(v)}</t></is>`}</c>`; if (i >= 0) l[i][1] = s; else l.push([col, s]); });
+      return h + l.sort((x, y) => xlCol(x[0]) - xlCol(y[0])).map(([, s]) => (/<f\b/.test(s) ? s.replace(/<v>[\s\S]*?<\/v>/, '').replace(/(<c\b[^>]*?) t="\w+"/, '$1') : s)).join('') + t;
+    });
+    const wb = /<calcPr\b/.test(k.wb) ? k.wb.replace(/<calcPr\b/, '<calcPr fullCalcOnLoad="1"') : k.wb.replace('</workbook>', '<calcPr fullCalcOnLoad="1"/></workbook>');
+    return xlSave(k.b, {[k.path[n]]: xml, 'xl/workbook.xml': wb});
+  }
+  /* 공식 엑셀 계산기 끝 */
+
   const api = {
-    NIP, nipCalc, nipOwn, nipFmt, npcBackup, nipLabel, labelSvg, labelPdf, GOV, GOV_F, govNums, govSteps, govText, govLabel, ORIGIN, originForms, originPct, originBar, originText, originLabel, originGov, ORIGIN_GOV, IF_G, IF_STD, IF_CAT, ifParse, ifCat, ifKo, ifYm, ifRows, ifMerge, ifPick, AU_FOOD, AU_RISK, AU_HSR, AU_CHAR, AU_AL, auKey, auIndex, auAdd, auParse, auFind, auRun, auText, auClaims, auReduce, auNpsc, auHsr, auHsrUp, auHand, auChar, labelRev, labelState, labelAllergens, labelFda, labelFsa,
+    NIP, nipCalc, nipOwn, nipFmt, npcBackup, nipLabel, labelSvg, labelPdf, GOV, GOV_F, govNums, govSteps, govText, govLabel, ORIGIN, originForms, originPct, originBar, originText, originLabel, originGov, ORIGIN_GOV, IF_G, IF_STD, IF_CAT, ifParse, ifCat, ifKo, ifYm, ifRows, ifMerge, ifPick, AU_FOOD, AU_RISK, AU_HSR, AU_CHAR, AU_AL, auKey, auIndex, auAdd, auParse, auFind, auRun, auText, auClaims, auReduce, auNpsc, auHsr, auHsrUp, auHand, auSig0, xlOpen, xlSave, xlParse, xlSheet, xlCalc, hsrBook, hsrRun, hsrFill, auChar, labelRev, labelState, labelAllergens, labelFda, labelFsa,
     BOXES, PALLETS, PL_GAP, PL_TOP, PL_LCL, packFloor, loadOne, palStack, palMost, palOne, loadPlan, ceil4, PRICE_HOME, priceQuote,
     SALES, SALES_BY, PHASES, ACTIONS, ACTION_BY, PRODUCTS, PRODUCT_BY, PERSON, MAIL, LI, MANAGED, MANUAL_CHECKS, COLD_MAIL, REPLY_SALES,
     PRIORITY, PRIORITY_BY, STAGES, isValid, isUnv, priorityOf, stagesOf, addrKey, applyGmail, fuPick,
