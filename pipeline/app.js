@@ -66,7 +66,7 @@
     alt: {ko: '경로 전환', g: '↷', tone: 'warn'}, fail: {ko: '중단', g: '✕', tone: 'bad'}, skip: {ko: '해당 없음', g: '–', tone: ''}, todo: {ko: '아직', g: '', tone: ''}
   };
   const HOME_LIMIT = 5; // 첫 화면은 순위마다 5명만, 나머지는 순위별 목록 화면(#/list/<순위>)에서
-  const EMPTY_F = {q: '', view: '', prio: '', country: '', mail: '', product: '', stage: '', sheet: '', act: ''};
+  const EMPTY_F = {q: '', view: '', prio: '', country: '', mail: '', product: '', stage: '', sheet: '', act: '', can: ''};
   const S = {data: null, creds: null, loadedAt: 0, loading: false, page: '', f: Object.assign({}, EMPTY_F), more: {}, memoOpen: {}, back: null, plist: '', lastIds: [], cm: null, cmKept: {}, cmFail: {}, raw: null, sentN: 0, dup: new Set(), ys: {}, fs: {}, trav: false, toList: false, loadErr: null, pick: new Set()};
 
   // 같은 우선순위 안에서는 급한 일(회신 → 팔로우업 → 발송 승인 → 열람 …) → 김치전믹스 추천 → 점수 순
@@ -94,7 +94,7 @@
   function krHtml(c, big) {
     const o = krOf(c); if (!o) return '';
     const v = o.w || o.f, ko = koCountry(c), kind = o.w ? '도매업' : '식료품 제조업', pill = (hot, tip, t) => `<span class="krb${hot ? ' hot' : ''}"${big ? '' : ` data-tip="${esc(tip)}"`}>${t}</span>`;
-    if (!big) return (o.g ? pill(o.g >= 6, `${ko} 국별신용등급 ${o.g}등급 (K-SURE, 1등급이 가장 좋고 7등급이 가장 나쁨)`, `국가신용 ${o.g}등급`) : '') + (v ? pill(v >= 4, `${ko} ${kind} 위험지수 RI${v} (K-SURE, RI5가 가장 위험). ${KR_REF}`, `RI${v} <small>참고</small>`) : '');
+    if (!big) return (o.g >= 6 ? pill(true, `${ko} 국별신용등급 ${o.g}등급 (K-SURE, 1등급이 가장 좋고 7등급이 가장 나쁨)`, `국가신용 ${o.g}/7`) : '') + (v >= 4 ? pill(true, `${ko} ${kind} 위험지수 RI${v} (K-SURE, RI5가 가장 위험). ${KR_REF}`, `업종 위험 ${v}/5`) : '');
     const ri = (n, x) => (x ? pill(x >= 4, '', `RI${x} <small>${n}</small>`) : '');
     return (o.g ? `<span class="krl"><b>국별신용등급</b>${pill(o.g >= 6, '', `${o.g}등급`)}<small>1등급이 가장 좋고 7등급이 가장 나쁨${o.d ? ` · ${esc(o.d)} 평가` : ''}</small></span>` : '')
       + (v ? `<span class="krl"><b>위험지수</b>${ri('도매업', o.w)}${ri('식료품 제조업', o.f)}<small>RI5가 가장 위험 · ${KR_REF}</small></span>` : '');
@@ -126,7 +126,7 @@
   // 시트 지침 번호(지침 8-2 등)는 팀 내부 참조라 화면 문구에서는 뺍니다
   const noRef = (t) => String(t || '').replace(/\s*[(（]?(?:시트 |메시지 )?지침\s*\d+(?:[-–.]\d+)*[)）]?/g, '');
   // 단계 글에 섞인 시트의 영문 상태를 화면에서만 우리말로 (시트 값·판정은 그대로)
-  const koState = (t) => noRef(t).replace(/Pending\s*[(（]추가\s*확인[)）]/g, '추가 확인 필요').replace(/\bPending\b/g, '확인 전').replace(/\bUnverified 주소/g, '확인 안 된 이메일');
+  const koState = (t) => noRef(t).replace(/Pending\s*[(（]추가\s*확인[)）]/g, '추가 확인 필요').replace(/\bPending\b/g, '확인 전').replace(/\bUnverified 주소/g, '확인 안 된 이메일').replace(/C\/L 초안/g, '소개 메일 초안').replace('Apollo 열람 승인 대기 (1크레딧)', '이메일 주소 열기 전 (유료 1회)').replace(/\b(Mismatch|Left Company)\s*—\s*/g, '').replace('템플릿 확인 → 발송 승인', '메일 내용 확인하고 보내기').replace('메모에 소개 메일 초안 기록 → 발송 승인', '메모에 초안 기록 있음 · 확인하고 보내기').replace('임시보관함 초안 있음(아직 안 보냄) → 발송', '써 둔 초안 있음 · 확인하고 보내기');
   const stageTip = (s, i) => `${i + 1}. ${P.STAGES[i].ko} — ${STATE[s.state].ko}${s.text ? ': ' + koState(s.text) : ''}`;
   const curStage = (r) => r.stages[r.cur];
   // 재직 확인(v32): LinkedIn에서 현재 회사·직책을 본 사람이 결과만 시트 '담당자 상태'에 적습니다. 1촌 수락은 기다리지 않습니다
@@ -142,10 +142,10 @@
   const UNV_TIP = 'Unverified 이메일 — Apollo가 받는 주소를 확인하지 못했습니다. 반송될 수 있습니다.';
 
   function track(r, big) {
-    const items = r.stages.map((s, i) => `<li class="s-${s.state}${i === r.cur ? ' cur' : ''}" data-tip="${esc(stageTip(s, i))}"><i class="nd" aria-hidden="true">${glyph(s, i)}</i>${big ? `<span>${esc(P.STAGES[i].ko)}</span><span class="st">${esc(STATE[s.state].ko)}</span>` : ''}</li>`).join('');
+    const items = r.stages.map((s, i) => `<li class="s-${s.state}${i === r.cur ? ' cur' : ''}" data-tip="${esc(stageTip(s, i))}"><i class="nd" aria-hidden="true">${big ? glyph(s, i) : ''}</i>${big ? `<span>${esc(P.STAGES[i].ko)}</span><span class="st">${esc(STATE[s.state].ko)}</span>` : ''}</li>`).join('');
     return big ? `<ol class="trk big" aria-label="발굴 사이클 진행">${items}</ol>` : `<ol class="trk" aria-hidden="true">${items}</ol>`;
   }
-  const curText = (r) => { const s = curStage(r); return `<span class="prog-t s-${s.state}"><b><i class="stn" aria-hidden="true">${r.cur + 1}</i><span class="sr">${r.cur + 1}단계 </span>${esc(P.STAGES[r.cur].ko)}</b><span>${esc(koState(s.text) || STATE[s.state].ko)}</span></span>`; };
+  const curText = (r) => { const s = curStage(r), h = r.c.action === 'followup' ? fuHeld(r) : '', t = h ? `${h} · 확인 후 ${r.c.fu.step}차` : koState(s.text) || STATE[s.state].ko; return `<span class="prog-t s-${s.state}"><b><span class="sr">${r.cur + 1}단계 </span>${esc(P.STAGES[r.cur].ko)}</b><span>${esc(t)}</span></span>`; };
   const dueBadge = (fu) => {
     if (!fu || !fu.win) return '<span class="due">2차 이후</span>';
     const w = P.md2(fu.win.from) + '~' + P.md2(fu.win.to);
@@ -153,7 +153,8 @@
     if (fu.state === 'open') return `<span class="due due-now">지금 · ${w}</span>`;
     return `<span class="due">${fuIn(fu)} · ${w}</span>`;
   };
-  const legendHtml = () => `<div class="lg" aria-label="단계 표시">${['done', 'now', 'wait', 'alt', 'fail', 'skip'].map((k) => `<span><i class="nd s-${k}" aria-hidden="true">${STATE[k].g}</i>${STATE[k].ko}</span>`).join('')}<span class="lg-k"><i aria-hidden="true"></i>지금 소개 메일(C/L)에 넣는 제품</span></div>`;
+  const LG = [['done', '끝남'], ['now', '지금 할 일'], ['wait', '회신·수락을 기다림'], ['alt', '다른 방법으로 진행(이메일이 없으면 LinkedIn)'], ['fail', '중단'], ['todo', '아직'], ['skip', '이 사람은 건너뛰는 단계']];
+  const legendHtml = () => `<div class="lg" aria-label="단계 표시">${LG.map(([k, t]) => `<span><i class="nd s-${k}" aria-hidden="true"></i>${t}</span>`).join('')}<span class="lg-k"><i aria-hidden="true"></i>지금 소개 메일에 넣는 제품</span>${S.data.api && S.data.api.ksRisk ? '<span>국가신용 6/7·7/7, 업종 위험 4/5·5/5: 조심할 나라에만 표시</span>' : ''}</div>`;
 
   /* ---------- 페이지 전환 ---------- */
   function renderAll() {
@@ -169,6 +170,8 @@
   function fFromQs(qs) {
     const u = new URLSearchParams(qs), f = Object.assign({}, EMPTY_F);
     Object.keys(EMPTY_F).forEach((k) => { if (u.get(k)) f[k] = u.get(k); });
+    const ok = {prio: P.PRIORITY_BY[f.prio], stage: P.STAGES.some((x) => x.k === f.stage), act: P.ACTION_BY[f.act] || ACT_X[f.act], view: VIEW_BY[f.view], can: CY_CAN[f.can]}; // 모르는 값은 버립니다
+    Object.keys(ok).forEach((k) => { if (!ok[k]) f[k] = ''; });
     S.sort = SORTS.some(([k]) => k === u.get('sort')) ? u.get('sort') : '';
     return f;
   }
@@ -183,13 +186,16 @@
   function syncUrl() {
     if (S.page !== 'home' && S.page !== 'plist') return;
     const to = S.page === 'plist' ? listUrl(S.plist) : '#/' + filterQs();
-    if (location.hash !== to) history.replaceState({lk: 1}, '', to);
+    // 칸·빠른 보기·표·조건 지우기는 방문 기록에 남겨 뒤로 가기로 앞 목록에 돌아옵니다. 검색 글자와 선택 칸은 덮어씁니다
+    if (location.hash !== to) { if (S.push) { S.ys[curHash()] = window.scrollY; history.pushState({lk: 1}, '', to); } else history.replaceState({lk: 1}, '', to); }
+    S.push = false;
   }
   function route() {
     if (!S.data) return;
     const raw = location.hash.replace(/^#\/?/, ''), qi = raw.indexOf('?');
     const parts = (qi < 0 ? raw : raw.slice(0, qi)).split('/');
     const page = parts[0], arg = parts.slice(1).join('/');
+    if (S.page === 'today') S.fromHome = true; else if (location.hash === '#/' || (page === 'a' && S.page === 'home')) S.fromHome = false;
     if (!page && qi >= 0) { S.f = fFromQs(raw.slice(qi + 1)); if (S.page === 'today' && !S.trav) S.toList = true; } // 홈에서 연 목록은 초점도 목록 제목으로
     else if (page === 'list') S.f = fFromQs(qi < 0 ? '' : raw.slice(qi + 1));
     else if (!page && location.hash === '#/') { S.f = Object.assign({}, EMPTY_F); S.sort = ''; }
@@ -238,11 +244,11 @@
     const hm = (t) => String(t || '').split(' ')[1] || '—';
     const ready = d.rows.filter((r) => r.canSend), dr = ready.filter((r) => r.draft).length, q = d.gmailOk && d.gmail ? d.gmail.quota : null;
     const meta = [`시트 ${esc(hm(d.fetchedAt))} 기준`, d.gmailOk ? `Gmail ${esc(hm(d.gmail.checkedAt))} 대조` : 'Gmail 미연동', q != null ? `남은 발송 한도 ${fmt(q)}명(참조 포함)` : ''].filter(Boolean).join(' · ');
-    const note = [dr ? `<a class="link" href="#/a/send">임시보관함 초안 ${fmt(dr)}건 · 아직 안 보냄</a>` : '', k.sheetOnly ? `<a class="link" href="#/check">시트·Gmail 불일치 ${fmt(k.sheetOnly)}명</a>` : ''].filter(Boolean).join('');
-    $('#main').innerHTML = `<header class="ph" aria-labelledby="ph-h"><div><h1 id="ph-h">파이프라인</h1><p class="ph-meta">${meta}</p>${note ? `<p class="ph-note">${note}</p>` : ''}</div>
-        <div class="ph-act"><button class="btn" id="ph-ge" type="button" data-act="ge" data-m="all">${icon('star')}적합성 평가<span class="bn"></span></button>${d.gmailOk ? `<button class="btn btn-primary" id="ph-send" data-n="${ready.length}" data-act="compose-bulk"${ready.length ? '' : ' disabled title="지금 보낼 바이어가 없습니다"'}>${icon('send')}콜드메일 보내기<span class="bn">${fmt(ready.length)}</span></button>` : ''}</div></header>
-      <section class="blk" aria-labelledby="h-cyc"><h2 id="h-cyc" class="sr">발굴 사이클 · 칸을 누르면 그 단계만 봅니다</h2><div id="cyc"></div></section>
-      <section class="blk" id="list-blk" aria-labelledby="h-list"><div class="blk-h"><h2 id="h-list">바이어별 진행</h2><a class="btn btn-sm" id="l-home" href="#/home" hidden>← 홈</a></div><p class="sub" id="l-hint" hidden></p>
+    const note = [dr ? `<a class="link" href="#/a/draft">안 보낸 초안 ${fmt(dr)}건</a>` : '', k.sheetOnly ? `<a class="link" href="#/a/record">발송 기록 확인 ${fmt(k.sheetOnly)}명</a>` : ''].filter(Boolean).join('');
+    $('#main').innerHTML = `<header class="ph" aria-labelledby="ph-h"><div><h1 id="ph-h">파이프라인</h1><p class="ph-meta">${meta}</p>${note ? `<p class="ph-note">${note}</p>` : ''}<div id="ph-fail"></div></div>
+        <div class="ph-act"><button class="btn btn-primary" id="ph-job" type="button" data-act="bk" hidden></button><button class="btn" id="ph-ge" type="button" data-act="ge" data-m="all">${icon('star')}적합성 평가<span class="bn"></span></button>${d.gmailOk ? `<button class="btn btn-primary" id="ph-send" data-n="${ready.length}" data-act="compose-bulk"${ready.length ? '' : ' disabled title="지금 보낼 바이어가 없습니다"'}>${icon('send')}콜드메일 보내기<span class="bn">${fmt(ready.length)}</span></button>` : ''}</div></header>
+      <section class="blk" aria-labelledby="h-cyc"${d.rows.length ? '' : ' hidden'}><h2 id="h-cyc"><span class="sr">발굴 사이클 · </span>지금 할 수 있는 사람 <span class="sub">칸을 누르면 그 사람들만 나옵니다</span></h2><div id="cyc"></div></section>
+      <section class="blk${d.rows.length ? '' : ' no-rows'}" id="list-blk" aria-labelledby="h-list"><div class="blk-h"><h2 id="h-list">바이어별 진행</h2><a class="btn btn-sm" id="l-home" href="#/home" hidden>← 홈</a></div><p class="sub" id="l-hint" hidden></p>
         ${toolbarHtml()}<div class="resbar"><div class="chips" id="fchips" aria-live="polite"></div><div class="rb-r"><span id="bk-slot" class="bk-slot"></span><details class="lgd-d"><summary>${icon('chev')}표시 설명</summary>${legendHtml()}</details><button class="btn btn-sm" data-act="csv">CSV 내보내기</button></div></div><div id="plist"></div><div id="pk-slot"></div></section>`;
     bindToolbar();
     refreshHome();
@@ -615,18 +621,19 @@
     openList();
   }
   // 여러 할 일을 묶은 이름: 홈 표의 ‘모두 보기’가 표와 같은 사람만 보여 주게
-  const ACT_X = {todo: ['오늘 할 일', isTodo], sent: ['콜드메일 보낸 사람', (r) => !!r.c.sent]};
+  const ACT_X = {todo: ['오늘 할 일', isTodo], sent: ['콜드메일 보낸 사람', (r) => !!r.c.sent], draft: ['써 둔 초안이 있는 사람', (r) => r.canSend && !!r.draft]};
   // #/a/<할 일>: 홈 할 일 줄과 같은 사람들만 (할 일 숫자 = 목록 숫자)
   function renderAct(k) {
     if (!P.ACTION_BY[k] && !ACT_X[k]) { location.hash = '#/'; return; }
     S.f = Object.assign({}, EMPTY_F, {act: k});
     openList();
   }
+  const listTop = () => (S.page === 'home' && (S.f.can || S.f.act || S.f.stage) ? {el: $('.ph'), block: 'nearest'} : {el: $('#list-blk'), block: 'start'}); // 할 일로 거르면 시작 단추가 있는 머리까지 보이게
   function openList() {
     S.toList = true;
     renderHome();
-    const blk = $('#list-blk');
-    if (blk) requestAnimationFrame(() => blk.scrollIntoView({block: 'start'}));
+    const t = listTop();
+    if (t.el) requestAnimationFrame(() => t.el.scrollIntoView({block: t.block}));
   }
   // 바이어 상세나 다른 화면에서 뒤로 돌아오면 보던 자리로, 새로 들어온 화면은 맨 위로
   const curHash = () => (location.hash && location.hash !== '#' ? location.hash : '#/home'); // 주소에 # 이 없으면 홈
@@ -653,7 +660,7 @@
     S.data.rows.forEach((r) => { n[r.prio] = (n[r.prio] || 0) + 1; });
     const tabs = P.PRIORITY.filter((x) => n[x.k]).map((x) => `<a href="#/list/${x.k}" data-p="${x.k}"${x.k === k ? ' aria-current="page"' : ''}>${esc(x.ko)} <span class="count">${fmt(n[x.k])}</span></a>`).join('');
     $('#main').innerHTML = `<nav class="crumb" aria-label="이동"><a class="btn btn-sm" id="pl-back" href="#/">← 파이프라인</a><span class="spacer"></span><div class="segsm" role="group" aria-label="순위">${tabs}</div></nav>
-      <section class="page-head"><div><h1 class="ph-tier">${tierChip(k)}${esc(p.title)}</h1><p class="lede">${esc(p.desc)}</p></div></section>
+      <section class="page-head"><div><h1 class="ph-tier">${tierChip(k)}${esc(p.title)}</h1><p class="lede">${esc(p.desc)}</p></div>${S.data.gmailOk ? '<div class="ph-act"><button class="btn btn-primary" id="ph-send" type="button" data-n="0"></button></div>' : ''}</section>
       <section class="blk" id="list-blk" aria-labelledby="h-list"><div class="blk-h"><h2 id="h-list">${hIcon('list')}바이어 목록</h2><p>행을 누르면 바이어 상세 페이지로 갑니다</p></div>
         ${toolbarHtml()}<div class="resbar"><div class="chips" id="fchips" aria-live="polite"></div><div class="rb-r"><span id="bk-slot" class="bk-slot"></span><details class="lgd-d"><summary>${icon('chev')}표시 설명</summary>${legendHtml()}</details><button class="btn btn-sm" data-act="csv">CSV 내보내기</button></div></div><div id="plist"></div><div id="pk-slot"></div></section>`;
     bindToolbar();
@@ -727,64 +734,73 @@
   };
 
   function refreshHome() {
-    if (S.page === 'plist') { syncToolbar(); renderList(); return; }
+    if (S.page === 'plist') { keepFocus(document.body, () => { syncToolbar(); renderList(); }, '#h-list'); return; }
     if (S.page !== 'home') return;
-    $('#cyc').innerHTML = cycleHtml();
-    $('#mx').innerHTML = matrixHtml();
-    syncToolbar();
-    renderList();
+    keepFocus(document.body, () => { // 누른 칸이나 조건을 다시 그려도 초점은 그 자리(없어졌으면 목록 제목)에
+      { const o = $('.cyc'), x = o ? o.scrollLeft : null; $('#cyc').innerHTML = cycleHtml(); const c = $('.cyc'), m = $('.cy.on') || $('.cy[data-k="mail"]'); if (c.scrollWidth > c.clientWidth + 4) c.scrollLeft = x != null ? x : m ? m.offsetLeft - 76 : 0; const sl = () => c.classList.toggle('sl', c.scrollLeft > 8); sl(); c.addEventListener('scroll', sl, {passive: true}); } // 휴대폰에서는 콜드메일 칸이 처음부터 보이게
+      $('#mx').innerHTML = matrixHtml();
+      { const n = S.data.rows.filter((r) => r.canSend).length, b = $('#ph-send'); if (b) b.dataset.n = n; $('#ph-fail').innerHTML = failHtml('cold') + failHtml('fu'); }
+      syncToolbar();
+      renderList();
+    }, isCut() ? '#h-list' : '#pk-all');
   }
 
+  // 단계마다 지금 바로 할 수 있는 사람. 칸의 숫자, 누르면 나오는 목록, 일괄 처리가 모두 이 기준을 씁니다
+  const CY_ACT = ['verify', 'evaluate', 'reveal', 'linkedin', 'send', 'followup', 'reply']; // 위 칸에서 고르는 일. 필터에는 나머지만 둡니다
+  const NEXT_L = {verify: '재직 확인이 다음 차례인 사람', evaluate: '적합성 평가가 다음 차례인 사람', reveal: '이메일 주소 확보가 다음 차례인 사람'}; // 칸은 ‘할 수 있는 사람’이라 수가 다릅니다
+  const CY_CAN = {verify: ['재직을 확인할 사람', (r) => BK_OF.vf(r)], grade: ['적합성을 평가할 사람', (r) => BK_OF.ge(r)], email: ['이메일 주소를 바로 열 사람', (r) => BK_OF.rv(r)], linkedin: ['1촌 신청할 사람', (r) => BK_OF.li(r)], mail: ['지금 콜드메일을 보낼 수 있는 사람', (r) => r.canSend],
+    followup: ['지금 팔로우업할 사람', (r) => r.canFollow], reply: ['답장할 사람', (r) => r.c.action === 'reply']};
+  // 할 일을 고르는 조건은 하나만: 칸·빠른 보기·할 일·단계는 서로 바꿔 끼우고, 나라·품목 같은 조건은 그대로 둡니다
+  const NO_JOB = {can: '', stage: '', view: '', act: ''};
+  // 지금 조건에서 일부만 바꿨을 때 나올 사람들 (숫자와 누른 결과가 같게)
+  function rowsIf(over) { const was = S.f, h = S.hit; S.f = Object.assign({}, was, over); const l = filtered(); S.f = was; S.hit = h; return l; }
   function cycleHtml() {
-    const d = S.data, s = d.summary, k = s.kpi, f = S.f;
+    const s = S.data.summary, f = S.f, base = rowsIf(Object.assign({prio: f.prio === 'hold' ? '' : f.prio}, NO_JOB));
     const cells = s.stages.map((st, i) => {
-      const tip = `${st.n}. ${st.ko} — ${noRef(st.desc)}. 지금 ${st.at}명 · 완료 ${st.done}명${st.stop ? ` · 이 단계에서 보류 ${st.stop}명` : ''}`;
-      if (i === 0) {
-        return `<div class="cy" data-tip="${esc(tip)}"><span class="cy-l"><i>1</i>${esc(st.ko)}</span><span class="cy-v${st.at ? '' : ' z'}">${fmt(st.at)}<small>지금</small></span>
-          <span class="cy-s">전체 ${fmt(k.people)}명 · ${fmt(k.companies)}개사</span><span class="cy-d">완료 ${fmt(st.done)}명</span></div>`;
-      }
-      // 큰 숫자(지금) = 처리 중 + 대기. 둘 다 있을 때만 나눠 보여 줌
-      const parts = st.now && st.wait ? `처리 중 ${fmt(st.now)} · 대기 ${fmt(st.wait)}` : st.wait ? '회신·수락 대기' : st.at ? '처리 중' : '';
-      const on = f.stage === st.k, nofit = st.k === 'grade' ? d.rows.filter(P.needFit).length : 0; // ② 재직 검증에 머문 사람도 평가는 할 수 있음
-      return `<button class="cy${on ? ' on' : ''}" data-act="stage" data-k="${st.k}" aria-pressed="${on}" data-tip="${esc(tip)}"><span class="cy-l"><i>${i + 1}</i>${esc(st.ko)}</span>
-        <span class="cy-v${st.at ? '' : ' z'}">${fmt(st.at)}<small>지금</small></span><span class="cy-s">${esc(nofit > st.at ? `미평가 모두 ${fmt(nofit)}명` : parts)}</span><span class="cy-d">완료 ${fmt(st.done)}명</span></button>`;
+      if (i === 0) return `<button class="cy cy-all" data-act="all" data-tip="조건을 모두 지우고 전체를 봅니다"><span class="cy-l"><i>1</i>${esc(st.ko)}</span><span class="cy-v">${fmt(S.data.rows.length)}<small>명 전체</small></span></button>`;
+      const n = base.filter(CY_CAN[st.k][1]).length, at = base.filter((r) => P.STAGES[r.cur].k === st.k && r.prio !== 'hold').length, on = f.can === st.k || f.stage === st.k;
+      const tip = `${CY_CAN[st.k][0]} ${n}명 · 이 단계에 있는 사람 ${at}명. ${noRef(st.desc)}`;
+      return `<button class="cy${on ? ' on' : ''}${n || at ? '' : ' cy-0'}" data-act="can" data-k="${st.k}" aria-pressed="${on}" data-tip="${esc(tip)}"><span class="cy-l"><i>${i + 1}</i>${esc(st.ko)}</span>
+        <span class="cy-v${n ? '' : ' z'}">${fmt(n)}<small>명${!n && at ? ` · 대기 ${fmt(at)}` : ''}</small></span></button>`;
     }).join('');
-    const on = f.prio === 'hold';
+    const on = f.prio === 'hold', hn = rowsIf(Object.assign({prio: 'hold', product: ''}, NO_JOB)).length;
     const hold = `<button class="cy cy-hold${on ? ' on' : ''}" data-act="prio" data-k="hold" aria-pressed="${on}" data-tip="${esc(P.PRIORITY_BY.hold.desc)}"><span class="cy-l"><i aria-hidden="true">${icon('pause')}</i>보류·중단</span>
-      <span class="cy-v${k.hold ? '' : ' z'}">${fmt(k.hold)}</span><span class="cy-s">C등급·불일치·반송 등</span></button>`;
+      <span class="cy-v${hn ? '' : ' z'}">${fmt(hn)}<small>명</small></span></button>`;
     return `<div class="cyc">${cells}${hold}</div>`;
   }
 
   function matrixHtml() {
-    const s = S.data.summary, f = S.f, cols = s.pcols;
+    const s = S.data.summary, f = S.f, cols = s.pcols, rows = rowsIf({prio: '', product: ''}); // 다른 조건은 그대로 두고 셉니다
+    const inC = (r, c) => (c === 'none' ? !r.prod.some((x) => x !== 'hold') : r.prod.includes(c));
+    const mx = P.PRIORITY.map((p) => { const l = rows.filter((r) => r.prio === p.k); return Object.assign({}, p, {n: l.length, cells: Object.fromEntries(cols.map((c) => [c, l.filter((r) => inC(r, c)).length]))}); });
     const lab = (c) => (c === 'none' ? '미지정' : P.PRODUCT_BY[c].ko);
-    const max = Math.max(1, ...s.matrix.flatMap((p) => cols.map((c) => p.cells[c])));
-    const head = `<tr><th scope="col">우선순위</th>${cols.map((c) => `<th scope="col">${esc(lab(c))}${c === 'kimchi' ? '<small>현재 C/L 제품</small>' : ''}</th>`).join('')}<th scope="col">합계</th></tr>`;
-    const body = s.matrix.map((p) => {
+    const max = Math.max(1, ...mx.flatMap((p) => cols.map((c) => p.cells[c])));
+    const head = `<tr><th scope="col">우선순위</th>${cols.map((c) => `<th scope="col">${esc(lab(c))}${c === 'kimchi' ? '<small>지금 소개하는 제품</small>' : ''}</th>`).join('')}<th scope="col">합계</th></tr>`;
+    const body = mx.map((p) => {
       const cells = cols.map((c) => {
         const n = p.cells[c];
         if (!n) return '<td><span class="zero">–</span></td>';
         const on = f.prio === p.k && f.product === c;
-        return `<td><button class="mxc${p.k === 'hold' ? ' hold' : ''}${on ? ' on' : ''}" style="--a:${Math.round(8 + (52 * n) / max)}%" data-act="mx" data-p="${p.k}" data-c="${c}" aria-pressed="${on}" aria-label="${esc(`${p.ko} ${lab(c)} ${n}명`)}">${fmt(n)}</button></td>`;
+        return `<td><button class="mxc${p.k === 'hold' ? ' hold' : ''}${on ? ' on' : ''}" style="--a:${Math.round(8 + (40 * n) / max)}%" data-act="mx" data-p="${p.k}" data-c="${c}" aria-pressed="${on}" aria-label="${esc(`${p.ko} ${lab(c)} ${n}명`)}">${fmt(n)}</button></td>`;
       }).join('');
-      return `<tr class="${f.prio === p.k && !f.product ? 'on' : ''}"><th scope="row"><button class="tier-btn" data-act="prio" data-k="${p.k}" data-tip="${esc(p.desc)}">${tierChip(p.k)}<span><b>${esc(p.title)}</b></span></button></th>${cells}<td class="tot">${fmt(p.n)}</td></tr>`;
+      return `<tr class="${f.prio === p.k && !f.product ? 'on' : ''}"><th scope="row"><button class="tier-btn" data-act="prio" data-k="${p.k}" aria-pressed="${f.prio === p.k && !f.product}" data-tip="${esc(p.desc)}">${tierChip(p.k)}<span><b>${esc(p.title)}</b></span></button></th>${cells}<td class="tot">${fmt(p.n)}</td></tr>`;
     }).join('');
     return `<div class="mxw"><table class="mx"><thead>${head}</thead><tbody>${body}</tbody></table></div>
-      <p class="mx-foot">유효 = 재직·이메일 Verified · 합계는 사람 수, 추천 품목이 여러 개면 칸마다 셉니다<span class="mx-swipe"> · 표를 옆으로 밀면 품목이 더 있습니다</span></p>`;
+      <p class="mx-foot">유효 = 재직과 이메일을 모두 확인함 · 합계는 사람 수, 추천 품목이 여러 개면 칸마다 셉니다<span class="mx-swipe"> · 표를 옆으로 밀면 품목이 더 있습니다</span></p>`;
   }
 
   /* 빠른 보기: 자주 찾는 묶음. 메모 탭의 작업 기록에서 이메일을 확보한 날·넣은 날을 읽습니다 */
   const RECENT = 30; // 일
   const recent = (key) => !!key && P.dayDiff(key, S.data.today) <= RECENT;
-  const VIEWS = [['got', 'mail', '새로 확보한 이메일', (r) => r.emailOk && recent(r.gotAt)], ['add', 'plus', '새로 넣은 회사', (r) => recent(r.addAt)], ['ready', 'send', '이메일 있음 · 안 보냄', (r) => r.emailOk && !r.c.sent && r.prio !== 'hold'],
+  const VIEWS = [['got', 'mail', '새로 확보한 이메일', (r) => r.emailOk && recent(r.gotAt)], ['add', 'plus', '새로 넣은 회사', (r) => recent(r.addAt)], ['ready', 'send', '지금 보낼 수 있음', (r) => r.canSend],
     ['reply', 'reply', '회신 옴', (r) => P.REPLY_SALES.includes(r.c.sales)], ['nofit', 'star', '적합성 미평가', (r) => P.needFit(r)], ['noname', 'users', '담당자 찾기 전', (r) => !r.name]];
   const VIEW_BY = Object.fromEntries(VIEWS.map((v) => [v[0], v]));
-  const VIEW_TIP = {got: `최근 ${RECENT}일 동안 담당자 이메일을 확보한 바이어`, add: `최근 ${RECENT}일 동안 시트에 넣은 회사`, ready: '이메일이 있고 아직 콜드메일을 보내지 않은 바이어(보류 제외)', reply: '회신·관심·샘플·협의까지 간 바이어', nofit: '담당자는 있는데 등급이 빈 바이어. 재직 확인 전이라도 평가할 수 있습니다', noname: '회사만 있고 담당자가 없는 줄'};
+  const VIEW_TIP = {got: `최근 ${RECENT}일 동안 담당자 이메일을 확보한 바이어`, add: `최근 ${RECENT}일 동안 시트에 넣은 회사`, ready: '재직과 등급을 확인했고 아직 보내지 않아, 지금 콜드메일을 보낼 수 있는 바이어', reply: '회신·관심·샘플·협의까지 간 바이어', nofit: '담당자는 있는데 등급이 빈 바이어. 재직 확인 전이라도 평가할 수 있습니다', noname: '회사만 있고 담당자가 없는 줄'};
   const MAILF = [['ok', '이메일 있음', (r) => r.emailOk], ['none', '이메일 없음', (r) => !r.emailOk]];
   const isoOf = (r) => P.ktCountry(r.country), coKo = (c) => (/^[A-Z]{2}$/.test(c) ? koCountry(c) : c);
-  const viewsHtml = () => `<div class="qv" role="group" aria-label="빠른 보기">${VIEWS.filter(([k]) => k !== 'reply' || S.page !== 'home' || S.f.view === 'reply').map(([k, ic, l, fn]) => [k, ic, l, S.data.rows.filter(fn).length]).filter(([, , , n]) => n).map(([k, ic, l, n]) => `<button type="button" class="qv-b" data-act="view" data-k="${k}" aria-pressed="${S.f.view === k}" title="${esc(VIEW_TIP[k])}">${icon(ic)}${l}<b>${fmt(n)}</b></button>`).join('')}</div>`;
+  const viewsHtml = () => `<div class="qv" role="group" aria-label="빠른 보기">${VIEWS.filter(([k]) => !['reply', 'ready', 'nofit'].includes(k) || S.f.view === k).map(([k, ic, l, fn]) => [k, ic, l, S.data.rows.filter(fn).length]).filter(([, , , n]) => n).map(([k, ic, l, n]) => `<button type="button" class="qv-b" data-act="view" data-k="${k}" aria-pressed="${S.f.view === k}" title="${esc(VIEW_TIP[k])}">${icon(ic)}${l}<b>${fmt(n)}</b></button>`).join('')}</div>`;
   function toolbarHtml() {
-    const d = S.data, f = S.f, home = S.page === 'home';
+    const d = S.data, f = S.f, home = S.page === 'home', vOut = d.rows.filter((r) => r.valid && r.prio !== 'p1' && r.prio !== 'p2').length;
     const opt = (v, label, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(label)}</option>`;
     const cn = {}; d.rows.forEach((r) => { const c = isoOf(r); if (c) cn[c] = (cn[c] || 0) + 1; });
     const ctry = Object.entries(cn).map(([c, n]) => [c, n, coKo(c)]).sort((a, b) => b[1] - a[1] || a[2].localeCompare(b[2], 'ko'));
@@ -799,8 +815,8 @@
       <select id="f-prod" aria-label="추천 품목">${[['', '모든 품목']].concat(P.PRODUCTS.map((p) => [p.k, p.ko])).map(([v, l]) => opt(v, l, f.product)).join('')}</select>
       ${home ? '' : `<select id="f-stage" aria-label="현재 단계">${opt('', '모든 단계', f.stage)}${d.summary.stages.slice(1).map((st, i) => opt(st.k, `${CIRC[i + 1]} ${st.ko} (${st.at})`, f.stage)).join('')}</select>`}
       <select id="f-sheet" aria-label="시트">${opt('', '모든 시트', f.sheet)}${d.sheets.map((s) => opt(s.name, `${s.label} (${s.count})`, f.sheet)).join('')}</select>
-      <select id="f-act" aria-label="할 일">${opt('', '모든 할 일', f.act)}${Object.entries(ACT_X).map(([k, [l, fn]]) => [k, l, d.rows.filter(fn).length]).filter((x) => x[2]).map(([k, l, n]) => opt(k, `${l} (${n})`, f.act)).join('')}${d.summary.actions.filter((a) => a.n && a.k !== 'hold').map((a) => opt(a.k, `${a.ko} (${a.n})`, f.act)).join('')}</select>
-      ${home ? `<div class="ft-mx"><h3>우선순위 × 추천 품목 <span class="mxd-s">유효 바이어 ${fmt(d.summary.kpi.valid)}명 · 숫자를 누르면 그 사람들만 봅니다</span></h3><div id="mx"></div></div>` : ''}</div></div>`;
+      <select id="f-act" aria-label="${home ? '그 밖의 할 일' : '다음 할 일'}">${opt('', home ? '그 밖의 할 일' : '다음 할 일 전체', f.act)}${Object.entries(ACT_X).map(([k, [l, fn]]) => [k, l, d.rows.filter(fn).length]).filter((x) => x[2]).map(([k, l, n]) => opt(k, `${l} (${n})`, f.act)).join('')}${d.summary.actions.filter((a) => a.n && a.k !== 'hold' && (!home || !CY_ACT.includes(a.k) || a.k === f.act)).map((a) => opt(a.k, `${a.ko} (${a.n})`, f.act)).join('')}</select>
+      ${home ? `<div class="ft-mx"><h3>우선순위 × 추천 품목 <span class="mxd-s">유효 바이어 ${fmt(d.summary.kpi.valid)}명${vOut ? `(보류 등 ${fmt(vOut)}명 포함)` : ''} · 숫자를 누르면 그 사람들만 봅니다</span></h3><div id="mx"></div></div>` : ''}</div></div>`;
   }
   const F_SEL = {country: 'f-country', mail: 'f-mail', product: 'f-prod', stage: 'f-stage', sheet: 'f-sheet', act: 'f-act'};
   // 시트에서 번호·회사·이메일 여러 칸을 복사해 붙이면 쉼표로 이어 한 번에 찾습니다
@@ -813,7 +829,7 @@
     el.dispatchEvent(new Event('input', {bubbles: true}));
   }
   function bindToolbar() {
-    $('#f-q').addEventListener('input', (e) => { S.f.q = e.target.value.trim(); S.flatN = 0; renderList(); });
+    $('#f-q').addEventListener('input', (e) => { S.f.q = e.target.value.trim(); S.flatN = 0; renderList(); clearTimeout(S.qT); S.qT = setTimeout(() => { if (S.page === 'home') { $('#cyc').innerHTML = cycleHtml(); $('#mx').innerHTML = matrixHtml(); } }, 250); });
     $('#f-q').addEventListener('paste', pasteMany);
     $('#f-q').addEventListener('keydown', (e) => { if (e.key === 'ArrowDown' || (e.key === 'Enter' && !e.isComposing)) { const b = $('#plist .brow'); if (b) { e.preventDefault(); b.focus(); } } });
     Object.entries(F_SEL).filter(([, id]) => $('#' + id)).forEach(([k, id]) => $('#' + id).addEventListener('change', (e) => { S.f[k] = e.target.value; S.flatN = 0; refreshHome(); }));
@@ -851,7 +867,7 @@
     const f = S.f, solo = S.page === 'plist' && !all ? S.plist : '', v = VIEW_BY[f.view], ml = MAILF.find(([k]) => k === f.mail);
     const base = S.data.rows.filter((r) => (S.page === 'plist' || !f.prio || r.prio === f.prio) && (!f.sheet || r.sheet === f.sheet) && (!v || v[3](r)) && (!f.country || isoOf(r) === f.country) && (!ml || ml[2](r)) &&
       (!f.product || (f.product === 'none' ? !r.prod.some((p) => p !== 'hold') : r.prod.includes(f.product))) &&
-      (!f.stage || (P.STAGES[r.cur].k === f.stage && (f.prio === 'hold' || r.prio !== 'hold'))) && (!f.act || (ACT_X[f.act] ? ACT_X[f.act][1](r) : r.c.action === f.act)));
+      (!f.stage || (P.STAGES[r.cur].k === f.stage && (f.prio === 'hold' || r.prio !== 'hold'))) && (!f.can || !CY_CAN[f.can] || CY_CAN[f.can][1](r)) && (!f.act || (ACT_X[f.act] ? ACT_X[f.act][1](r) : r.c.action === f.act)));
     const hit = f.q ? P.search(base, f.q) : null;
     S.hit = hit ? {near: hit.near, numeric: hit.numeric, words: hit.words, why: new Map(hit.list.map((x) => [x.r.id, x.why]))} : null;
     let list = hit ? hit.list.map((x) => x.r) : base;
@@ -859,34 +875,42 @@
     list.forEach((r) => { S.prioN[r.prio] = (S.prioN[r.prio] || 0) + 1; });
     S.rest = solo ? list.filter((r) => r.prio !== solo).length : 0;
     if (solo) list = list.filter((r) => r.prio === solo);
-    const by = SORT_FN[S.sort] || (hit ? null : SORT_FN[f.view] || ACT_SORT[f.act] || rank); // 검색 중에는 잘 맞는 순서 그대로
+    const by = SORT_FN[S.sort] || (hit ? null : SORT_FN[f.view] || ACT_SORT[f.act] || ({mail: byPrio, followup: byTodo, reply: byTodo}[f.can]) || (f.view === 'ready' ? byPrio : rank)); // 검색 중에는 잘 맞는 순서 그대로
     return by ? list.slice().sort(by) : list;
   }
   const FLABEL = {
     q: (v) => '“' + (v.length > 40 ? v.slice(0, 40) + '…' : v) + '”', view: (v) => (VIEW_BY[v] ? VIEW_BY[v][2] : v), country: coKo, mail: (v) => (MAILF.find(([k]) => k === v) || [0, v])[1], prio: (v) => P.PRIORITY_BY[v].ko + ' · ' + P.PRIORITY_BY[v].title,
     product: (v) => (v === 'none' ? '품목 미지정' : P.PRODUCT_BY[v].ko),
     stage: (v) => { const i = P.STAGES.findIndex((s) => s.k === v); return '현재 단계 ' + CIRC[i] + ' ' + P.STAGES[i].ko; },
-    sheet: (v) => P.shortLabel(v), act: (v) => (ACT_X[v] ? ACT_X[v][0] : '할 일 · ' + (P.ACTION_BY[v] ? P.ACTION_BY[v].ko : v)),
+    sheet: (v) => P.shortLabel(v), act: (v) => (ACT_X[v] ? ACT_X[v][0] : '다음 할 일 · ' + (P.ACTION_BY[v] ? P.ACTION_BY[v].ko : v)),
+    can: (v) => (CY_CAN[v] ? CY_CAN[v][0] : v),
     sort: (v) => '정렬 · ' + (SORTS.find(([k]) => k === v) || [0, v])[1]
   };
   const chipHtml = (k) => { const t = FLABEL[k](k === 'sort' ? S.sort : S.f[k]); return `<button class="fchip" data-act="clear" data-k="${k}" aria-label="${k === 'sort' ? '정렬 되돌리기' : '필터 해제'}: ${esc(t)}">${esc(t)}<b aria-hidden="true">×</b></button>`; };
   // 빈 목록: 왜 비었는지와 다음에 누를 것
   function emptyHtml(cuts, solo) {
-    if (!S.data.rows.length) return `<div class="empty"><b>아직 등록한 바이어가 없습니다</b><span>바이어 발굴에서 회사를 찾아 저장하면 여기에 나옵니다</span><a class="btn btn-sm" href="#/discover">바이어 발굴로 가기</a></div>`;
+    if (!S.data.rows.length) return `<div class="empty"><b>아직 등록한 바이어가 없습니다</b><span>바이어 발굴에서 회사를 찾아 저장하면 여기에 나옵니다</span><a class="btn btn-primary" href="#/discover">바이어 발굴로 가기</a></div>`;
     if (!cuts.length) return `<div class="empty"><b>${solo ? '이 순위에 바이어가 없습니다' : '보여 줄 바이어가 없습니다'}</b><a class="btn btn-sm" href="#/">파이프라인 전체 보기</a></div>`;
     const q = S.f.q, tip = !q ? '조건을 하나씩 풀어 보세요' : cuts.length > 1 ? '다른 조건을 풀거나 검색어를 줄여 보세요' : '검색어를 줄이거나 영문 이름·회사명으로 찾아 보세요';
     return `<div class="empty"><b>${q ? `“${esc(q.length > 40 ? q.slice(0, 40) + '…' : q)}” 검색 결과가 없습니다` : '조건에 맞는 바이어가 없습니다'}</b><span>${tip}</span><button class="btn btn-sm" data-act="clear" data-k="*">${cuts.length > 1 ? '조건 모두 지우기' : q ? '검색어 지우기' : '조건 지우기'}</button></div>`;
   }
+  // 빠른 보기의 숫자는 지금 건 조건 안에서 셉니다(누르면 나올 사람 수)
+  function viewCounts() {
+    const was = S.f;
+    $$('.qv-b').forEach((b) => { S.f = Object.assign({}, was, NO_JOB, {view: b.dataset.k}); const n = filtered().length; b.querySelector('b').textContent = fmt(n); b.classList.toggle('z', !n); });
+    S.f = was;
+  }
   function renderList() {
     if (S.page !== 'home' && S.page !== 'plist') return;
+    viewCounts();
     const solo = S.page === 'plist' ? S.plist : '';
-    const f = S.f, list = filtered(), flat = !solo && !!(f.q || f.view || f.country || f.mail || ACT_SORT[f.act]), hit = S.hit;
+    const f = S.f, list = filtered(), flat = !solo && !!(f.q || f.view || f.country || f.mail || f.can || ACT_SORT[f.act]), hit = S.hit;
     S.lastIds = list.map((r) => r.id);
     { const bs = $('#bk-slot'); if (bs) bs.innerHTML = bkBar(list); }
-    if (!solo) $('#h-list').textContent = f.act ? `${ACT_X[f.act] ? ACT_X[f.act][0] : P.ACTION_BY[f.act].ko} ${fmt(list.length)}명` : f.view === 'reply' ? `회신한 바이어 ${fmt(list.length)}명` : '바이어별 진행';
+    if (!solo) $('#h-list').textContent = f.act ? `${ACT_X[f.act] ? ACT_X[f.act][0] : NEXT_L[f.act] || P.ACTION_BY[f.act].ko} ${fmt(list.length)}명` : f.view === 'reply' ? `회신한 바이어 ${fmt(list.length)}명` : f.view && VIEW_BY[f.view] ? `${VIEW_BY[f.view][2]} ${fmt(list.length)}명` : f.can && CY_CAN[f.can] ? `${CY_CAN[f.can][0]} ${fmt(list.length)}명` : f.stage ? `${P.STAGES.find((x) => x.k === f.stage).ko} 단계 ${fmt(list.length)}명${CY_CAN[f.stage] ? ` · 지금 할 수 있음 ${fmt(list.filter(CY_CAN[f.stage][1]).length)}명` : ''}` : isCut() ? `찾은 바이어 ${fmt(list.length)}명` : '바이어별 진행';
     if (!solo) { // 할 일 하나로 거른 목록(홈에서 온 것): 할 일 설명과 돌아가기만 보이고, 빠른 보기는 필터를 열 때만
-      const one = !!(f.act || f.view === 'reply') && Object.keys(EMPTY_F).filter((k) => f[k]).length === 1, a = one && f.act && P.ACTION_BY[f.act], h = $('#l-hint');
-      $('#list-blk').classList.toggle('one', one); $('#l-home').hidden = !one; h.hidden = !a; h.textContent = a ? hintOf(a) : '';
+      const one = !!(f.act || f.can || f.view === 'reply') && Object.keys(EMPTY_F).filter((k) => f[k]).length === 1, a = one && f.act && P.ACTION_BY[f.act], h = $('#l-hint');
+      $('#list-blk').classList.toggle('one', one); $('.blk-h', $('#list-blk')).classList.toggle('sr', !isCut()); { const b = $('#l-home'); b.hidden = !one; b.href = S.fromHome ? '#/home' : '#/'; b.textContent = S.fromHome ? '← 홈' : '← 파이프라인 전체'; } h.hidden = !a; h.textContent = a ? hintOf(a) : '';
     }
     if (solo) { // 순위 탭의 숫자·주소와 돌아가기도 지금 조건 그대로
       $$('.crumb a[data-p]').forEach((a) => { a.setAttribute('href', listUrl(a.dataset.p)); a.querySelector('.count').textContent = fmt(S.prioN[a.dataset.p] || 0); });
@@ -908,8 +932,8 @@
     const groups = P.PRIORITY.filter((p) => !solo || p.k === solo).map((p) => {
       const rows = list.filter((r) => r.prio === p.k);
       if (!rows.length) return '';
-      const shown = solo ? rows : rows.slice(0, HOME_LIMIT);
-      const head = `${tierChip(p.k)}<h3>${esc(p.title)}</h3><span class="n">${fmt(rows.length)}<small>명</small></span>`;
+      const shown = solo ? rows : rows.slice(0, HOME_LIMIT), sendable = rows.filter((r) => r.canSend).length;
+      const head = `${tierChip(p.k)}<h3>${esc(p.title)}</h3>${sendable && !Object.keys(NO_JOB).some((x) => f[x]) && !solo ? `<a class="lk grp-s" href="#/${esc(filterQs(Object.assign({}, NO_JOB, {prio: p.k, can: 'mail'})))}">지금 보낼 수 있음 ${fmt(sendable)}명${icon('chev')}</a>` : ''}<span class="n">${fmt(rows.length)}<small>명</small></span>`;
       const body = shown.map((r) => rowHtml(r)).join('') + (!solo && rows.length > HOME_LIMIT ? `<a class="more" href="${esc(listUrl(p.k))}">${esc(p.ko)} ${fmt(rows.length)}명 모두 보기<span aria-hidden="true"> →</span></a>` : '');
       if (solo) return `<section class="grp t-${p.k}">${body}</section>`;
       if (p.k === 'hold' && f.prio !== 'hold') return `<details class="grp t-hold" data-grp="hold"${S.more.holdOpen || f.act || !list.some((r) => r.prio !== 'hold') ? ' open' : ''}><summary class="grp-h">${head}</summary>${body}</details>`;
@@ -938,24 +962,28 @@
     return `<span class="who-y">${WHY[k][0]} · ${cutAt ? '…' : ''}${hl(t.slice(cutAt, cutAt + 70), words)}${t.length > cutAt + 70 ? '…' : ''}</span>`;
   }
   const mailNote = (r) => (r.c.mk === 'unopened' || r.masked ? '이메일 미열람' : '이메일 없음');
+  // 다른 시트에 같은 번호가 있으면 시트 이름도 함께
+  function dupNo(r) { if (S.noOf !== S.data) { S.noOf = S.data; S.noN = {}; S.data.rows.forEach((x) => { S.noN[x.no] = (S.noN[x.no] || 0) + 1; }); } return S.noN[r.no] > 1; }
   function rowHtml(r, o) {
     const w = S.hit ? S.hit.words : [], v = S.f.view, when = v === 'add' ? r.addAt && `${md(r.addAt)} 추가` : (v === 'got' || S.sort === 'got') && r.gotAt ? `${md(r.gotAt)} 확보` : '';
     const vf = needVf(r), unv = isUnvMail(r), ge = !vf && P.needFit(r) && P.STAGES[r.cur].k === 'grade';
-    const rep = r.c.action === 'reply' ? gmailOpen(r, 'vf-b', 'Gmail에서 답장') : '';
+    const wr = (act, t) => `<button class="vf-b" type="button" data-act="${act}" data-id="${esc(r.id)}" aria-label="${esc(adPlain(r.name))}에게 ${t}">${icon('send')}<span>${t}</span></button>`;
+    const rep = r.c.action === 'reply' ? gmailOpen(r, 'vf-b', 'Gmail에서 답장') : r.canSend ? wr('compose-one', '메일 쓰기') : r.canFollow ? wr('fu-one', `${r.fuStep}차 쓰기`) : '';
+    const fail = failOf('cold', r.id) || failOf('fu', r.id);
     const a = `<a class="brow${vf || ge || rep ? ' has-vf' : ''}" href="${buyerHref(r.id)}" data-act="go">
       <div class="who-w"><div class="who"><span class="who-n">${r.name ? `<strong>${hl(r.name, w)}</strong><span class="sub">${hl(r.title || '직책 미기재', w)}</span>` : '<strong class="muted">담당자 찾기 전</strong>'}</span><span class="co-l">${hl(r.company, w)} · ${esc(coKo(isoOf(r)) || r.country)}</span>
-        <span class="who-m"><span class="bno">${o && o.sheet ? `<span class="bno-s">${esc(r.label)}</span>` : ''}No.${esc(r.no)}</span>${r.emailOk ? `<span class="who-e${unv ? ' is-unv' : ''}" translate="no"${unv ? ` data-tip="${esc(UNV_TIP)}"` : ''}>${icon(unv ? 'alert' : 'mail')}<span>${hl(r.email, w)}</span>${unv ? '<b class="unv-t">Unverified</b>' : ''}${r.freeMail ? FREE_T : ''}</span>` : `<span class="muted">${mailNote(r)}</span>`}</span>${S.hit ? whyHtml(r, S.hit.why.get(r.id), w) : ''}</div></div>
-      <div class="fit"><span class="fit-g">${o && o.tier ? tierChip(r.prio) : ''}${gradeBadge(r.grade)}${r.score != null ? `<span class="mono muted">${r.score}점</span>` : ''}${when ? `<span class="who-t"${v !== 'add' && r.gotBy ? ` title="${esc(r.gotBy)}에서 확보"` : ''}>${when}</span>` : ''}${fuLate(r) ? fuBadge(r) : ''}</span><span class="tagrow">${prodTags(r)}${krSlot(r)}</span></div>
+        <span class="who-m"><span class="bno">${(o && o.sheet) || dupNo(r) ? `<span class="bno-s">${esc(r.label)}</span>` : ''}No.${esc(r.no)}</span>${r.emailOk ? `<span class="who-e${unv ? ' is-unv' : ''}" translate="no"${unv ? ` data-tip="${esc(UNV_TIP)}"` : ''}>${icon(unv ? 'alert' : 'mail')}<span>${hl(r.email, w)}</span>${unv ? '<b class="unv-t">확인 안 됨</b>' : ''}${r.freeMail ? FREE_T : ''}</span>` : `<span class="muted">${mailNote(r)}</span>`}</span>${S.hit ? whyHtml(r, S.hit.why.get(r.id), w) : ''}</div></div>
+      <div class="fit"><span class="fit-g">${o && o.tier ? tierChip(r.prio) : ''}${gradeBadge(r.grade)}${r.score != null ? `<span class="mono muted">${r.score}점</span>` : ''}${when ? `<span class="who-t"${v !== 'add' && r.gotBy ? ` title="${esc(r.gotBy)}에서 확보"` : ''}>${when}</span>` : ''}${fuLate(r) ? fuBadge(r) : ''}${fail ? `<span class="bdg b-due">${fail.unsure ? '보냈는지 확인 안 됨' : '보내지 못함'}</span>` : ''}${S.bkFail[r.id] && (S.bkFail[r.id] !== 'vf' || vf) ? `<span class="bdg b-due">${S.bkFail[r.id] === 'vf' ? '재직' : '1촌 신청'} 기록 실패</span>` : ''}</span><span class="tagrow">${prodTags(r)}${krSlot(r)}</span></div>
       <div class="prog">${track(r)}${curText(r)}</div><span class="chev">${icon('chev')}</span></a>`;
     // 줄 전체가 링크라 고르기 칸·버튼은 링크 밖(같은 자리 위)에 둡니다
     const on = S.pick.has(r.id), no = pickWhy(r);
     const ck = `<label class="pk-c"${no ? ` data-tip="지금은 콜드메일을 못 보냄 · ${esc(no)}"` : ''}><input type="checkbox" data-pk value="${esc(r.id)}"${on ? ' checked' : ''} aria-label="${esc(adPlain(r.name || r.company))} 선택"></label>`;
-    return `<div class="brow-w pk${on ? ' on' : ''}">${ck}${a}${vf ? `<button class="vf-b" type="button" data-act="pm" data-st="verified" data-id="${esc(r.id)}" aria-label="${esc(adPlain(r.name))} 재직 확인 완료" data-tip="LinkedIn 현재 회사·직책이 맞으면 눌러 주세요 · 시트 담당자 상태 Verified">${icon('ucheck')}<span>재직 확인</span></button>` : ge ? `<button class="vf-b" type="button" data-act="ge" data-m="pick" data-id="${esc(r.id)}" aria-label="${esc(adPlain(r.name))} 적합성 평가">${icon('star')}<span>적합성 평가</span></button>` : rep}</div>`;
+    return `<div class="brow-w pk${on ? ' on' : ''}">${ck}${a}${vf ? `<button class="vf-b" type="button" data-act="bk-one" data-id="${esc(r.id)}" aria-label="${esc(adPlain(r.name))} 재직 확인하기">${icon('ucheck')}<span>재직 확인하기</span></button>` : ge ? `<button class="vf-b" type="button" data-act="ge" data-m="pick" data-id="${esc(r.id)}" aria-label="${esc(adPlain(r.name))} 적합성 평가">${icon('star')}<span>적합성 평가</span></button>` : rep}</div>`;
   }
 
   /* ---------- 목록에서 고르기 → 콜드메일 일괄 발송 (v34) ----------
      바이어 줄 왼쪽 칸으로 고르면 아래 막대와 위 ‘콜드메일 보내기’ 버튼이 고른 사람 기준으로 바뀝니다.
-     보내기 창은 고른 사람 중 지금 보낼 수 있는 사람만 모두 체크한 채로 열립니다(서버 발송 기준은 그대로). */
+     보내기 창은 고른 사람 중 지금 보낼 수 있는 사람만 담아 열립니다. ‘모두 선택’이면 초안·확인할 점이 있는 사람은 체크를 뺍니다(서버 발송 기준은 그대로). */
   function pickWhy(r) {
     if (r.canSend) return '';
     if (r.c.sent) return '이미 보냄';
@@ -970,6 +998,8 @@
     return '지금 단계에선 못 보냄';
   }
   const isCut = () => Object.keys(EMPTY_F).some((k) => S.f[k]);
+  // 목록에서 메일 창을 열 때 미리 체크할 사람. 초안이 있거나 확인할 점이 있으면 명단에는 두고 체크만 뺍니다
+  const safeSel = (ids) => ids.filter((id) => { const r = S.data.byId[id]; return r && !r.draft && !r.unv && !r.coSent && !failOf('cold', id); });
   const listSend = () => (S.lastIds || []).map((id) => S.data.byId[id]).filter((r) => r && r.canSend);
   function syncPick() {
     const d = S.data;
@@ -981,21 +1011,30 @@
     if (all) { const ids = S.lastIds || [], n = ids.filter((id) => S.pick.has(id)).length; all.checked = !!ids.length && n === ids.length; all.indeterminate = n > 0 && n < ids.length; }
     const b = $('#ph-send');
     if (b) {
-      const cut = isCut(), n = sel.length ? ok.length : cut ? listSend().length : Number(b.dataset.n) || 0;
+      const cut = isCut() || S.page === 'plist', n = sel.length ? ok.length : cut ? listSend().length : Number(b.dataset.n) || 0; // 고르는 동안에는 이 단추를 숨기고 아래 막대만 씁니다
       b.dataset.act = sel.length || cut ? 'pk-send' : 'compose-bulk';
-      b.innerHTML = `${icon('send')}${sel.length ? '선택한 바이어에게 보내기' : cut ? '이 목록에 콜드메일' : '콜드메일 보내기'}<span class="bn">${fmt(n)}</span>`;
-      b.disabled = !n;
+      b.innerHTML = `${icon('send')}${cut ? '이 목록에 콜드메일' : '콜드메일 보내기'}<span class="bn">${fmt(n)}</span>`;
+      b.disabled = !n; b.hidden = cut && !n && !sel.length; // 거른 목록에 보낼 사람이 없으면 단추도 없습니다
       if (n) b.removeAttribute('title'); else b.title = sel.length ? '고른 바이어 중 지금 보낼 수 있는 사람이 없습니다' : cut ? '지금 목록에 보낼 수 있는 사람이 없습니다' : '지금 보낼 바이어가 없습니다';
     }
     const gb = $('#ph-ge');
     if (gb) {
-      const n = sel.length || (S.lastIds || []).filter((id) => d.byId[id] && P.needFit(d.byId[id])).length;
+      const n = sel.length ? sel.filter((r) => !P.fitWhyNot(r)).length : (S.lastIds || []).filter((id) => d.byId[id] && P.needFit(d.byId[id])).length;
       gb.dataset.m = sel.length ? 'pick' : 'all';
       const cut = isCut();
-      gb.innerHTML = `${icon('star')}${sel.length ? '선택한 바이어 평가' : cut ? '이 목록 적합성 평가' : '적합성 평가'}<span class="bn">${fmt(n)}</span>`;
-      gb.disabled = !n;
+      gb.innerHTML = `${icon('star')}${cut ? '이 목록 적합성 평가' : '적합성 평가'}<span class="bn">${fmt(n)}</span>`;
+      gb.disabled = !n; gb.hidden = cut && !n && !sel.length;
       if (n) gb.removeAttribute('title'); else gb.title = '지금 목록에 등급이 빈 바이어가 없습니다';
     }
+    const jb = $('#ph-job'); // 칸으로 거른 목록에서는 그 칸의 일이 주 단추
+    if (jb) {
+      const g = S.f.can && !sel.length ? bkGroups((S.lastIds || []).map((id) => d.byId[id])).filter((x) => x.st === S.f.can) : [], one = g.length === 1 && !['send', 'ge'].includes(g[0].k) ? g[0] : null;
+      jb.hidden = !one; if (one) { jb.dataset.k = one.k; jb.innerHTML = `${icon(one.ic)}${esc(one.ko)} ${fmt(one.n)}명 시작`; }
+      if (gb) { gb.classList.toggle('btn-primary', S.f.can === 'grade'); if (S.f.can && S.f.can !== 'grade') gb.hidden = true; }
+      if (b && S.f.can && S.f.can !== 'mail') b.hidden = !sel.length;
+      const bs = $('#bk-slot'); if (bs) bs.hidden = !!one || S.f.can === 'grade';
+    }
+    { const h = $('.ph-act'); if (h) h.classList.toggle('picking', !!sel.length); } // 고르는 동안에는 아래 막대의 단추만
     const slot = $('#pk-slot');
     if (!slot) return;
     if (!sel.length) { slot.innerHTML = ''; return; }
@@ -1007,29 +1046,31 @@
       <span class="sub">${ok.length === sel.length ? '모두 지금 보낼 수 있습니다' : `보낼 수 있음 <b>${fmt(ok.length)}명</b>${whyTxt ? ` · 못 보냄: ${whyTxt}` : ''}`}</span>${off ? `<span class="pk-off">${icon('alert')}지금 목록에 없는 ${fmt(off)}명 포함</span>` : ''}<span class="spacer"></span>
       <button class="btn btn-sm" type="button" data-act="pk-clear">선택 해제</button><button class="btn btn-sm" type="button" data-act="ge" data-m="pick">${icon('star')}적합성 평가</button><button class="btn btn-primary btn-sm" type="button" data-act="pk-send"${ok.length ? '' : ' disabled'}>${icon('send')}${ok.length ? `${fmt(ok.length)}명에게 콜드메일` : '보낼 수 있는 사람 없음'}</button></div>`;
   }
+  S.pkAll = new Set(); // ‘모두 선택’으로 들어온 사람
   function pickSend() {
     const d = S.data, sel = [...S.pick].map((id) => d.byId[id]).filter(Boolean), ok = sel.filter((r) => r.canSend);
-    if (!sel.length) { const ls = listSend(); return ls.length ? openCompose('bulk', null, 'cold', 0, ls.map((r) => r.id)) : toast('지금 목록에 보낼 수 있는 사람이 없습니다', true); }
+    if (!sel.length) { const ls = listSend().map((r) => r.id); return ls.length ? openCompose('bulk', null, 'cold', 0, ls, {sel: safeSel(ls)}) : toast('지금 목록에 보낼 수 있는 사람이 없습니다', true); }
     if (!ok.length) return toast('고른 바이어 중 지금 보낼 수 있는 사람이 없습니다', true);
-    openCompose('bulk', null, null, null, ok.map((r) => r.id), {picked: sel.length});
+    const ids = ok.map((r) => r.id), safe = new Set(safeSel(ids)); // ‘모두 선택’으로 들어온 사람은 초안·확인할 점이 있으면 체크를 뺍니다. 한 명씩 고른 사람은 그대로
+    openCompose('bulk', null, null, null, ids, {picked: sel.length, sel: ids.filter((id) => safe.has(id) || !S.pkAll.has(id))});
   }
   // 줄 고르기: Shift+클릭이면 앞서 누른 줄부터 이 줄까지 (화면 순서)
   document.addEventListener('click', (e) => {
     const t = e.target;
     if (!t.matches || !t.matches('#plist input[data-pk]')) return;
     const all = [...document.querySelectorAll('#plist input[data-pk]')], i = all.indexOf(t);
-    const set = (el) => { if (t.checked) S.pick.add(el.value); else S.pick.delete(el.value); };
+    const set = (el) => { S.pkAll.delete(el.value); if (t.checked) S.pick.add(el.value); else S.pick.delete(el.value); };
     if (e.shiftKey && S.pkLast != null && all[S.pkLast] && S.pkLast !== i) all.slice(Math.min(i, S.pkLast), Math.max(i, S.pkLast) + 1).forEach(set);
     else set(t);
     S.pkLast = i;
-    syncPick();
+    syncPick(); say(`${fmt(S.pick.size)}명 고름`);
   });
   document.addEventListener('change', (e) => {
     if (e.target.id !== 'pk-all') return;
     const on = e.target.checked;
-    (S.lastIds || []).forEach((id) => { if (on) S.pick.add(id); else S.pick.delete(id); });
+    (S.lastIds || []).forEach((id) => { if (on) { if (!S.pick.has(id)) S.pkAll.add(id); S.pick.add(id); } else { S.pick.delete(id); S.pkAll.delete(id); } });
     S.pkLast = null;
-    syncPick();
+    syncPick(); say(`${fmt(S.pick.size)}명 고름`);
   });
 
   /* ---------- 바이어 찾기 창 (Ctrl K · 어느 화면에서든) ---------- */
@@ -6330,7 +6371,7 @@
     if (r.unv) out.push(['bad', '이메일 확인 안 됨 · 반송될 수 있음', '재직은 확인했지만, 받는 주소가 맞는지는 Apollo가 확인하지 못했습니다(Unverified).']);
     if (r.draft && S.cm && S.cm.mode !== 'one') out.push(['warn', '써 둔 초안 있음', '초안 대신 이 창의 제목과 본문으로 나가고, 임시보관함의 초안은 사라집니다. 초안대로 보내려면 여기서 빼고 바이어 상세에서 보내세요.', (n) => `써 둔 초안 ${fmt(n)}개가 사라집니다`]);
     if (r.coSent) {
-      const l = r.mates.map((id) => S.data.byId[id]).filter((m) => m && m.c.sent).sort(SORT_FN.sent), one = (m) => { const n = P.bizDays(m.c.sent.date, S.data.today); return `${m.name}에게 ${md(m.c.sent.date)} 보냄(${n > 0 ? `${fmt(n)}영업일 전` : '오늘'})`; };
+      const l = r.mates.map((id) => S.data.byId[id]).filter((m) => m && m.c.sent).sort(SORT_FN.sent), one = (m) => { const n = P.dayDiff(m.c.sent.date, S.data.today); return `${m.name}에게 ${md(m.c.sent.date)} 보냄(${n <= 0 ? '오늘' : n === 1 ? '어제' : `${fmt(n)}일 전`})`; };
       out.push(['warn', `같은 회사에 이미 보냄 · ${md(l[0].c.sent.date)}`, `${l.slice(0, 3).map(one).join(', ')}${l.length > 3 ? ` 외 ${fmt(l.length - 3)}명` : ''}. 짧은 기간에 되풀이되지 않는지 확인하세요.`]);
     }
     const mates = selected ? r.mates.filter((m) => selected.has(m)).length : 0;
@@ -6397,7 +6438,7 @@
     const warn = (r, sel) => (fu ? fuWarn(r) : cmWarn(r, sel));
     const toHtml = one
       ? `<div class="cm-one">${tierChip(rows[0].prio)}<div><b translate="no">${esc(rows[0].name)}</b><span class="sub">${esc(rows[0].title || '')} · ${esc(rows[0].company)} · ${esc(coKo(isoOf(rows[0])) || rows[0].country)}</span><span class="mono">${esc(rows[0].email)}</span><span class="tagrow">${warn(rows[0], null)}</span></div></div>`
-      : `<div class="cm-quick" role="group" aria-label="묶어서 고르기">${cmGroups(cm).map(([k, l, ids]) => `<button class="chipb" type="button" data-act="cm-pick" data-k="${k}">${l} <b>${fmt(ids.length)}</b></button>`).join('')}${cmGroups(cm).length ? '' : '<span class="sub">묶어서 고를 사람이 없습니다. 초안이 있거나 이메일이 확인 안 된 사람이라 한 명씩 확인하고 고르세요.</span>'}<button class="btn btn-sm" type="button" data-act="cm-pick" data-k="none">모두 해제</button></div>${!fu && cmGroups(cm).length && rows.some((r) => r.draft && (r.prio === 'p1' || r.prio === 'p2')) ? `<p class="sub cm-dr">써 둔 초안이 있는 ${fmt(rows.filter((r) => r.draft && (r.prio === 'p1' || r.prio === 'p2')).length)}명은 묶어 고르기에 넣지 않았습니다. 명단에서 한 명씩 고르세요.</p>` : ''}
+      : `<div class="cm-quick" role="group" aria-label="묶어서 고르기">${cmGroups(cm).map(([k, l, ids]) => `<button class="chipb" type="button" data-act="cm-pick" data-k="${k}">${l} <b>${fmt(ids.length)}</b></button>`).join('')}${cmGroups(cm).length ? '' : '<span class="sub">묶어서 고를 사람이 없습니다. 초안이 있거나 이메일이 확인 안 된 사람이라 한 명씩 확인하고 고르세요.</span>'}<button class="btn btn-sm" type="button" data-act="cm-pick" data-k="none">모두 해제</button></div>${fu ? '' : '<p class="sub cm-dr" id="cm-dr" hidden></p>'}
         ${rows.length > 5 ? `<div class="cm-fl"><select id="cm-show" aria-label="명단에서 볼 사람">${[['', `전체 ${fmt(rows.length)}명`], ['sel', '고른 사람만']].concat(fu ? [] : [['unv', `이메일 확인 안 됨 ${fmt(rows.filter((r) => r.unv).length)}명`], ['draft', `써 둔 초안 있음 ${fmt(rows.filter((r) => r.draft).length)}명`]]).map(([k, l]) => `<option value="${k}"${k === (cm.show || '') ? ' selected' : ''}>${l}</option>`).join('')}</select><input type="search" id="cm-q" class="cm-q" value="${esc(cm.q || '')}" aria-label="받는 사람 찾기" placeholder="이름, 회사, 나라, 품목" autocomplete="off"></div>` : ''}<ul class="cm-list">${rows.map((r) => `<li data-id="${esc(r.id)}" data-q="${esc([r.name, r.company, r.country, coKo(isoOf(r)), r.email].concat(r.prod.map((x) => (P.PRODUCT_BY[x] ? P.PRODUCT_BY[x].ko : ''))).join(' ').toLowerCase())}"><label><input type="checkbox" data-cm="pick" value="${esc(r.id)}"${cm.sel.has(r.id) ? ' checked' : ''}>${tierChip(r.prio)}<span class="cm-who"><b translate="no">${esc(r.name)}</b><span class="sub">${esc(r.company)} · ${esc(coKo(isoOf(r)) || r.country)}</span><span class="mono sub">${esc(r.email)}</span><span class="sub">${r.grade ? `${esc(r.grade)}등급 ${r.score != null ? r.score + '점' : ''}` : ''}${r.prod.length ? ' · ' + r.prod.map((x) => esc(P.PRODUCT_BY[x] ? P.PRODUCT_BY[x].ko : '')).filter(Boolean).join(', ') : ''}</span></span><span class="tagrow" data-warn="${esc(r.id)}">${warn(r, cm.sel)}</span></label><a class="cm-d" href="${buyerHref(r.id)}" target="_blank" aria-label="${esc(r.name)} 상세를 새 탭에서 열기">상세</a></li>`).join('')}</ul><p class="nil" id="cm-nil" role="status" hidden>맞는 사람이 없습니다.</p>`;
 
     const t = cm.tpl, tools = `<div class="cm-tools" role="group" aria-label="본문에 넣기"><button class="btn btn-sm" type="button" data-act="cm-ins" data-k="이름">이름 넣기</button><button class="btn btn-sm" type="button" data-act="cm-ins" data-k="회사명">회사명 넣기</button>${fu ? '' : '<button class="btn btn-sm" type="button" data-act="cm-bold">굵게</button>'}<span class="spacer"></span><button class="btn btn-sm" type="button" data-act="cm-reset">원문으로 되돌리기</button></div>`;
@@ -6463,6 +6504,10 @@
     { const ids = cm.mode === 'one' ? cm.pool : cm.pool.filter((id) => cm.sel.has(id)), c = {}, b = $('#cm-nn');
       ids.forEach((id) => cmWarnList(d.byId[id], cm.sel).forEach((x) => { const l = x[1].split(' · ')[0]; (c[l] = c[l] || {n: 0, say: x[3]}).n++; }));
       const k = Object.keys(c), v = !k.length ? '' : !wide && cm.view === 'see' ? `보내기 전에 확인할 점 ${fmt(k.length)}가지 보기` : `보내기 전에 확인: ${k.map((x) => (c[x].say ? c[x].say(c[x].n) : `${x} ${fmt(c[x].n)}명`)).join(', ')}`; b.hidden = !k.length; if (b.textContent !== v) b.textContent = v; $('#cm-ns').hidden = !wide || !t || !n || !!cm.seen; }
+    { const p = $('#cm-dr'); if (p) { // 체크된 것과 말이 어긋나지 않게 그때그때
+      const l = cm.pool.filter((id) => d.byId[id].draft), on = l.filter((id) => cm.sel.has(id)).length, rest = cm.only ? cm.pool.filter((id) => !cm.sel.has(id) && !safeSel([id]).length).length : l.length;
+      const v = on ? `써 둔 초안이 있는 ${fmt(on)}명이 들어 있습니다. 보내면 그 초안은 사라집니다.` : !rest ? '' : cm.only ? `초안이 있거나 확인할 점이 있는 ${fmt(rest)}명은 체크하지 않았습니다. 명단에서 한 명씩 고르세요.` : cmGroups(cm).length ? `써 둔 초안이 있는 ${fmt(rest)}명은 묶어 고르기에 넣지 않았습니다. 명단에서 한 명씩 고르세요.` : '';
+      p.hidden = !v; if (p.textContent !== v) p.textContent = v; } }
     if (cm.q || cm.show) cmFind();
     $$('#compose .cm-seg button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.k === (wide && cm.view === 'to' ? 'edit' : cm.view)));
     if (cm.mode === 'one') { const nt = $('#cm-notes'); if (nt) nt.innerHTML = cmNotes(cm.pool); return; }
@@ -6575,6 +6620,7 @@
     if (dlg.open) dlg.close();
     dlg.innerHTML = '';
     if (document.activeElement === document.body) focusTo($('#main h1'));
+    if (sent && (S.page === 'home' || S.page === 'plist')) refreshHome();
     if (sent && S.page === 'today') keepFocus(document.body, renderToday, '#main h1'); // 새로 읽기가 실패해도 보내지 못한 사람이 홈에 바로 보이게
     cmSave();
     if (kept) toast('쓰던 내용을 하루 동안 남겨 둡니다. 다시 열면 이어집니다');
@@ -6669,17 +6715,17 @@
     return Object.keys(BK).map((k) => {
       const ids = list.filter(BK_OF[k]).map((r) => r.id);
       return ids.length ? Object.assign({k, ids, n: ids.length, no: ST_I[BK[k].st] + 1}, BK[k]) : null;
-    }).filter(Boolean);
+    }).filter(Boolean).sort((a, b) => a.no - b.no);
   }
   const bkLab = (g) => `<i class="stn" aria-hidden="true">${g.no}</i><span class="sr">${g.no}단계 </span>${esc(g.ko)}`;
   function bkBar(list) {
     const gs = bkGroups(list);
-    if (!gs.length) return '';
+    if (!gs.length || (gs.length === 1 && gs[0].k === 'send' && $('#ph-send'))) return ''; // 보내기만 남으면 위쪽 단추와 같습니다
     if (gs.length === 1) {
       const g = gs[0];
-      return `<button class="btn btn-sm bk-b" type="button" data-act="bk" data-k="${g.k}" data-tip="${esc(g.how)}">${icon('ff')}<span>${bkLab(g)} ${fmt(g.n)}명 ${g.k === 'send' ? '보내기' : '진행'}</span></button>`;
+      return `<button class="btn btn-sm bk-b" id="bk-top" type="button" data-act="bk" data-k="${g.k}" data-tip="${esc(g.how)}">${icon('ff')}<span>${esc(g.ko)} ${fmt(g.n)}명 ${g.k === 'send' ? '보내기' : '진행'}</span></button>`;
     }
-    return `<details class="bk-d"><summary class="btn btn-sm bk-b">${icon('ff')}<span>단계 한 번에 진행</span><span class="bn">${gs.length}</span></summary>
+    return `<details class="bk-d"><summary class="btn btn-sm bk-b" id="bk-top">${icon('ff')}<span>단계 한 번에 진행</span></summary>
       <div class="bk-m">${gs.map((g) => `<button type="button" data-act="bk" data-k="${g.k}"><span class="bk-ic">${icon(g.ic)}</span><span class="bk-t"><b>${bkLab(g)}</b><small>${esc(g.how)}</small></span><span class="bk-n">${fmt(g.n)}명</span></button>`).join('')}</div></details>`;
   }
   function bkStart(k) {
@@ -6687,12 +6733,14 @@
     const g = bkGroups(filtered()).find((x) => x.k === k);
     if (!g) return toast('지금 목록에 이 단계 바이어가 없습니다', true);
     if (k === 'ge') return openGe('all');
-    if (k === 'send') return openCompose('bulk', null, 'cold', 0, g.ids);
+    if (k === 'send') return openCompose('bulk', null, 'cold', 0, g.ids, {sel: safeSel(g.ids)});
     if (k === 'fu1' || k === 'fu2') return openCompose('bulk', null, 'fu', k === 'fu1' ? 1 : 2, g.ids);
     if (k === 'rv') return bkReveal(g);
     S.bk = {k, ids: g.ids, i: 0, st: {}, msg: {}, note: {}, open: {}, pick: {}, wait: [], save: k === 'vf' || !!(S.data.api && S.data.api.liMark)};
     bkShow();
   }
+  // 줄의 ‘재직 확인하기’: 그 사람 한 명만 같은 창에서. LinkedIn 프로필을 보고 나서 기록합니다
+  function bkOne(id) { S.bk = {k: 'vf', ids: [id], from: id, i: 0, st: {}, msg: {}, note: {}, open: {}, pick: {}, wait: [], save: true}; bkShow(); }
   function bkShow() {
     const dlg = $('#bulk');
     renderBulk();
@@ -6735,17 +6783,18 @@
     if (sub) sub.innerHTML = bkSub();
     if (rail) rail.innerHTML = bkRail();
     if (bar) { const c = bkCount(), v = b.k === 'rv' ? c.done + c.none + c.err : Math.min(b.i, b.ids.length); bar.firstElementChild.style.width = pct(v, b.ids.length) + '%'; bar.setAttribute('aria-valuenow', v); }
-    if (b.k === 'rv' || b.i >= b.ids.length) { const m = $('#bk-main'), f = $('#bk-foot'); if (m) m.innerHTML = bkMain(); if (f) f.innerHTML = bkFoot(); }
+    if (b.k === 'rv' || b.i >= b.ids.length || (b.k === 'vf' && b.st[b.ids[b.i]] && !b.ask)) { const m = $('#bk-main'), f = $('#bk-foot'); if (m) m.innerHTML = bkMain(); if (f) f.innerHTML = bkFoot(); }
   }
   function renderBulk() {
     const b = S.bk, dlg = $('#bulk');
     if (!b) return;
-    const g = BK[b.k], n = b.ids.length;
+    const g = BK[b.k], n = b.ids.length, tb = dlg.querySelector(':scope > .toast-box'); // 되돌리기 알림은 다시 그려도 남깁니다
     dlg.innerHTML = `<div class="dlg-in"><header class="dlg-h"><div><h2 id="bk-title"><span class="bk-ic">${icon(g.ic)}</span>${b.k === 'rv' ? 'Apollo 이메일 열기' : b.k === 'vf' ? '재직 확인' : 'LinkedIn 1촌 신청'}</h2><p class="sub" id="bk-sub" aria-live="polite">${bkSub()}</p></div>
         <button class="btn btn-sm" type="button" data-act="bk-close">닫기</button></header>
       <div class="dlg-b bk-body"><div class="bk-bar" id="bk-bar" role="progressbar" aria-label="진행" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="0"><i></i></div>
         <div class="bk-grid${b.k === 'rv' ? ' rv' : ''}"><ol class="bk-rail" id="bk-rail" aria-label="바이어 ${fmt(n)}명">${bkRail()}</ol><div class="bk-main" id="bk-main">${bkMain()}</div></div></div>
       <footer class="dlg-f" id="bk-foot">${bkFoot()}</footer></div>`;
+    if (tb) dlg.appendChild(tb);
     bkRefresh();
     const ta = $('#bk-note');
     if (ta) ta.addEventListener('input', () => { S.bk.note[b.ids[b.i]] = ta.value; const c = $('#bk-cnt'); if (c) c.textContent = `${fmt(ta.value.length)}자`; });
@@ -6781,17 +6830,19 @@
       const v = b.ids.filter((id) => b.st[id] === 'done' && b.pick[id] === 'verified').length;
       return `<div class="bk-sum"><div class="ok"><b>${fmt(v)}</b><span>재직 확인</span></div><div><b>${fmt(c.done - v)}</b><span>퇴사·불일치</span></div><div><b>${fmt(rest)}</b><span>아직 안 함</span></div>${c.saving ? `<div><b>${fmt(c.saving)}</b><span>기록 중</span></div>` : ''}${c.err ? `<div class="bad"><b>${fmt(c.err)}</b><span>기록 실패</span></div>` : ''}</div>
         ${errs.length ? `<ul class="bk-errs">${errs.map((id) => `<li><b>${esc(adPlain(d.byId[id].name))}</b> ${esc(b.msg[id] || '')}</li>`).join('')}</ul>` : ''}
+        ${b.ids.filter((id) => b.st[id] === 'done' && b.was && b.was[id]).length ? `<ul class="bk-errs bk-did">${b.ids.filter((id) => b.st[id] === 'done' && b.was && b.was[id]).map((id) => `<li><b>${esc(adPlain(d.byId[id].name))}</b> ${PM_KO[b.pick[id]]} <button class="btn btn-sm" type="button" data-act="bk-undo" data-id="${esc(id)}">되돌리기</button></li>`).join('')}</ul>` : ''}
         ${restAt >= 0 ? `<button class="lk" type="button" data-act="bk-go" data-i="${restAt}">아직 안 한 사람부터 다시${icon('chev')}</button>` : ''}`;
     }
     const id = b.ids[b.i], r = d.byId[id], s = b.st[id], ok = b.pick[id] === 'verified';
     return `<div class="bk-p"><div class="bk-who"><b translate="no">${esc(adPlain(r.name))}</b><span class="sub">${esc(r.title || '직책 미기재')}</span><span>${esc(r.company)} · ${esc(coKo(isoOf(r)) || r.country)}</span><span class="muted">${esc(r.label)} No.${esc(r.no)}${r.grade ? ` · ${esc(r.grade)}등급` : ''}</span></div>
         ${s === 'done' ? `<span class="pill ${ok ? 'ok' : 'bad'}">${icon(ok ? 'tick' : 'x')}${esc(PM_KO[b.pick[id]])} 기록함</span>` : s === 'saving' ? '<span class="pill"><span class="spin"></span>기록 중</span>' : s === 'err' ? `<span class="pill bad" title="${esc(b.msg[id] || '')}">기록 실패</span>` : ''}</div>
-      <div class="bk-vf"><dl class="kv"><dt>시트 직책</dt><dd>${esc(r.title || '—')}</dd><dt>시트 회사</dt><dd>${esc(r.company)}</dd><dt>담당자 상태</dt><dd>${esc(r.person || '빈 칸')}</dd>${r.emailOk ? `<dt>이메일</dt><dd translate="no">${esc(r.email)}${isUnvMail(r) ? ' <b class="unv-t">Unverified</b>' : ''}</dd>` : ''}</dl>
+      <div class="bk-vf"><dl class="kv"><dt>시트 직책</dt><dd>${esc(r.title || '—')}</dd><dt>시트 회사</dt><dd>${esc(r.company)}</dd><dt>담당자 상태</dt><dd>${esc(s === 'done' ? PM_KO[b.pick[id]] : koState(r.person) || '빈 칸')}</dd>${r.emailOk ? `<dt>이메일</dt><dd translate="no">${esc(r.email)}${isUnvMail(r) ? ' <b class="unv-t">Unverified</b>' : ''}</dd>` : ''}</dl>
         <p class="bk-hint">LinkedIn <b>경력</b>의 현재 회사·직책이 같으면 <b>재직 확인</b></p></div>`;
   }
   function bkVfFoot() {
     const b = S.bk, id = b.ids[b.i], r = S.data.byId[id], s = b.st[id], did = s === 'done' || s === 'saving', opened = b.open[id] || did;
-    return `<button class="btn" type="button" data-act="bk-prev"${b.i ? '' : ' disabled'}>이전</button><button class="btn" type="button" data-act="bk-skip">${did ? '다음' : '건너뛰기'}</button><span class="spacer"></span>
+    if (b.ask && b.ask.id === id && !did) return `<span class="bk-ask" role="status"><b>${esc(adPlain(r.name))}</b> ${b.ask.st === 'verified' ? '님의 프로필을 아직 열지 않았습니다. 그래도 ‘재직 확인’으로 기록할까요?' : `님을 ‘${PM_KO[b.ask.st]}’로 시트에 기록할까요? 메일 보낼 대상에서 빠집니다.`}</span><span class="spacer"></span><button class="btn" type="button" data-act="bk-ask-no">취소</button><button class="btn btn-primary" type="button" data-act="bk-ask-yes">${PM_KO[b.ask.st]}${b.ask.st === 'verified' ? '으' : ''}로 기록</button>`;
+    return `<button class="btn" type="button" data-act="bk-prev"${b.i ? '' : ' disabled'}>이전</button><button class="btn" type="button" data-act="bk-skip">${did ? '다음' : '건너뛰기'}</button><span class="spacer"></span>${s === 'done' && b.was && b.was[id] ? `<button class="btn" type="button" data-act="bk-undo" data-id="${esc(id)}">기록 되돌리기</button>` : ''}
       <a class="btn${opened ? '' : ' btn-primary'}" href="${esc(r.liKey ? r.linkedin : liPeople(r))}" target="_blank" rel="noopener noreferrer" data-act="bk-vopen">${icon('linkedin')}${r.liKey ? '프로필 열기' : 'LinkedIn에서 찾기'}<span aria-hidden="true">↗</span></a>
       ${did ? '' : `<button class="btn" type="button" data-act="bk-pick" data-st="left">${icon('ux')}퇴사</button><button class="btn" type="button" data-act="bk-pick" data-st="mismatch">${icon('x')}업무 불일치</button><button class="btn${opened ? ' btn-primary' : ''}" type="button" data-act="bk-pick" data-st="verified">${icon('ucheck')}재직 확인 · 다음</button>`}`;
   }
@@ -6802,7 +6853,7 @@
       : `<span class="spacer"></span><button class="btn btn-primary" type="button" data-act="bk-close">닫기</button>`;
     if (b.i >= b.ids.length) {
       const c = bkCount();
-      return `${c.err ? `<button class="btn" type="button" data-act="bk-retry">실패한 ${fmt(c.err)}명 다시 기록</button>` : ''}${!b.save && c.done ? '<button class="btn" type="button" data-act="bk-copy">명단 복사</button>' : ''}<span class="spacer"></span><button class="btn btn-primary" type="button" data-act="bk-close">닫기</button>`;
+      return `${c.err ? `<button class="btn btn-primary" type="button" data-act="bk-retry">실패한 ${fmt(c.err)}명 다시 기록</button>` : ''}${!b.save && c.done ? '<button class="btn" type="button" data-act="bk-copy">명단 복사</button>' : ''}<span class="spacer"></span><button class="btn${c.err ? '' : ' btn-primary'}" type="button" data-act="bk-close">닫기</button>`;
     }
     const id = b.ids[b.i], r = S.data.byId[id], s = b.st[id], did = s === 'done' || s === 'saving', opened = b.open[id] || did;
     return `<button class="btn" type="button" data-act="bk-prev"${b.i ? '' : ' disabled'}>이전</button><button class="btn" type="button" data-act="bk-skip">${did ? '다음' : '건너뛰기'}</button><span class="spacer"></span>${b.open[id] && !did ? `<span class="bk-cp" role="status">${icon('tick')}메시지 복사됨</span>` : ''}
@@ -6810,7 +6861,7 @@
       ${did ? '' : `<button class="btn${opened ? ' btn-primary' : ''}" type="button" data-act="bk-done">${icon('tick')}신청함 · 다음</button>`}`;
   }
   function bkKeep() { const b = S.bk, ta = $('#bk-note'); if (b && ta && b.i < b.ids.length) b.note[b.ids[b.i]] = ta.value; }
-  function bkGo(i) { const b = S.bk; if (!b || b.k === 'rv') return; bkKeep(); b.i = Math.max(0, Math.min(b.ids.length, i)); renderBulk(); bkFocus(); }
+  function bkGo(i) { const b = S.bk; if (!b || b.k === 'rv') return; bkKeep(); b.ask = null; b.i = Math.max(0, Math.min(b.ids.length, i)); renderBulk(); bkFocus(); }
   function bkMove(step, mark) {
     const b = S.bk;
     if (!b) return;
@@ -6838,15 +6889,30 @@
     const b = S.bk, r = S.data.byId[id], st = b.pick[id];
     b.st[id] = 'saving'; delete b.msg[id];
     const p = apiPost({action: 'personMark', items: [{sheet: r.sheet, row: r.row, name: r.name, st}]}, "시트 '담당자 상태' 칸에서 확인해 주세요.")
-      .then((j) => { const x = (j.results || [])[0]; if (x && x.ok) { b.st[id] = 'done'; b.msg[id] = PM_KO[st] + ' 기록함'; } else { b.st[id] = 'err'; b.msg[id] = (x && x.message) || '기록하지 못했습니다'; } })
+      .then((j) => { const x = (j.results || [])[0]; if (x && x.ok) { b.st[id] = 'done'; b.msg[id] = PM_KO[st] + ' 기록함'; b.was = Object.assign({}, b.was, {[id]: x.already ? null : {prev: x.prev || '', was: x.value}}); } else { b.st[id] = 'err'; b.msg[id] = (x && x.message) || '기록하지 못했습니다'; } })
       .catch((e) => { b.st[id] = 'err'; b.msg[id] = e.message || String(e); })
       .finally(() => { b.dirty = true; if (S.bk === b) bkRefresh(); });
     b.wait.push(p);
   }
-  function bkPick(st) {
+  // 방금 적은 재직 상태를 되돌립니다. 시트의 값이 그사이 바뀌었으면 서버가 막습니다(목록의 되돌리기와 같은 요청)
+  async function bkUndo(id) {
+    const b = S.bk, r = S.data.byId[id], w = b && b.was && b.was[id];
+    if (!w || b.st[id] !== 'done') return;
+    b.st[id] = 'saving'; renderBulk();
+    try {
+      const j = await apiPost({action: 'personMark', items: [{sheet: r.sheet, row: r.row, name: r.name, st: 'undo', prev: w.prev, was: w.was}]}, "시트 '담당자 상태' 칸에서 확인해 주세요."), x = (j.results || [])[0];
+      if (!x || !x.ok) throw new Error((x && x.message) || '되돌리지 못했습니다');
+      delete b.st[id]; delete b.pick[id]; delete b.msg[id]; b.was[id] = null; b.dirty = true;
+      if (S.bk === b) { b.i = b.ids.indexOf(id); renderBulk(); bkFocus(); }
+      toast(`${adPlain(r.name)}: 기록을 되돌렸습니다`);
+    } catch (e) { b.st[id] = 'done'; if (S.bk === b) renderBulk(); toast(`${adPlain(r.name)}: ${e.message || String(e)}`, true); }
+  }
+  function bkPick(st, sure) {
     const b = S.bk;
     if (!b || b.k !== 'vf' || b.i >= b.ids.length || !PM_KO[st]) return;
     const id = b.ids[b.i];
+    if ((st !== 'verified' || !b.open[id]) && !sure) { b.ask = {id, st}; const f = $('#bk-foot'); f.innerHTML = bkFoot(); f.querySelector('[data-act="bk-ask-no"]').focus(); return; } // 보류로 가는 기록과, 프로필을 열지 않은 재직 확인은 한 번 더 묻습니다
+    b.ask = null;
     if (b.st[id] !== 'done' && b.st[id] !== 'saving') { b.pick[id] = st; bkPmSave(id); }
     bkGo(b.i + 1);
   }
@@ -6861,6 +6927,7 @@
   }
   function bkRetry() { const b = S.bk; if (!b) return; b.ids.filter((id) => b.st[id] === 'err').forEach((id) => (b.k === 'vf' ? bkPmSave(id) : bkSave(id))); bkRefresh(); }
   function bkPlainList() { const b = S.bk, d = S.data; return b ? b.ids.filter((id) => b.st[id] === 'done').map((id) => { const r = d.byId[id]; return `${r.label} No.${r.no}\t${adPlain(r.name)}\t${r.company}\t신청 대기 ${new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)}`; }).join('\n') : ''; }
+  S.bkFail = {}; // 창을 닫을 때까지 시트에 기록하지 못한 사람 {id: 'vf'|'li'}. 줄에 배지로 남깁니다
   function closeBulk() {
     const b = S.bk, dlg = $('#bulk');
     if (!b) { if (dlg.open) dlg.close(); return; }
@@ -6869,7 +6936,17 @@
     S.bk = null;
     if (dlg.open) dlg.close();
     dlg.innerHTML = '';
-    Promise.allSettled(b.wait || []).then(() => { if (b.dirty && Object.values(b.st).some((v) => v === 'done')) reload(true); });
+    setTimeout(() => { if (document.activeElement === document.body) focusTo((b.from && $(`#plist .vf-b[data-id="${CSS.escape(b.from)}"]`)) || $('#ph-job:not([hidden])') || $('#bk-top') || $('#h-list') || $('#main h1')); }, 0); // 창을 연 메뉴 항목은 접혀 있어 돌아갈 수 없으니 그 메뉴로
+    Promise.allSettled(b.wait || []).then(() => {
+      if (b.k === 'rv') { if (b.dirty) reload(true); return; }
+      const errs = b.ids.filter((id) => b.st[id] === 'err');
+      b.ids.forEach((id) => { delete S.bkFail[id]; });
+      errs.forEach((id) => { S.bkFail[id] = b.k; });
+      refreshHome();
+      // 실패한 사람만 담아 같은 창의 끝 화면(이유와 ‘다시 기록’)을 엽니다
+      if (errs.length) toast(`${fmt(errs.length)}명은 시트에 기록하지 못했습니다`, true, {label: '다시 기록', fn: () => { const ids = errs.filter((id) => S.data.byId[id]); if (!ids.length || S.bk) return; S.bk = Object.assign({}, b, {ids, from: ids[0], i: ids.length, st: Object.fromEntries(ids.map((id) => [id, 'err'])), wait: [], dirty: false, ask: null}); bkShow(); }});
+      if (b.dirty) reload(true);
+    });
   }
   async function bkReveal(g) {
     const d = S.data, api = d.api || {}, cap = api.apolloCap || 20;
@@ -6926,7 +7003,7 @@
   const geCut = (t, n) => (t.length > n ? t.slice(0, n) + '…' : t);
   const geIds = () => (S.ge.m === 'all' || !S.ge.pick.length ? S.ge.all : S.ge.pick).filter((id) => S.data.byId[id]); // 창을 연 사이 10분 자동 새로고침으로 없어진 줄은 뺌
   const geHit = (e, k) => !k || (k === 'need' ? !e.ready : k === 'edge' ? e.edge : e.ready && e.grade === k);
-  function geReset() { const g = S.ge, d = S.data; g.flt = ''; g.sel = new Set(g.m === 'pick' && !g.pick.length ? [] : geIds().filter((id) => geEv(id).ready && !d.byId[id].grade)); }
+  function geReset() { const g = S.ge, d = S.data; g.flt = ''; g.sel = new Set(g.m === 'pick' && !g.pick.length ? [] : geIds().filter((id) => geEv(id).ready && !d.byId[id].grade && (geIds().length === 1 || !geEv(id).edge))); }
   function openGe(m, ids) {
     const d = S.data, dlg = $('#grade');
     if (!d) return;
@@ -6956,7 +7033,7 @@
   function geList() {
     const g = S.ge, ids = geIds(), n = Object.fromEntries(GE_FLT.map(([k]) => [k, ids.filter((id) => geHit(geEv(id), k)).length]));
     if (g.flt && !n[g.flt]) g.flt = '';
-    $('#ge-note').textContent = g.m === 'all' ? (g.narrow ? '지금 목록에서 등급이 빈 바이어' : '등급이 빈 바이어 모두') : g.pick.length ? '목록에서 고른 바이어' + (Object.keys(g.out).length ? ` · 뺀 사람: ${Object.entries(g.out).map(([w, c]) => `${w} ${c}`).join(', ')}` : '') : '기록할 사람만 체크하세요';
+    $('#ge-note').textContent = (g.m === 'all' ? (g.narrow ? '지금 목록에서 등급이 빈 바이어' : '등급이 빈 바이어 모두') : g.pick.length ? '목록에서 고른 바이어' + (Object.keys(g.out).length ? ` · 뺀 사람: ${Object.entries(g.out).map(([w, c]) => `${w} ${c}`).join(', ')}` : '') : '기록할 사람만 체크하세요') + (g.m === 'all' && n.edge ? ` · 등급이 갈리는 ${fmt(n.edge)}명은 체크하지 않았습니다. 확인하고 고르세요` : '');
     $('#ge-flt').innerHTML = GE_FLT.filter(([k]) => !k || n[k]).map(([k, l]) => `<button type="button" class="ge-c" data-act="ge-flt" data-k="${k}" aria-pressed="${g.flt === k}">${l} <b>${fmt(n[k])}</b></button>`).join('');
     $('#ge-l').innerHTML = ids.filter((id) => geHit(geEv(id), g.flt) || id === g.open).map(geRow).join('');
     geFoot();
@@ -7063,6 +7140,7 @@
     S.ge = null;
     if (dlg.open) dlg.close();
     dlg.innerHTML = '';
+    setTimeout(() => { if (document.activeElement === document.body) focusTo($('#bk-top') || $('#ph-ge') || $('#main h1')); }, 0);
     if (g && g.res) { g.res.forEach((x) => { if (x.ok) S.pick.delete(x.id); }); pmReload(); }
   }
   const geEl = $('#grade');
@@ -7108,7 +7186,7 @@
       const n = S.data && S.data.byId[id], next = st === 'verified' && n ? ` · 다음 ${n.cur + 1} ${P.STAGES[n.cur].ko}` : '';
       toast(`${name} — ${PM_KO[st]}${x.already ? ' (이미 기록됨)' : ' 기록'}${next}`, false, x.already ? null : {label: '되돌리기', fn: () => pmUndo(r, x.prev, x.value, name)});
     } catch (e) {
-      toast(e.message || String(e), true);
+      toast(`${name}: ${PM_KO[st]}을 기록하지 못했습니다. ${e.message || String(e)}`.replace('퇴사을', '퇴사를').replace('불일치을', '불일치를'), true);
       if (btn && btn.isConnected) { btn.disabled = false; btn.removeAttribute('aria-busy'); btn.innerHTML = html0; }
     }
   }
@@ -7175,11 +7253,12 @@
 
   /* ---------- 이벤트 ---------- */
   function setFilter(o) {
+    S.push = true; S.fromHome = false;
     Object.assign(S.f, o);
     if (S.ftOpen) { ftOpen(false); $('#ft-tg').focus({preventScroll: true}); } // 표에서 고르면 접어서 걸러진 목록이 바로 보이게
     refreshHome();
-    const blk = $('#list-blk');
-    if (blk) blk.scrollIntoView({behavior: 'smooth', block: 'start'});
+    const t = listTop();
+    if (t.el) t.el.scrollIntoView({behavior: 'smooth', block: t.block});
   }
   // 찾기 창에서 고르면 닫고 이동. 바깥을 눌러도 닫힘
   $('#find').addEventListener('click', (e) => { const a = e.target.closest('a.fd-r'); if (a) { if (S.page === 'home' || S.page === 'plist' || S.page === 'today') S.back = {hash: curHash(), y: window.scrollY}; else if (S.page !== 'buyer') S.back = null; $('#find').close(); } else if (e.target === e.currentTarget) $('#find').close(); });
@@ -7192,23 +7271,29 @@
     $('#tip').hidden = true;
     if (document.querySelector('dialog[open]')) return;
     const d = document.activeElement && document.activeElement.closest(POP);
-    if (d) { d.open = false; d.querySelector('summary').focus(); }
+    if (d) { d.open = false; d.querySelector('summary').focus(); return; }
+    if (e.target.closest && e.target.closest('input[type=search],select')) return;
+    if (S.ftOpen && $('#ft-tg')) { ftOpen(false); $('#ft-tg').focus(); return; }
+    const c = S.pick.size && $('[data-act="pk-clear"]'); if (c) c.click(); // 고른 줄 풀기(되돌리기 알림이 뜸)
   });
   document.addEventListener('click', (e) => { document.querySelectorAll(POP).forEach((d) => { if (!d.contains(e.target)) d.open = false; }); });
   document.addEventListener('focusout', (e) => { const d = e.target.closest && e.target.closest(POP); if (d && e.relatedTarget && !d.contains(e.relatedTarget)) d.open = false; });
   document.addEventListener('keydown', (e) => {
     if (S.data && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && String(e.key).toLowerCase() === 'k' && !document.querySelector('dialog[open]')) { e.preventDefault(); openFind(); return; }
     if (!S.data || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
-    if (e.target.closest && e.target.closest('input,textarea,select,[contenteditable],dialog[open]')) return;
+    if (e.target.closest && e.target.closest('input:not([type=checkbox]),textarea,select,[contenteditable],dialog[open]')) return; // 줄을 고른 직후(체크박스)에도 단축키가 되게
     const k = /^Key[A-Z]$/.test(e.code || '') && !/^[a-z]$/i.test(e.key) ? e.code.slice(3).toLowerCase() : String(e.key).toLowerCase();
     if (store.get('lkp-nokeys')) return; // 도움말에서 한 글자 단축키를 끈 경우. Ctrl 단축키는 그대로
     if (e.key === '?') { e.preventDefault(); openHelp(); return; }
     if (e.key === '/') { const q = $('#f-q') || $('#ex-hq') || $('#ex-no') || $('#ex-bl') || $('#ex-mt'); e.preventDefault(); if (q) q.focus(); else openFind(); return; }
+    const pkOf = (x) => { const w = x && x.closest && x.closest('.brow-w'); return w && w.querySelector('input[data-pk]'); };
+    if (k === 'x') { const c = pkOf(document.activeElement); if (c) { e.preventDefault(); c.click(); } return; }
     if (k === 'j' || k === 'k') {
       const items = [...document.querySelectorAll('#plist .brow, .qg .qr, .fr, .ht tbody a, .xr, .xo, .xmi')].filter((x) => x.checkVisibility ? x.checkVisibility() : x.offsetParent);
       if (!items.length) return;
       e.preventDefault();
-      const i = items.indexOf(document.activeElement), n = i < 0 ? 0 : Math.max(0, Math.min(items.length - 1, i + (k === 'j' ? 1 : -1)));
+      const w = document.activeElement.closest('.brow-w'), i = items.indexOf(w ? w.querySelector('.brow') : document.activeElement), n = i < 0 ? 0 : Math.max(0, Math.min(items.length - 1, i + (k === 'j' ? 1 : -1)));
+      if (e.shiftKey) [items[i], items[n]].forEach((x) => { const c = pkOf(x); if (c && !c.checked) c.click(); }); // Shift+J·K: 지나는 줄을 이어서 고르기
       items[n].focus(); items[n].scrollIntoView({block: 'nearest'});
       return;
     }
@@ -7250,14 +7335,17 @@
       case 'find-close': $('#find').close(); break;
       case 'find-clear': $('#fd-q').value = ''; findDraw(); $('#fd-q').focus(); break;
       case 'find-disc': $('#find').close(); location.hash = '#/discover'; break;
-      case 'view': S.f.view = S.f.view === el.dataset.k ? '' : el.dataset.k; S.flatN = 0; refreshHome(); break;
+      case 'view': S.push = true; S.fromHome = false; Object.assign(S.f, NO_JOB, {view: S.f.view === el.dataset.k ? '' : el.dataset.k}); S.flatN = 0; refreshHome(); break;
+      case 'can': setFilter(Object.assign({}, NO_JOB, S.f.can === el.dataset.k || S.f.stage === el.dataset.k ? {} : $('.cy-v', el).classList.contains('z') ? {stage: el.dataset.k} : {can: el.dataset.k}, S.f.prio === 'hold' ? {prio: ''} : {})); break;
+      case 'all': S.sort = ''; setFilter(Object.assign({}, EMPTY_F)); break;
       case 'flat-more': { const n = Math.max(FLAT_N, S.flatN || 0); S.flatN = n + FLAT_N; renderList(); const b = $$('#plist .brow')[n]; if (b) b.focus({preventScroll: true}); break; }
       case 'stage': setFilter({stage: S.f.stage === el.dataset.k ? '' : el.dataset.k}); break;
       case 'print': window.print(); break;
-      case 'prio': setFilter(S.f.prio === el.dataset.k && !S.f.product ? {prio: ''} : {prio: el.dataset.k, product: ''}); break;
+      case 'prio': if (el.dataset.k === 'hold' && el.matches('.cy')) { setFilter(Object.assign({}, NO_JOB, {prio: S.f.prio === 'hold' ? '' : 'hold', product: ''})); break; }
+        setFilter(S.f.prio === el.dataset.k && !S.f.product ? {prio: ''} : {prio: el.dataset.k, product: ''}); break;
       case 'mx': { const on = S.f.prio === el.dataset.p && S.f.product === el.dataset.c; setFilter(on ? {prio: '', product: ''} : {prio: el.dataset.p, product: el.dataset.c}); break; }
       case 'product': S.f.product = el.dataset.v; refreshHome(); break;
-      case 'clear': if (el.dataset.k === '*') { S.f = Object.assign({}, EMPTY_F); S.sort = ''; } else if (el.dataset.k === 'sort') S.sort = ''; else S.f[el.dataset.k] = ''; refreshHome(); break;
+      case 'clear': S.push = true; if (el.dataset.k === '*') { S.f = Object.assign({}, EMPTY_F); S.sort = ''; } else if (el.dataset.k === 'sort') S.sort = ''; else S.f[el.dataset.k] = ''; refreshHome(); break;
       case 'cus-go': { const h = $('#h-cus'); if (h) { h.setAttribute('tabindex', '-1'); h.focus({preventScroll: true}); h.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'}); } break; }
       case 'cus-all': { const x = cusState(), k = el.dataset.k; x.all[k] = !x.all[k]; cusPaint(); break; }
       case 'cus-retry': cusLoad(el.dataset.c, true); break;
@@ -7356,9 +7444,13 @@
       case 'fu-bulk': openCompose('bulk', null, 'fu', Number(el.dataset.step)); break;
       case 'fu-one': openCompose('one', el.dataset.id, 'fu'); break;
       case 'bk': bkStart(el.dataset.k); break;
+      case 'bk-one': bkOne(el.dataset.id); break;
       case 'bk-close': closeBulk(); break;
       case 'bk-done': bkDone(); break;
       case 'bk-pick': bkPick(el.dataset.st); break;
+      case 'bk-ask-yes': bkPick(S.bk.ask.st, true); break;
+      case 'bk-ask-no': S.bk.ask = null; $('#bk-foot').innerHTML = bkFoot(); bkFocus(); break;
+      case 'bk-undo': bkUndo(el.dataset.id); break;
       case 'pm': pmOne(el.dataset.id, el.dataset.st, el); break;
       case 'bk-skip': bkMove(1, 'skip'); break;
       case 'bk-prev': bkMove(-1); break;
@@ -7393,7 +7485,7 @@
       case 'cm-undo': cmHold(false); break;
       case 'cm-now': cmHold(true); break;
       case 'pk-send': pickSend(); break;
-      case 'pk-clear': { const was = [...S.pick]; S.pick.clear(); S.pkLast = null; syncPick(); toast(`${fmt(was.length)}명 선택을 해제했습니다`, false, {label: '되돌리기', fn: () => { was.forEach((id) => S.pick.add(id)); syncPick(); }}); break; }
+      case 'pk-clear': { const was = [...S.pick]; S.pick.clear(); S.pkLast = null; syncPick(); if (!$('#plist').contains(document.activeElement)) focusTo($('#pk-all')); toast(`${fmt(was.length)}명 선택을 해제했습니다`, false, {label: '되돌리기', fn: () => { was.forEach((id) => S.pick.add(id)); syncPick(); }}); break; }
       case 'cm-reset': if (S.cm && S.cm.tpl) { if (cmEdited(S.cm)) { const c = S.cm, was = [c.subject, c.text]; toast('원문으로 되돌렸습니다', false, {label: '고친 글 살리기', fn: () => { if (S.cm !== c || c.results) return; [c.subject, c.text] = was; cmTouch(); renderCompose(); }}); } S.cm.subject = tokRaw(S.cm.tpl.subject); S.cm.text = tokRaw(S.cm.tpl.text); if ($('#cm-subj')) $('#cm-subj').value = tokShow(S.cm.subject); $('#cm-text').value = tokShow(S.cm.text); cmTouch(); syncCompose(); } break;
       default: break;
     }
@@ -7417,6 +7509,10 @@
           <div><dt>유효 바이어</dt><dd>재직과 이메일을 모두 확인한 사람입니다(시트에는 Verified로 적힘). 개인 메일도 포함합니다.</dd></div>
           <div><dt>남은 발송 한도</dt><dd>Gmail에서 오늘 더 보낼 수 있는 사람 수입니다. 참조(CC)로 들어가는 주소도 셉니다.</dd></div>`;
   HELP_T.funnel = () => ['발굴 퍼널 읽는 법', `<section><dl class="hp-d"><div><dt>바이어</dt><dd>그 단계까지 간 사람 수입니다. 처음부터 지금까지 모두 더한 누적입니다.</dd></div><div><dt>전환</dt><dd>바로 앞 단계 사람 가운데 이 단계까지 온 비율입니다.</dd></div><div><dt>병목</dt><dd>회신을 뺀 단계 가운데 전환이 가장 낮은 곳입니다. 70%보다 낮을 때만 표시합니다.</dd></div></dl></section>`];
+  const LIST_HELP = `<section><h3>보낼 사람 찾아 보내기</h3><ol class="hp-st"><li><b>‘콜드메일’ 칸 누르기</b> 지금 보낼 수 있는 사람만 순위대로 나옵니다.</li><li><b>고르기</b> 줄 왼쪽 칸을 체크합니다. 한 명이면 줄의 ‘메일 쓰기’를 누릅니다.</li><li><b>확인하고 보내기</b> 받는 모습을 보고 확인란에 체크해야 보낼 수 있습니다. 누른 뒤 10초 동안 취소할 수 있습니다.</li></ol></section>
+        <section><h3>여러 명 이어서 처리하기</h3><p>단계 칸을 누르면 위에 ‘재직 확인 19명 시작’ 같은 단추가 나옵니다. 한 명씩 이어서 처리하고, 중간에 닫아도 기록한 것은 남습니다.</p></section>
+        <section><h3>재직을 잘못 기록했을 때</h3><p>같은 창에서 그 사람을 다시 누르면 ‘기록 되돌리기’가 있습니다. 창을 닫은 뒤에는 시트의 ‘담당자 상태’ 칸을 고치세요.</p></section>
+        <section><h3>명단을 파일로 받기</h3><p>‘CSV 내보내기’는 지금 보이는 조건의 사람만 저장합니다. 휴대폰에서는 ‘필터’를 열면 나옵니다.</p></section>`;
   // 도움말: 지금 화면에서 하는 일 · 숫자 읽는 법 · 우선순위 · 발굴 사이클 · 단축키
   function openHelp(k) {
     const dl = $('#help');
@@ -7424,14 +7520,15 @@
     dl.dataset.k = k || '';
     dl.classList.toggle('wide', k === 'cool' || /^gn/.test(k || ''));
     if (HELP_T[k]) { const [t, body] = HELP_T[k](); dl.innerHTML = `<div class="dlg-in"><div class="dlg-h"><h2 id="help-t">${t}</h2><button class="btn btn-sm" type="button" data-act="help-close">닫기</button></div><div class="dlg-b hp ht-t">${body}</div></div>`; dl.showModal(); return; }
-    const keys = [['M', '콜드메일 보내기'], ['R', '새로고침'], ['Ctrl Enter', '메일 창에서 보내기'], ['G 다음 H', '홈'], ['G 다음 R', '주간 리포트'], ['G 다음 P', '파이프라인'], ['G 다음 F', '팔로우업'], ['G 다음 D', '바이어 발굴'], ['G 다음 E', '수출 업무'], ['G 다음 S', 'SIAL 2026'], ['G 다음 C', '데이터 점검'], ['Ctrl K', '바이어 찾기'], ['/', '이 화면의 검색 칸'], ['J · K', '다음 · 이전 줄'], ['Enter', '열기'], ['?', '이 도움말']];
+    const keys = [['M', '콜드메일 보내기'], ['R', '새로고침'], ['Ctrl Enter', '메일 창에서 보내기'], ['G 다음 H', '홈'], ['G 다음 R', '주간 리포트'], ['G 다음 P', '파이프라인'], ['G 다음 F', '팔로우업'], ['G 다음 D', '바이어 발굴'], ['G 다음 E', '수출 업무'], ['G 다음 S', 'SIAL 2026'], ['G 다음 C', '데이터 점검'], ['Ctrl K', '바이어 찾기'], ['/', '이 화면의 검색 칸'], ['J · K', '다음 · 이전 줄'], ['X', '지금 줄 고르기'], ['Shift J · K', '이어서 고르기'], ['Enter', '열기'], ['?', '이 도움말']];
     dl.innerHTML = `<div class="dlg-in"><div class="dlg-h"><h2 id="help-t">도움말</h2><button class="btn btn-sm" type="button" data-act="help-close">닫기</button></div>
       <div class="dlg-b hp">
-        ${S.page === 'export' ? EX_HELP : S.page === 'today' ? homeHelp() : ''}
+        ${S.page === 'export' ? EX_HELP : S.page === 'today' ? homeHelp() : S.page === 'home' || S.page === 'plist' ? LIST_HELP : ''}
         <section><h3>숫자 읽는 법</h3><dl class="hp-d">
-          ${NUM_HELP}
-          <div><dt>처리 중</dt><dd>발굴 사이클 칸에서, 그 단계에 지금 손댈 일이 있는 사람입니다.</dd></div></dl></section>
+          ${S.page === 'home' || S.page === 'plist' ? '' : NUM_HELP}
+          <div><dt>단계 칸의 숫자</dt><dd>그 단계의 일을 지금 바로 할 수 있는 사람 수입니다. 누르면 그 사람들만 나옵니다. 나라나 품목으로 거르면 숫자도 그 안에서 다시 셉니다.</dd></div><div><dt>대기</dt><dd>그 단계에 있지만 지금은 할 일이 없는 사람입니다. 회신이나 1촌 수락을 기다리는 경우입니다.</dd></div></dl></section>
         <section><h3>우선순위</h3><dl class="hp-d">${P.PRIORITY.map((p) => `<div><dt>${tierChip(p.k)}${esc(p.title)}</dt><dd>${esc(noRef(p.desc))}</dd></div>`).join('')}</dl></section>
+        ${S.data.api && S.data.api.ksRisk ? `<section><h3>나라 배지 (K-SURE)</h3><dl class="hp-d"><div><dt>국가신용 6/7</dt><dd>그 나라의 국별신용등급입니다. 1이 가장 좋고 7이 가장 나쁩니다. 목록에는 6과 7만 표시하고, 나머지는 바이어 상세에 있습니다.</dd></div><div><dt>업종 위험 4/5</dt><dd>그 나라 식품 업종의 위험지수(RI)입니다. 5가 가장 위험합니다. 목록에는 4와 5만 표시합니다. ${KR_REF}.</dd></div></dl></section>` : ''}
         ${S.page === 'today' ? `<details class="hp-more"><summary>메일 창 자세히 (취소, 첨부, 초안, 한도)</summary>${MAIL_HELP()}</details><details class="hp-more"><summary>다른 화면에 나오는 말 (발굴 사이클, 진행 표시)</summary>` : ''}<section><h3>발굴 사이클</h3><dl class="hp-d">${P.STAGES.map((st, i) => `<div><dt><span class="hp-n">${i + 1}</span>${esc(st.ko)}</dt><dd>${esc(noRef(st.desc))}</dd></div>`).join('')}</dl></section>
         <section><h3>진행 표시</h3>${legendHtml()}</section>${S.page === 'today' ? '</details>' : ''}
         <section class="hp-keys"><h3>단축키</h3><label class="chk hp-kt"><input type="checkbox" id="hp-kt"${store.get('lkp-nokeys') ? '' : ' checked'}> 한 글자 단축키 쓰기</label><dl class="hp-k">${keys.map(([a, b]) => `<div><dt>${a.split(' ').map((x) => (/^(다음|·)$/.test(x) ? x : `<kbd>${x}</kbd>`)).join(' ')}</dt><dd>${b}</dd></div>`).join('')}</dl></section>
@@ -7500,6 +7597,7 @@
   // 뒤로·앞으로 온 주소에는 우리가 남긴 표시(lk)가 있어, 새로 들어온 것과 가려집니다
   if (!history.state) history.replaceState({lk: 1}, '');
   window.addEventListener('hashchange', (e) => {
+    ['#help', '#find'].forEach((x) => { if ($(x).open) $(x).close(); }); if ($('#bulk').open) closeBulk(); if ($('#grade').open) closeGe(); // 뒤 화면만 바뀌고 창이 남지 않게
     S.ys[(String(e.oldURL).match(/#.+$/) || ['#/home'])[0]] = window.scrollY;
     const old = (String(e.oldURL).match(/#.+$/) || ['#/home'])[0], was = document.activeElement;
     S.fs[old] = was && was !== document.body && $('#main').contains(was) ? focusSel(was) : '';
@@ -7557,7 +7655,7 @@
     } catch (e) {
       S.loadErr = {msg: e.message || String(e), detail: e.detail || '', at: new Date().toTimeString().slice(0, 5), n: S.loadErr ? S.loadErr.n + 1 : 1};
       keepFocus(document.body, drawBanner, '#reload-btn');
-      if (!quiet && $('#banner').getBoundingClientRect().bottom < 80) toast('새로 불러오지 못했습니다. ' + S.loadErr.msg, true);
+      if (!quiet && $('#banner').getBoundingClientRect().bottom < 80) toast('새로 불러오지 못했습니다. ' + S.loadErr.msg, true, {label: '다시 시도', fn: () => reload(false, true)});
     } finally {
       S.loading = false; btn.removeAttribute('aria-disabled'); btn.removeAttribute('aria-busy'); btn.innerHTML = html0; btn.style.width = btn.style.padding = '';
       say('');
