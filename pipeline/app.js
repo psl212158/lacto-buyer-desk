@@ -363,6 +363,8 @@
   const FU_ORD = {overdue: 0, open: 1, upcoming: 2, done: 3};
   // 날짜 수는 주말까지 센 날수입니다(P.followup 의 dleft)
   const fuIn = (fu) => (fu.dleft === 1 ? '내일' : `${fmt(fu.dleft)}일 뒤`) + ` ${fu.step}차`;
+  // 며칠 지났는지는 지금 차례를 세기 시작한 메일부터: 1차는 콜드메일, 2차는 1차 팔로우업
+  const fuSince = (r) => { const fu = r.c.fu; return fu.step === 2 && fu.f1 ? `1차 보낸 뒤 ${fmt(P.bizDays(fu.f1, S.data.today))}영업일` : `발송 후 ${fmt(fu.bizSince)}영업일`; };
   function fuBadge(r, held) { // held: 막힌 까닭을 따로 적지 않는 곳에서는 배지에
     const fu = r.c.fu;
     if (!fu || !fu.win) return '<span class="bdg">2차 후 보류</span>';
@@ -374,7 +376,7 @@
   function fuListHtml(m, max) {
     const fus = m.s.followups.slice().sort((a, b) => FU_ORD[a.c.fu.state] - FU_ORD[b.c.fu.state] || (a.c.fu.win.from < b.c.fu.win.from ? -1 : 1)).slice(0, max);
     return fus.length ? fus.map((r) => `<a class="fr" href="${buyerHref(r.id)}" data-act="go">
-        <span class="fr-t"><span class="fr-n"><b translate="no">${esc(r.name)}</b>${fuHeld(r) ? `<span class="fr-w" title="${r.addrDiff ? '시트에 적힌 주소와 실제로 보낸 주소가 다릅니다. 상세에서 어느 쪽이 맞는지 확인하세요' : 'Gmail 보낸편지함에서 보낸 기록을 찾지 못했습니다'}">${fuHeld(r)}</span>` : ''}</span><span class="fr-m"><span class="fr-e">발송 후 ${fmt(r.c.fu.bizSince)}영업일</span><span class="fr-c" translate="no">${esc(r.company)}</span></span></span>
+        <span class="fr-t"><span class="fr-n"><b translate="no">${esc(r.name)}</b>${fuHeld(r) ? `<span class="fr-w" title="${r.addrDiff ? '시트에 적힌 주소와 실제로 보낸 주소가 다릅니다. 상세에서 어느 쪽이 맞는지 확인하세요' : 'Gmail 보낸편지함에서 보낸 기록을 찾지 못했습니다'}">${fuHeld(r)}</span>` : ''}</span><span class="fr-m"><span class="fr-e">${fuSince(r)}</span><span class="fr-c" translate="no">${esc(r.company)}</span></span></span>
         ${fuBadge(r)}</a>`).join('') : '<p class="nil">콜드메일을 보내면 팔로우업 일정이 여기에 나옵니다.</p>';
   }
   function logsHtml(m, max) {
@@ -1333,35 +1335,43 @@
   }
 
   // 받은 회신은 Gmail에서 답장합니다. 원래 메일 묶음을 바로 엽니다(가상 데이터에서는 열 메일이 없어 알림만)
-  function gmailOpen(r, cls, label) {
+  // 보낸편지함에서 이 주소로 보낸 메일 찾기
+  const ariaAt = (t) => (t ? ` aria-label="${esc(t)}"` : '');
+  const gmailFind = (r, main, l = 'Gmail에서 이 주소 찾기', aria = '') => { const c = `class="btn btn-sm${main ? ' btn-primary' : ''}"${ariaAt(aria)}`; return S.data.demo ? `<button ${c} type="button" data-act="gm-demo">${l} ↗</button>` : `<a ${c} href="${esc('https://mail.google.com/mail/#search/' + encodeURIComponent('in:sent to:' + r.email))}" target="_blank" rel="noopener noreferrer">${l} ↗</a>`; };
+  // 회신한 날과 시트에 적힌 요점
+  function replyInfo(r) {
+    const st = P.SALES_BY[r.c.sales], at = r.gm && r.gm.reply && r.gm.reply.at, memo = histOf(r).filter((x) => x.k === 'reply').pop(), what = memo ? memo.t.replace(/^회신\s*(수신|받음|옴|있음|도착)\s*(·\s*)?/, '') : '';
+    return {st, day: at ? at.slice(0, 10) : (memo && memo.day) || '', what: what && what !== (st && st.ko) ? what : ''};
+  }
+  function gmailOpen(r, cls, label, aria) {
     const t = r.gm && ((r.gm.reply && r.gm.reply.thread) || (r.gm.sent && r.gm.sent[0] && r.gm.sent[0].thread));
     if (!t) return '';
-    return S.data.demo ? `<button class="${cls}" type="button" data-act="gm-demo">${label} ↗</button>` : `<a class="${cls}" href="https://mail.google.com/mail/#all/${encodeURIComponent(t)}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`;
+    return S.data.demo ? `<button class="${cls}"${ariaAt(aria)} type="button" data-act="gm-demo">${label} ↗</button>` : `<a class="${cls}"${ariaAt(aria)} href="https://mail.google.com/mail/#all/${encodeURIComponent(t)}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`;
   }
   // 다음 할 일: 제목·설명·단추가 지금 단계의 한 가지 일을 가리킵니다. 할 일이 있으면 누를 것이 반드시 하나는 있습니다
   function nextHtml(r) {
     const d = S.data, c = r.c, a = P.ACTION_BY[c.action], who = String(r.name || '').trim(), row = rowLink(r), hw = a.k === 'followup' ? fuHeld(r) : '', fu = c.fu;
     const btn = (act, ic, l, main) => `<button class="btn btn-sm${main ? ' btn-primary' : ''}" type="button" data-act="${act}" data-id="${esc(r.id)}">${icon(ic)}${l}</button>`;
     const out = (href, l, main) => `<a class="btn btn-sm${main ? ' btn-primary' : ''}" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${l} ↗</a>`;
-    const sheet = (main) => (row ? out(row, '시트 행 열기', main) : '');
+    const sheet = (main) => (row ? out(row, '시트 행 열기', main) : d.demo ? `<button class="btn btn-sm${main ? ' btn-primary' : ''}" type="button" data-act="sh-demo">시트 행 열기 ↗</button>` : '');
     const find = (main) => { const dom = [r].concat(r.mates.map((x) => d.byId[x]).filter(Boolean)).map(discDomain).find(Boolean) || ''; return `<button class="btn btn-sm${main ? ' btn-primary' : ''}" type="button" data-act="ad-for" data-co="${esc(r.company)}" data-dom="${esc(dom)}">Apollo에서 담당자 찾기</button>`; };
     const job = (l, main) => (canPm() ? btn('bk-one', 'ucheck', l, main) : out(r.liKey ? r.linkedin : liPeople(r), 'LinkedIn에서 확인', main) + sheet());
-    const gFind = (main) => (d.demo ? `<button class="btn btn-sm${main ? ' btn-primary' : ''}" type="button" data-act="gm-demo">Gmail에서 이 주소 찾기 ↗</button>` : out('https://mail.google.com/mail/#search/' + encodeURIComponent('in:sent to:' + r.email), 'Gmail에서 이 주소 찾기', main));
+    const gFind = (main) => gmailFind(r, main);
     let t = a.ko, say1 = esc(koVal(c.note)), act = '', tone = a.k === 'bounce' || (fu && fu.state === 'overdue') ? 'bad' : a.tone === 'bad' ? 'new' : a.tone === 'new' ? 'none' : a.tone || 'none';
     if (a.k === 'reply') {
-      const st = P.SALES_BY[c.sales], at = r.gm && r.gm.reply && r.gm.reply.at, memo = histOf(r).filter((x) => x.k === 'reply').pop(), day = at ? at.slice(0, 10) : memo && memo.day;
-      const what = memo ? memo.t.replace(/^회신\s*(수신|받음|옴|있음|도착)\s*(·\s*)?/, '') : '';
-      say1 = `${day ? `<b class="nb-day">${md(day)}</b>에 ` : ''}${c.sales === 'replied' || !st ? '' : `‘${esc(st.ko)}’ `}회신이 왔습니다.${what && what !== (st && st.ko) ? ` 시트 메모: ${esc(what)}.` : ''} 받은 메일을 읽고 답장하세요. 가격이나 계약 조건은 회사 승인을 받고 씁니다.`;
+      const {st, day, what} = replyInfo(r);
+      say1 = `${day ? `<b class="nb-day">${md(day)}</b>에 ` : ''}${c.sales === 'replied' || !st ? '' : `‘${esc(st.ko)}’ `}회신이 왔습니다.${what ? ` 시트 메모: ${esc(what)}.` : ''} 받은 메일을 읽고 답장하세요. 가격이나 계약 조건은 회사 승인을 받고 씁니다.`;
       act = (gmailOpen(r, 'btn btn-primary btn-sm', 'Gmail에서 답장하기') || (r.emailOk ? gFind(true) : sheet(true))) + (cusOn(r) ? '<button class="btn btn-sm" type="button" data-act="cus-go">' + (cusMeta('add') || cusMeta('res') ? '통관 기준 보기' : '통관 자료 보기') + '</button>' : ''); }
     else if (hw) {
       tone = 'warn'; t = r.addrDiff ? '주소 확인 필요' : '발송 기록 확인 필요';
       say1 = r.addrDiff ? `시트의 주소와 실제로 보낸 주소가 다릅니다. 맞는 주소를 시트의 이메일 칸에 적으면 ${fu.step}차 팔로우업을 보낼 수 있습니다.` : esc(fuBlocked(r));
       if (r.addrDiff) say1 += `</span><dl class="kv nb-k"><dt>시트</dt><dd class="mono">${esc(r.email)}</dd><dt>보낸 곳</dt><dd class="mono">${esc(r.addrDiff)}</dd></dl><span hidden>`;
-      act = sheet(true) + gmailOpen(r, `btn btn-sm${row ? '' : ' btn-primary'}`, '보낸 메일 보기');
+      act = sheet(true) + gmailOpen(r, `btn btn-sm${row || d.demo ? '' : ' btn-primary'}`, '보낸 메일 보기');
     } else if (a.k === 'followup') {
       const w = fu && fu.win ? `${P.md2(fu.win.from)}~${P.md2(fu.win.to)}` : '';
       t = `${fu.step}차 팔로우업`; say1 = `콜드메일을 보냈지만 회신이 없습니다.${w ? ` ${fu.state === 'overdue' ? `<b class="nb-late">보낼 기간(${w})이 지났습니다.</b>${r.canFollow ? ' 늦었지만 지금도 보낼 수 있습니다.' : ''}` : `보낼 기간은 ${w}입니다.`}` : ''}`;
       act = r.canFollow ? btn('fu-one', 'send', `${r.fuStep}차 팔로우업 보내기`, true) : `<span>${esc(fuBlocked(r))}</span>`;
+      const f = failOf('fu', r.id); if (f && f.unsure) { tone = 'bad'; t = '보냈는지 확인 필요'; say1 = `지난번에 보내다가 연결이 끊겨 ${r.fuStep}차 팔로우업이 나갔는지 확인되지 않았습니다. 또 보내기 전에 Gmail 보낸편지함에서 먼저 확인하세요.`; act = gmailFind(r, true, 'Gmail에서 확인') + btn('fu-one', 'send', `${r.fuStep}차 다시 보내기`); }
     } else if (a.k === 'bounce') {
       const gone = c.pk === 'left' || c.pk === 'mismatch', here = !gone && bncChecked(r);
       say1 = gone ? `이 주소로 보낸 메일이 돌아왔고, 담당자는 ${c.pk === 'left' ? '퇴사' : '업무 불일치'}로 기록돼 있습니다. 같은 회사의 다른 담당자를 찾으세요.` : '이 주소로 보낸 메일이 돌아왔습니다. 더 보내지 말고, 아직 그 회사에 다니는지부터 확인하세요.';
@@ -3816,31 +3826,32 @@
   function renderFollowup() {
     const from = setPage('followup');
     const d = S.data, k = d.summary.kpi, sentRows = d.rows.filter((r) => r.c.sent);
-    const groups = [
-      ['overdue', '기간 지남', 'bad', '팔로우업 기간이 지났습니다. 먼저 처리하세요.'],
-      ['open', '지금 팔로우업 기간', 'new', '검토 기간 안에 있습니다.'],
-      ['upcoming', '예정', '', '아직 기간 전입니다.'],
-      ['done', '2차 팔로우업 이후', '', '영업 보류 후 추후 재검토.']
-    ];
-    const who = (r) => `<div class="fu-main"><div class="fu-top">${tierChip(r.prio)}${nameLink(r)}</div><span class="sub">${esc(r.company)} · ${esc(ctKo(r))}</span></div>`;
-    const fuRow = (r) => `<div class="fu-row">${who(r)}
-      <div class="mono">콜드메일 ${esc(r.c.sent.date.slice(5).replace('-', '/'))} ${esc(r.c.sent.time)}${r.c.fu && r.c.fu.f1 ? ' · 1차 팔로우업 ' + esc(r.c.fu.f1.slice(5).replace('-', '/')) : ''} · 영업일 ${r.c.fu ? r.c.fu.bizSince : '—'}일 경과<br><span class="muted">${fuHeld(r) ? '확인하기 전에는 보낼 수 없습니다 · ' : ''}${r.c.fu ? r.c.fu.step + '차 · ' + (r.c.fu.win && r.c.fu.win.src === 'sheet' ? '시트에 적힌 날짜' : '발송일 + 영업일 계산') : ''}</span></div>
-      <div class="fu-act">${dueBadge(r.c.fu)}${fuHeld(r) ? `<span class="fr-w">${fuHeld(r)}</span><a class="btn btn-sm" href="${buyerHref(r.id)}" data-act="go" aria-label="${esc(r.name)} ${fuHeld(r)}, 확인하기">확인하기</a>` : ''}${r.canFollow ? `<button class="btn btn-sm btn-primary" type="button" data-act="fu-one" data-id="${esc(r.id)}" data-tip="콜드메일은 이미 보냈습니다. 원래 메일 스레드에 ${r.fuStep}차 팔로우업을 답장으로 보냅니다.">${r.fuStep}차 팔로우업 보내기</button>` : ''}</div></div>`;
-    const secs = groups.map(([key, title, tone, desc]) => {
-      const list = sentRows.filter((r) => r.c.fu && r.c.fu.state === key && !P.REPLY_SALES.includes(r.c.sales)).sort((a, b) => (a.c.fu.win && b.c.fu.win ? (a.c.fu.win.from < b.c.fu.win.from ? -1 : 1) : 0));
-      return list.length ? `<section class="sec t-${tone}"><header><h3>${title}</h3><span class="count">${list.length}</span><p>${desc}</p></header>${list.map(fuRow).join('')}</section>` : '';
-    }).join('');
-    const answered = d.rows.filter((r) => P.REPLY_SALES.includes(r.c.sales) || ['bounced', 'dnc', 'not_interested'].includes(r.c.sales));
-    const after = answered.length ? `<section class="sec t-bad"><header><h3>회신·반송·수신 거부</h3><span class="count">${answered.length}</span></header>${answered.map((r) => `<div class="fu-row">${who(r)}<div class="sub">${esc(r.c.note)}</div><div><span class="pill">${esc(P.SALES_BY[r.c.sales].ko)}</span></div></div>`).join('')}</section>` : '';
-    const liWait = d.rows.filter((r) => r.c.li === 'pending' || r.c.li === 'connected');
-    const li = liWait.length ? `<section class="sec t-new"><header><h3>LinkedIn 1촌</h3><span class="count">${liWait.length}</span><p>신청 대기·연결</p></header>${liWait.map((r) => `<div class="fu-row">${who(r)}<div></div><div><span class="pill ${P.LI[r.c.li].tone}">${esc(P.LI[r.c.li].ko)}</span></div></div>`).join('')}</section>` : '';
-    $('#main').innerHTML = `<section class="page-head"><div><h1>팔로우업</h1><p class="lede">콜드메일 <b>${fmt(k.sent)}</b>건 중 지금 팔로우업할 바이어 <b>${fmt(k.fuDue)}</b>명, 기간 전 <b>${fmt(k.fuWait)}</b>명, 회신 <b>${fmt(k.replied)}</b>명.</p></div>${gmailSyncHtml()}</section>
-      ${fuBarHtml()}<div class="two"><div class="stack">${after}${secs || '<div class="empty"><b>발송 기록이 있는 바이어가 아직 없습니다</b><span>Gmail 보낸편지함에서 콜드메일 발송이 확인되면 여기에 나타납니다.</span></div>'}${li}</div>
-      <aside class="stack"><section class="sec"><header><h3>팔로우업 기준</h3></header><ul class="sec-list">
-        <li>발송 후 5~7영업일 미회신 → 1차 팔로우업 검토</li><li>1차 후 7~10영업일 미회신 → 2차 팔로우업 검토</li><li>2차 후에도 미회신 → 영업 보류, 추후 재검토</li>
-        <li>회신 → 내용 분석, 후속 답변 초안</li><li>반송 → 추가 발송 중단, 담당자·이메일 재검증</li><li>수신 거부 → 즉시 중단, Do Not Contact 등록</li>
-        <li class="muted">LinkedIn과 Gmail로 같은 바이어에게 짧은 기간에 반복 연락하지 않습니다.</li></ul>
-        <p class="sec-desc" style="padding-bottom:12px">시트에 “1차 팔로우업 12/08~12/10”처럼 날짜가 적혀 있으면 그 날짜를 쓰고, 없으면 발송일에서 영업일을 셉니다(주말만 제외, 공휴일 미반영). 1차 팔로우업을 보낸 뒤 “1차 팔로우업 발송 YYYY-MM-DD”를 적으면 2차 기간을 계산합니다. Gmail에서 직접 보낸 팔로우업(원래 메일에 답장, 또는 콜드메일 3일 뒤 같은 주소로 보낸 새 메일)과 바이어가 새 메일로 보낸 회신도 자동으로 셉니다. 화면이 열려 있으면 10분마다 Gmail을 다시 읽습니다.</p></section></aside></div>`;
+    const day = (x) => esc(x.slice(5, 10).replace('-', '/')), reply = (r) => P.REPLY_SALES.includes(r.c.sales), was = S.fuOpen || [];
+    const who = (r) => `<div class="fu-main"><div class="fu-top">${tierChip(r.prio)}${nameLink(r)}</div><span class="sub" translate="no">${esc(r.company)} · ${esc(ctKo(r))}</span></div>`;
+    const line = (r, main, sub, tag, act) => `<li class="fu-row">${who(r)}<div class="fu-when">${main}${sub ? `<span class="sub">${sub}</span>` : ''}</div><div class="fu-tag">${tag || ''}</div><div class="fu-act">${act || ''}</div></li>`;
+    const see = (r, l, why) => `<a class="btn btn-sm" href="${buyerHref(r.id)}" data-act="go" aria-label="${esc(r.name)}, ${why}, ${l}">${l}</a>`;
+    const send = (r, l) => `<button class="btn btn-sm" type="button" data-act="fu-one" data-id="${esc(r.id)}" aria-label="${esc(r.name)}에게 ${l}">${l}</button>`;
+    const fuRow = (r) => {
+      const fu = r.c.fu, two = fu.step === 2, held = fuHeld(r), f = failOf('fu', r.id), w = `${P.md2(fu.win.from)}~${P.md2(fu.win.to)}`;
+      const sub = [f ? `<b class="fr-w">${f.unsure ? '보냈는지 확인되지 않음' : '지난번에 보내지 못함'}</b>` : '', f && f.unsure ? '또 보내기 전에 Gmail 보낸편지함에서 먼저 확인하세요' : '', held === '주소 다름' ? '시트 주소와 실제로 보낸 주소가 다릅니다. 맞는 주소를 확인해야 보낼 수 있습니다' : held === 'Gmail 기록 없음' ? '시트에는 보냈다고 적혀 있는데 Gmail에는 없습니다. 확인해야 보낼 수 있습니다' : '', two && !f ? `콜드메일 ${day(r.c.sent.date)}` : '', fu.win.src === 'sheet' && !f ? '보낼 날짜는 시트에 적힌 대로' : ''].filter(Boolean).join(' · ');
+      return line(r, `<span>${two ? `1차 팔로우업 ${day(fu.f1)}` : `콜드메일 ${day(r.c.sent.date)}`} · ${fuSince(r).replace(/^1차 보낸 뒤/, '발송 후')}</span>`, sub,
+        `<span class="due${fu.state === 'overdue' ? ' due-bad' : fu.state === 'open' ? ' due-now' : ''}">${fu.state === 'upcoming' ? fuIn(fu) : `${fu.step}차`} · ${w}</span>`,
+        held ? see(r, '확인하기', held) : !r.canFollow ? '' : f && f.unsure ? gmailFind(r, false, 'Gmail에서 확인', `${r.name}, Gmail에서 확인`) + send(r, `${fu.step}차 다시 보내기`) : send(r, `${fu.step}차 팔로우업 보내기`));
+    };
+    const sec = (id, title, tone, desc, list, draw) => (list.length ? `<section class="sec t-${tone}" aria-labelledby="${id}"><header><h3 id="${id}">${title}</h3><span class="count">${list.length}</span><p>${desc}</p></header><ul class="fu-l">${list.map(draw).join('')}</ul></section>` : '');
+    const fold = (id, title, desc, html) => (html ? `<details class="quiet fu-d" id="${id}"${was.includes(id) ? ' open' : ''}><summary>${title}${desc ? ` <span class="sub">${desc}</span>` : ''}</summary>${html}</details>` : '');
+    const due = (k) => sentRows.filter((r) => r.c.fu && r.c.fu.win && r.c.fu.state === k && !reply(r)).sort((a, b) => (a.c.fu.win.from < b.c.fu.win.from ? -1 : a.c.fu.win.from > b.c.fu.win.from ? 1 : 0));
+    const rep = d.rows.filter(reply).map((r) => [r, replyInfo(r)]).sort((a, b) => (a[1].day < b[1].day ? 1 : a[1].day > b[1].day ? -1 : 0)), bnc = d.rows.filter((r) => r.c.sales === 'bounced');
+    const no = d.rows.filter((r) => ['dnc', 'not_interested'].includes(r.c.sales)), end = sentRows.filter((r) => r.c.fu && r.c.fu.state === 'done' && !reply(r)), liWait = d.rows.filter((r) => r.c.li === 'pending' || r.c.li === 'connected');
+    const lists = sec('fu-rep', '회신 옴', 'bad', '받은 메일을 읽고 답장하세요', rep, ([r, i]) => line(r, `<span>${i.day ? `<b>${day(i.day)}</b>에 ` : ''}회신이 왔습니다</span>`, i.what ? `시트 메모: ${esc(i.what)}` : '', i.st && r.c.sales !== 'replied' ? `<span class="pill">${esc(i.st.ko)}</span>` : '', r.c.action !== 'reply' ? '' : gmailOpen(r, 'btn btn-sm', 'Gmail에서 답장', `${r.name}에게 Gmail에서 답장`) || see(r, '확인하기', '회신 옴')))
+      + sec('fu-late', '기간 지남', 'bad', due('overdue').some((r) => r.canFollow) ? '늦었지만 지금도 보낼 수 있습니다' : '확인을 마치면 보낼 수 있습니다', due('overdue'), fuRow) + sec('fu-now', '지금 보낼 차례', 'new', due('open').some((r) => r.canFollow) ? '이 기간 안에 보내면 됩니다' : '확인을 마치면 보낼 수 있습니다', due('open'), fuRow) + sec('fu-next', '예정', 'none', '아직 회신을 기다립니다', due('upcoming'), fuRow)
+      + sec('fu-bnc', '반송', 'warn', '이 주소로는 더 보내지 않습니다', bnc, (r) => line(r, `<span>${r.c.sent ? `${day(r.c.sent.date)}에 보낸 메일이 돌아왔습니다` : '메일이 돌아왔습니다'}</span>`, '', '', see(r, '확인하기', '반송')));
+    const folds = fold('fu-end', `더 보내지 않는 사람 ${fmt(no.length + end.length)}명`, [end.length ? `2차까지 보냄 ${fmt(end.length)}` : '', no.length ? `수신 거부·거래 의사 없음 ${fmt(no.length)}` : ''].filter(Boolean).join(' · '), no.length + end.length ? `<ul class="fu-l">${end.map((r) => line(r, `<span>2차까지 보냄${r.c.fu.f2 ? ` · ${day(r.c.fu.f2)}` : ''}</span>`, '회신이 없어 쉬고 있습니다')).join('')}${no.map((r) => line(r, '<span>이 바이어에게는 메일을 보내지 않습니다</span>', '', `<span class="pill">${esc(P.SALES_BY[r.c.sales].ko)}</span>`)).join('')}</ul>` : '')
+      + fold('fu-li', `LinkedIn 1촌 ${fmt(liWait.length)}명`, '짧은 기간에 메일과 겹쳐 연락하지 않게 확인하세요', liWait.length ? `<ul class="fu-l">${liWait.map((r) => line(r, `<span>${r.c.li === 'pending' ? '1촌 수락을 기다립니다' : '1촌으로 연결됐습니다'}</span>`, '', `<span class="pill ${P.LI[r.c.li].tone}">${esc(P.LI[r.c.li].ko)}</span>`)).join('')}</ul>` : '')
+      + fold('fu-rule', '팔로우업 기준', '언제 보내고 언제 멈추는지', `<dl class="hp-d fu-k"><div><dt>1차</dt><dd>콜드메일을 보내고 5~7영업일 동안 회신이 없을 때</dd></div><div><dt>2차</dt><dd>1차를 보내고 7~10영업일 동안 회신이 없을 때. 그 뒤에는 더 보내지 않고 쉽니다</dd></div><div><dt>반송</dt><dd>더 보내지 말고 재직과 이메일 주소를 다시 확인합니다</dd></div><div><dt>수신 거부</dt><dd>바로 멈추고 다시 연락하지 않습니다</dd></div><div><dt>영업일</dt><dd>주말만 빼고 셉니다. 공휴일은 빼지 않습니다</dd></div><div><dt>날짜를 바꾸려면</dt><dd>시트의 발송 이력 칸에 “1차 팔로우업 12/08~12/10”처럼 적으면 그 날짜를 씁니다</dd></div><div><dt>Gmail에서 직접 보내면</dt><dd>원래 메일에 답장하거나 콜드메일 3일 뒤 같은 주소로 보낸 메일은 팔로우업으로 셉니다. 다른 곳에서 보냈으면 발송 이력 칸에 “1차 팔로우업 발송 2026-12-08”처럼 적습니다</dd></div></dl>`);
+    const none = `<div class="empty"><b>아직 보낸 콜드메일이 없습니다</b><span>콜드메일을 보내면 언제 팔로우업할지 여기에 나옵니다.</span><a class="btn btn-sm btn-primary" href="${k.canSend ? '#/?can=mail' : '#/discover'}">${k.canSend ? '콜드메일 보낼 바이어 보기' : '바이어 발굴하기'}</a></div>`;
+    $('#main').innerHTML = `<section class="page-head"><div><h1>팔로우업</h1><p class="lede">회신 <b>${fmt(k.replied)}</b>명, 지금 팔로우업할 바이어 <b>${fmt(k.fuDue)}</b>명, 회신을 기다리는 바이어 <b>${fmt(k.fuWait)}</b>명.</p></div>${gmailSyncHtml()}</section>
+      ${sentRows.length || (d.api && !d.api.followup) ? fuBarHtml() : ''}<div class="stack fu-all">${lists || (sentRows.length ? '' : none)}${folds}</div>`;
     restoreY(from, 'followup');
   }
 
@@ -3947,9 +3958,12 @@
   function gmailSyncHtml() {
     const d = S.data;
     if (!d.gmailOk) return '';
-    const at = d.gmail.checkedAt || '—', ago = S.loadedAt ? Math.max(0, Math.round((Date.now() - S.loadedAt) / 60e3)) : 0;
-    return `<div class="gm-sync"><span class="sub">Gmail 보낸편지함·회신 대조 <span class="mono">${esc(at)}</span>${d.gmail.cached ? ' (5분 안 저장본)' : ''} · ${ago ? ago + '분 전' : '방금'} · 10분마다 자동</span>
+    return `<div class="gm-sync"><span class="sub">${gmSyncT()}</span>
       <button class="btn btn-sm" type="button" data-act="reload">Gmail 다시 읽기</button></div>`;
+  }
+  function gmSyncT() {
+    const at = String(S.data.gmail.checkedAt || ''), t = (at.match(/\d{1,2}:\d{2}/) || [])[0], old = at.slice(0, 10) !== S.data.today;
+    return `${t ? `${old ? md(at.slice(0, 10)) + ' ' : ''}<b>${t}</b>에 Gmail 확인` : 'Gmail 확인'} · ${S.loadErr ? '<b class="fr-w">다시 읽지 못했습니다</b>' : '10분마다 자동'}`;
   }
   function fuBlocked(r) {
     const d = S.data, fu = r.c.fu;
@@ -3967,17 +3981,17 @@
     const why = r.canFollow ? '' : fuBlocked(r);
     return why ? `<p class="sub">${esc(why)}</p>` : '<p class="sub">원래 콜드메일에 이어지는 답장으로 보냅니다.</p>';
   }
+  const fuUnsure = (r) => { const f = failOf('fu', r.id); return !!f && !!f.unsure; };
   function fuBarHtml() {
     const d = S.data;
     if (!d.gmailOk) return '';
-    const ready = d.rows.filter((r) => r.canFollow), n1 = ready.filter((r) => r.fuStep === 1).length, n2 = ready.length - n1, q = d.gmail.quota;
+    const ready = d.rows.filter((r) => r.canFollow && !fuUnsure(r)), n1 = ready.filter((r) => r.fuStep === 1).length, n2 = ready.length - n1, q = d.gmail.quota;
     const old = d.api && !d.api.followup ? '<p class="sub">이 데이터 주소(Apps Script)는 예전 버전이라 팔로우업 발송이 꺼져 있습니다. Code.gs를 새로 붙여 넣고 다시 배포하면 켜집니다.</p>' : '';
-    return `<section class="blk" aria-labelledby="h-fusend"><div class="sendbar">
+    const held = d.rows.filter((r) => (fuHeld(r) && !r.dup) || fuUnsure(r)).length, b = (st, n, main) => `<button class="btn${main ? ' btn-primary' : ''}" type="button" data-act="fu-bulk" data-step="${st}"${n ? '' : ' disabled'}>${st}차 ${fmt(n)}명${n > 1 ? ' 중 고르기' : n ? ' 보내기' : ''}</button>`;
+    return `<section class="blk" aria-labelledby="h-fusend"><div class="sendbar fu-bar">
       <div class="sb-t"><h2 id="h-fusend">팔로우업 발송</h2>
-        <p>지금 보낼 수 있는 바이어 <b>${fmt(ready.length)}</b>명 (1차 ${fmt(n1)} · 2차 ${fmt(n2)}) · 원래 콜드메일 스레드에 답장으로 보내고 시트 발송 이력에 자동 기록합니다.</p>${old}</div>
-      <div class="sb-a">${q != null ? `<span class="due" data-tip="Gmail 하루 발송 한도. 받는 사람과 참조(CC)를 모두 셉니다.">남은 발송 한도 ${fmt(q)}</span>` : ''}
-        <button class="btn${n1 ? ' btn-primary' : ''}" data-act="fu-bulk" data-step="1"${n1 ? '' : ' disabled'}>1차 팔로우업 ${fmt(n1)}명</button>
-        <button class="btn${n2 ? ' btn-primary' : ''}" data-act="fu-bulk" data-step="2"${n2 ? '' : ' disabled'}>2차 팔로우업 ${fmt(n2)}명</button></div></div></section>`;
+        <p>지금 보낼 수 있는 바이어 <b>${fmt(ready.length)}</b>명${held ? ` · 확인이 먼저인 바이어 <b>${fmt(held)}</b>명` : ''}. 원래 메일에 답장으로 보내고, 보낸 날짜를 시트에 적습니다.${q != null ? ` <span data-tip="Gmail 하루 발송 한도. 받는 사람과 참조를 모두 셉니다.">오늘 남은 발송 한도 ${fmt(q)}.</span>` : ''}</p>${old}</div>
+      <div class="sb-a">${b(1, n1, n1)}${b(2, n2, !n1 && n2)}</div>${failHtml('fu')}</div></section>`;
   }
   function gmailMailHtml(r) {
     const c = r.c, g = r.gm, first = g && g.sent && g.sent[0];
@@ -6784,7 +6798,10 @@
     if (document.activeElement === document.body) focusTo($('#main h1'));
     if (sent && (S.page === 'home' || S.page === 'plist')) refreshHome();
     if (sent && S.page === 'buyer') keepFocus(document.body, () => renderBuyer(S.bid), '#h-next');
-    if (sent && S.page === 'followup') keepFocus(document.body, renderFollowup, '#main h1');
+    if (sent && S.page === 'followup') { // 보낸 줄은 없어지므로 초점은 다음 사람에게
+      const l = [...document.querySelectorAll('#main [data-act="fu-one"]')].map((x) => x.dataset.id), i = cm.mode === 'one' ? l.indexOf(cm.pool[0]) : -1, n = i < 0 ? '' : l[i + 1] || l[i - 1];
+      keepFocus(document.body, renderFollowup, n ? `#main [data-act="fu-one"][data-id="${CSS.escape(n)}"]` : '#h-fusend');
+    }
     if (sent && S.page === 'today') keepFocus(document.body, renderToday, '#main h1'); // 새로 읽기가 실패해도 보내지 못한 사람이 홈에 바로 보이게
     cmSave();
     if (kept) toast('쓰던 내용을 하루 동안 남겨 둡니다. 다시 열면 이어집니다');
@@ -6836,6 +6853,7 @@
   window.addEventListener('pagehide', cmKeepNow);
   window.addEventListener('popstate', () => {
     if (!S.cm || (history.state && history.state.dlg)) return;
+    if ($('#help').open) { history.pushState({lk: 1, dlg: 1}, ''); $('#help').close(); return; } // 메일 창 위에 띄운 도움말만 닫습니다
     if (S.cm.sending || S.cm.hold) { history.pushState({lk: 1, dlg: 1}, ''); if (S.cm.hold) cmHold(false); return; } // 보내는 동안에는 닫지 않습니다
     closeCompose(false);
   });
@@ -7455,6 +7473,7 @@
     const c = S.pick.size && $('[data-act="pk-clear"]'); if (c) c.click(); // 고른 줄 풀기(되돌리기 알림이 뜸)
   });
   document.addEventListener('click', (e) => { document.querySelectorAll(POP).forEach((d) => { if (!d.contains(e.target)) d.open = false; }); });
+  document.addEventListener('toggle', (e) => { const d = e.target; if (d.classList && d.classList.contains('fu-d') && d.isConnected) S.fuOpen = (S.fuOpen || []).filter((x) => x !== d.id).concat(d.open ? d.id : []); }, true); // 팔로우업의 펼친 칸은 다른 화면에 다녀와도 그대로
   document.addEventListener('focusout', (e) => { const d = e.target.closest && e.target.closest(POP); if (d && e.relatedTarget && !d.contains(e.relatedTarget)) d.open = false; });
   document.addEventListener('keydown', (e) => {
     if (S.data && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && String(e.key).toLowerCase() === 'k' && !document.querySelector('dialog[open]')) { e.preventDefault(); openFind(); return; }
@@ -7473,7 +7492,7 @@
       return;
     }
     if (k === 'j' || k === 'k') {
-      const items = [...document.querySelectorAll('#plist .brow, .qg .qr, .fr, .ht tbody a, .xr, .xo, .xmi')].filter((x) => x.checkVisibility ? x.checkVisibility() : x.offsetParent);
+      const items = [...document.querySelectorAll('#plist .brow, .fu-row .link, .qg .qr, .fr, .ht tbody a, .xr, .xo, .xmi')].filter((x) => x.checkVisibility ? x.checkVisibility() : x.offsetParent);
       if (!items.length) return;
       e.preventDefault();
       const w = document.activeElement.closest('.brow-w'), i = items.indexOf(w ? w.querySelector('.brow') : document.activeElement), n = i < 0 ? 0 : Math.max(0, Math.min(items.length - 1, i + (k === 'j' ? 1 : -1)));
@@ -7486,6 +7505,10 @@
     gAt = 0;
     if (to) { e.preventDefault(); if (location.hash !== to) location.hash = to; return; }
     if (k === 'r') { e.preventDefault(); reload(false, true); return; }
+    if (k === 'm' && S.page === 'followup') { // 줄에 있으면 그 사람에게, 아니면 1차·2차 가운데 보낼 수 있는 것
+      const w = document.activeElement.closest('.fu-row'), b = w ? w.querySelector('[data-act="fu-one"]') : $('[data-act="fu-bulk"]:not([disabled])');
+      e.preventDefault(); if (b) b.click(); else toast(w ? '이 바이어에게는 지금 보낼 팔로우업이 없습니다' : '지금 팔로우업을 보낼 바이어가 없습니다'); return;
+    }
     if (k === 'm') { const b = $('.ph-act [data-act="compose-bulk"], .ph-act [data-act="pk-send"]'); if (b) { e.preventDefault(); if (b.disabled) toast('지금 콜드메일을 보낼 바이어가 없습니다'); else b.click(); } else if (S.page === 'today') toast('보낼 바이어가 없습니다. 먼저 바이어를 발굴해 저장하세요'); }
   });
   document.addEventListener('click', (e) => {
@@ -7626,7 +7649,8 @@
           origin: gl ? '' : (c.source.match(/원산지 (.+)$/) || [])[1] || '', note: gl ? c.source.split(' · ').slice(1).filter((x) => !/^원산지 /.test(x)).join(' · ') : ''}], cs);
         break;
       }
-      case 'fu-bulk': openCompose('bulk', null, 'fu', Number(el.dataset.step)); break;
+      case 'fu-bulk': { const st = Number(el.dataset.step), all = S.data.rows.filter((r) => r.canFollow && r.fuStep === st), l = S.page === 'followup' ? all.filter((r) => !fuUnsure(r)) : all; // 보냈는지 모르는 사람은 줄에서 확인한 뒤 따로
+        if (l.length && l.length < all.length) openCompose('bulk', null, 'fu', st, l.map((r) => r.id), l.length > 1 ? {sel: []} : null); else openCompose('bulk', null, 'fu', st); break; }
       case 'fu-one': openCompose('one', el.dataset.id, 'fu'); break;
       case 'bk': bkStart(el.dataset.k); break;
       case 'bk-one': bkOne(el.dataset.id); break;
@@ -7655,6 +7679,7 @@
       case 'cm-ins': cmInsert('[' + el.dataset.k + ']'); break;
       case 'cm-bold': cmInsert('', true); break;
       case 'tip': tipAt(el); break;
+      case 'sh-demo': toast('가상 데이터라 열 시트가 없습니다. 실제 화면에서는 구글 시트의 그 줄이 열립니다'); break;
       case 'gm-demo': toast('가상 데이터라 열 메일이 없습니다. 실제 화면에서는 Gmail이 열립니다'); break;
       case 'cm-again': cmAgain(); break;
       case 'cm-tonote': { const wide = !matchMedia('(max-width:860px)').matches; if (!wide && S.cm.view !== 'to' && S.cm.mode !== 'one') { const b = S.cm.view === 'see'; cmView('to'); S.cm.back = b; syncCompose(); } const n = (!wide && S.cm.view === 'see' && S.cm.mode === 'one' && $('.cm-mail .cm-notes')) || $('#cm-notes'); focusTo(n); n.scrollIntoView({block: 'nearest'}); break; }
@@ -7702,16 +7727,17 @@
   // 도움말: 지금 화면에서 하는 일 · 숫자 읽는 법 · 우선순위 · 발굴 사이클 · 단축키
   const BUYER_HELP = `<section><h3>이 화면에서 할 일</h3><p>‘다음 할 일’ 상자에 지금 할 일이 있습니다. 할 일이 있으면 파란 버튼을 누르고, 버튼이 파랗지 않으면 지금은 기다리는 중입니다. ‘발굴 사이클 진행’은 지금까지의 기록이고, 끝난 단계는 ‘기록 보기’를 누르면 나옵니다.</p></section>
         <section><h3>할 일이 막혔을 때</h3><dl class="hp-d"><div><dt>반송</dt><dd>주소가 틀렸거나 퇴사한 경우가 많습니다. 재직부터 확인하고, 퇴사했으면 같은 회사의 다른 담당자를 찾습니다.</dd></div><div><dt>주소 확인 필요</dt><dd>시트의 주소와 실제로 보낸 주소가 다릅니다. 시트의 이메일 칸을 맞는 주소로 고치면 풀립니다.</dd></div><div><dt>발송 기록 확인</dt><dd>시트에는 보냈다고 적혀 있는데 Gmail에는 없습니다. Gmail에서 주소를 찾아보고 시트를 고칩니다.</dd></div><div><dt>정보 열기</dt><dd>이메일 주소를 Apollo에서 엽니다. 찾았을 때만 1크레딧이 들고, 누르면 한 번 더 묻습니다.</dd></div></dl></section>`;
+  const FU_HELP = `<section><h3>이 화면에서 할 일</h3><dl class="hp-d"><div><dt>회신 옴</dt><dd>받은 메일을 읽고 Gmail에서 답장합니다. 팔로우업은 보내지 않습니다.</dd></div><div><dt>기간 지남·지금</dt><dd>한 명씩 보내거나, 위의 1차·2차 단추로 여러 명을 골라 보냅니다. 받는 모습을 보고 승인해야 나갑니다.</dd></div><div><dt>보냈는지 확인되지 않음</dt><dd>보내다가 연결이 끊긴 경우입니다. Gmail 보낸편지함에 있으면 다시 보내지 말고 새로고침하세요.</dd></div><div><dt>주소 다름</dt><dd>시트의 주소와 실제로 보낸 주소가 다릅니다. 바이어 상세에서 두 주소를 보고 시트를 고칩니다.</dd></div></dl></section>`;
   function openHelp(k) {
     const dl = $('#help');
     if (!dl || dl.open) return;
     dl.dataset.k = k || '';
     dl.classList.toggle('wide', k === 'cool' || /^gn/.test(k || ''));
     if (HELP_T[k]) { const [t, body] = HELP_T[k](); dl.innerHTML = `<div class="dlg-in"><div class="dlg-h"><h2 id="help-t">${t}</h2><button class="btn btn-sm" type="button" data-act="help-close">닫기</button></div><div class="dlg-b hp ht-t">${body}</div></div>`; dl.showModal(); return; }
-    const keys = [['M', '콜드메일 보내기 (바이어 상세에서는 그 바이어에게)'], ['R', '새로고침'], ['Ctrl Enter', '메일 창에서 보내기'], ['G 다음 H', '홈'], ['G 다음 R', '주간 리포트'], ['G 다음 P', '파이프라인'], ['G 다음 F', '팔로우업'], ['G 다음 D', '바이어 발굴'], ['G 다음 E', '수출 업무'], ['G 다음 S', 'SIAL 2026'], ['G 다음 C', '데이터 점검'], ['Ctrl K', '바이어 찾기'], ['/', '이 화면의 검색 칸'], ['J · K', '다음 · 이전 줄 (바이어 상세에서는 다음 · 이전 바이어)'], ['X', '지금 줄 고르기'], ['Shift J · K', '이어서 고르기'], ['Enter', '열기'], ['?', '이 도움말']];
+    const keys = [['M', '콜드메일 보내기 (바이어 상세에서는 그 바이어에게, 팔로우업에서는 팔로우업)'], ['R', '새로고침'], ['Ctrl Enter', '메일 창에서 보내기'], ['G 다음 H', '홈'], ['G 다음 R', '주간 리포트'], ['G 다음 P', '파이프라인'], ['G 다음 F', '팔로우업'], ['G 다음 D', '바이어 발굴'], ['G 다음 E', '수출 업무'], ['G 다음 S', 'SIAL 2026'], ['G 다음 C', '데이터 점검'], ['Ctrl K', '바이어 찾기'], ['/', '이 화면의 검색 칸'], ['J · K', '다음 · 이전 줄 (바이어 상세에서는 다음 · 이전 바이어)'], ...(S.page === 'followup' ? [] : [['X', '지금 줄 고르기'], ['Shift J · K', '이어서 고르기']]), ['Enter', '열기'], ['?', '이 도움말']];
     dl.innerHTML = `<div class="dlg-in"><div class="dlg-h"><h2 id="help-t">도움말</h2><button class="btn btn-sm" type="button" data-act="help-close">닫기</button></div>
       <div class="dlg-b hp">
-        ${S.page === 'export' ? EX_HELP : S.page === 'today' ? homeHelp() : S.page === 'home' || S.page === 'plist' ? LIST_HELP : S.page === 'buyer' ? BUYER_HELP : ''}
+        ${S.page === 'export' ? EX_HELP : S.page === 'today' ? homeHelp() : S.page === 'home' || S.page === 'plist' ? LIST_HELP : S.page === 'buyer' ? BUYER_HELP : S.page === 'followup' ? FU_HELP : ''}
         <section><h3>숫자 읽는 법</h3><dl class="hp-d">
           ${S.page === 'home' || S.page === 'plist' ? '' : NUM_HELP}
           <div><dt>단계 칸의 숫자</dt><dd>그 단계의 일을 지금 바로 할 수 있는 사람 수입니다. 누르면 그 사람들만 나옵니다. 나라나 품목으로 거르면 숫자도 그 안에서 다시 셉니다.</dd></div><div><dt>대기</dt><dd>그 단계에 있지만 지금은 할 일이 없는 사람입니다. 회신이나 1촌 수락을 기다리는 경우입니다.</dd></div></dl></section>
@@ -7835,7 +7861,7 @@
     const btn = $('#reload-btn'), html0 = btn.innerHTML; btn.setAttribute('aria-disabled', 'true'); btn.setAttribute('aria-busy', 'true');
     btn.style.width = btn.offsetWidth + 'px'; btn.style.padding = '0'; btn.innerHTML = '<span class="spin"></span>읽는 중';
     if (!quiet) say('시트와 Gmail을 새로 불러오는 중입니다');
-    document.querySelectorAll('.gm-sync button').forEach((b) => { b.disabled = true; b.innerHTML = '<span class="spin"></span> 읽는 중'; });
+    document.querySelectorAll('.gm-sync button').forEach((b) => { b.setAttribute('aria-disabled', 'true'); b.innerHTML = '<span class="spin"></span> 읽는 중'; });
     try {
       S.data = await fetchData(S.creds.ep, S.creds.code, fresh); S.loadedAt = Date.now(); S.loadErr = null;
       keepFocus(document.body, renderAll, !quiet ? '#main h1' : S.page === 'buyer' ? '#h-next' : '');
@@ -7847,7 +7873,8 @@
     } finally {
       S.loading = false; btn.removeAttribute('aria-disabled'); btn.removeAttribute('aria-busy'); btn.innerHTML = html0; btn.style.width = btn.style.padding = '';
       say('');
-      document.querySelectorAll('.gm-sync button').forEach((b) => { b.disabled = false; b.textContent = 'Gmail 다시 읽기'; });
+      document.querySelectorAll('.gm-sync button').forEach((b) => { b.removeAttribute('aria-disabled'); b.textContent = 'Gmail 다시 읽기'; });
+      document.querySelectorAll('.gm-sync .sub').forEach((b) => { b.innerHTML = gmSyncT(); });
     }
   }
   function showUi(on) { $('#login').hidden = on; $('.topbar').inert = !on; $('.skip').hidden = !on; $('#main').hidden = !on; $('#foot').hidden = !on; $('#hdr-actions').hidden = !on; $('#pnav').hidden = !on; if (!on) $('#banner').hidden = true; }

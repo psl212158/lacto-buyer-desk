@@ -38,10 +38,13 @@
   function leftTokens(text, orig) {
     const hold = {first_name: '\uE001', name: '\uE002', company: '\uE003'}, show = {'\uE001': '[이름]', '\uE002': '[전체 이름]', '\uE003': '[회사명]'};
     const s = String(text || '').replace(/\{\{\s*(first_name|name|company)\s*\}\}/gi, (m, k) => hold[k.toLowerCase()]), o = String(orig || ''), out = [];
-    const rx = /\{\{[^{}\n]*\}\}|\{\{[^{}\n]{0,24}\}|\{[^{}\n]{0,24}\}\}|\{\{|\}\}|\[[^\[\]\n]*\]|[［【][^［【］】\n]*[］】]|\[\s*(?:전체\s*)?(?:이름|회사명?)/g;
+    // 한 겹 중괄호·소괄호·꺾쇠는 안이 이름·회사명뿐일 때만 봅니다(평범한 괄호 글은 두게). 원본에 처음부터 있던 것도 둡니다
+    const W = '(?:(?:your|buyer|contact|customer|recipient|first|last|full|전체|바이어|담당자|고객)[ _-]*)?(?:name|이름|성함|성명)|(?:your|buyer|바이어)?[ _-]*(?:company(?:[ _-]*name)?|회사(?:명|[ _-]*이름)?|업체명)', one = new RegExp(`^[{(<（＜｛]\\s*(?:${W})\\s*[})>）＞｝]$`, 'i');
+    const rx = /\{\{[^{}\n]*\}\}|\{\{[^{}\n]{0,24}\}|\{[^{}\n]{0,24}\}\}|\{\{|\}\}|\[[^\[\]\n]*\]|[［【][^［【］】\n]*[］】]|\[\s*(?:전체\s*)?(?:이름|회사명?)|[{(<（＜｛][^{}()<>（）＜＞｛｝\n]{1,40}[})>）＞｝]/g;
     (s.match(rx) || []).forEach((m) => {
+      if (/^[(<（＜｛]|^\{[^{].*[^}]\}$/.test(m) && (!one.test(m) || o.includes(m))) return;
       const x = m.replace(/[\uE001-\uE003]/g, (c) => show[c]);
-      const fix = /[\uE001-\uE003]/.test(m) ? '' : /회사|company/i.test(m) ? TOKEN_KO.company : /전체|full/i.test(m) ? TOKEN_KO.name : /이름|name/i.test(m) ? TOKEN_KO.first_name : '';
+      const fix = /[\uE001-\uE003]/.test(m) ? '' : /회사|업체|company/i.test(m) ? TOKEN_KO.company : /전체|full/i.test(m) ? TOKEN_KO.name : /이름|name|성함|성명/i.test(m) ? TOKEN_KO.first_name : '';
       if (!/[{}]/.test(m) && !fix && o.includes(m)) return;
       if (!out.some((y) => y.t === x)) out.push({t: x, fix});
     });
