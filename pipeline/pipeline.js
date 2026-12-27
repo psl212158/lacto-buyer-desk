@@ -1406,6 +1406,22 @@
      c: 그 선적 전체 비용. frt·hdl 은 US$, 나머지는 원. clr 가 비면 clrR(수출액의 %)로 셈해 1,000원 단위로 맞춥니다
      o: {fx, up: 해상운임에 더할 %, clrR, inc: 국내 비용이 공급가격에 이미 들어 있는지, step: 최종 단가 올림 단위 US$}
      inc=false: CFR·CIF 에 국내 비용을 따로 더하고 EXW 는 내륙운송비만 뺌 / inc=true: CFR = FOB + 운임, EXW = FOB - 국내 비용 전부 */
+  /* 금액 칸에 넣은 글자를 읽습니다 → {n, blank, bad, fix}. 읽지 못하는 값을 0으로 셈하면 단가가 낮게 나오므로 bad 로 알리고 셈하지 않습니다.
+     쉼표는 천 단위(1,234.5)일 때만 받습니다. 2,5 처럼 소수점일 수도 있는 쉼표는 짐작하지 않고 fix(2.5)를 보여 주며 묻습니다 */
+  function moneyIn(v) {
+    const s = String(v == null ? '' : v).trim();
+    if (!s) return {n: 0, blank: true, bad: '', fix: ''};
+    if (/^(\d+\.?\d*|\.\d+)$/.test(s) || /^[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/.test(s)) return {n: Number(s.replace(/,/g, '')), blank: false, bad: '', fix: ''};
+    return {n: 0, blank: false, bad: /^\d+,\d+$/.test(s) ? 'comma' : /^[-−]/.test(s) ? 'minus' : /^[\d,.]+$/.test(s) ? 'mark' : 'text', fix: /^\d+,\d+$/.test(s) ? s.replace(',', '.') : ''};
+  }
+  // 비워 둔 국내 비용. 통관 수수료는 수출액의 %로 셈하면 비어 있어도 됩니다. 0을 넣은 칸은 '없는 비용'이라는 뜻이라 빼지 않습니다
+  const priceMiss = (c, clrR) => PRICE_HOME.filter((k) => moneyIn(c[k]).blank && !(k === 'clr' && moneyIn(clrR).n > 0));
+  // 넣은 환율이 고시 환율과 얼마나 다른지. 10% 안이면 ''
+  function fxGap(v, base) {
+    if (!(v > 0 && base > 0)) return '';
+    const r = v / base; if (Math.abs(r - 1) <= 0.1) return '';
+    return r >= 2 ? `${Math.round(r * 10) / 10}배입니다` : r <= 0.5 ? `${Math.round(10 / r) / 10}분의 1입니다` : `${Math.round(100 * Math.abs(r - 1))}% ${r > 1 ? '높습니다' : '낮습니다'}`;
+  }
   const PRICE_HOME = ['thc', 'whf', 'psm', 'pfs', 'doc', 'seal', 'trk', 'hdl', 'clr', 'etc'];
   function priceQuote(p, c, o) {
     const packs = (p.per || 0) * (p.q || 0), fx = o.fx || 0;
@@ -2305,7 +2321,7 @@
   const api = {
     CUS, CUS_MAX, cusCols, cusCountry, cusClean, cusReader, cusTag, cusYm,
     NIP, nipCalc, nipOwn, nipFmt, npcBackup, nipLabel, labelSvg, labelPdf, GOV, GOV_F, govNums, govSteps, govText, govLabel, ORIGIN, originForms, originPct, originBar, originText, originLabel, originGov, ORIGIN_GOV, IF_G, IF_STD, IF_CAT, ifParse, ifCat, ifKo, ifYm, ifRows, ifMerge, ifPick, AU_FOOD, AU_RISK, AU_HSR, AU_CHAR, AU_AL, auKey, auIndex, auAdd, auParse, auFind, auRun, auText, auClaims, auReduce, auNpsc, auHsr, auHsrUp, auHand, auSig0, xlOpen, xlSave, xlParse, xlSheet, xlCalc, hsrBook, hsrRun, hsrFill, auChar, labelRev, labelState, labelAllergens, labelFda, labelFsa,
-    BOXES, PALLETS, PL_GAP, PL_TOP, PL_LCL, packFloor, loadOne, palStack, palMost, palOne, loadPlan, ceil4, PRICE_HOME, priceQuote,
+    BOXES, PALLETS, PL_GAP, PL_TOP, PL_LCL, packFloor, loadOne, palStack, palMost, palOne, loadPlan, ceil4, PRICE_HOME, priceQuote, moneyIn, priceMiss, fxGap,
     SALES, SALES_BY, PHASES, ACTIONS, ACTION_BY, PRODUCTS, PRODUCT_BY, PERSON, MAIL, LI, MANAGED, MANUAL_CHECKS, COLD_MAIL, REPLY_SALES,
     PRIORITY, PRIORITY_BY, STAGES, isValid, isUnv, priorityOf, stagesOf, addrKey, applyGmail, fuPick,
     build, classify, followup, mapHeader, shortLabel, normalizeResponse, readMemo, productKeys, companyKey, linkedinKey,
