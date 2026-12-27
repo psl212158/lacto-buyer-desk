@@ -51,6 +51,13 @@
     return out;
   }
 
+  // 발굴에서 고른 품목 가운데, 지금 검색어에 그 품목의 단어가 모두 남아 있는 것만. 품목을 고른 뒤 검색어를 바꾸면 그 품목은 저장하지 않습니다
+  const wordsOf = (q) => String(q || '').split(/\s*[,，]\s*/).map((w) => w.trim()).filter(Boolean);
+  function prodsIn(q, prods, termsOf) {
+    const has = new Set(wordsOf(q).map((w) => w.toLowerCase()));
+    return (prods || []).filter((k) => { const t = termsOf(k); return t.length > 0 && t.every((w) => has.has(w.toLowerCase())); });
+  }
+
   // 담당자별 '다음 행동'. 순서가 곧 우선순위입니다.
   const ACTIONS = [
     {k: 'reply', ko: '회신 대응', tone: 'bad', hint: '받은 회신을 Gmail에서 읽고 답장한 뒤, 시트의 영업 상태를 고칩니다. (지침 10-2)'},
@@ -2302,7 +2309,7 @@
     SALES, SALES_BY, PHASES, ACTIONS, ACTION_BY, PRODUCTS, PRODUCT_BY, PERSON, MAIL, LI, MANAGED, MANUAL_CHECKS, COLD_MAIL, REPLY_SALES,
     PRIORITY, PRIORITY_BY, STAGES, isValid, isUnv, priorityOf, stagesOf, addrKey, applyGmail, fuPick,
     build, classify, followup, mapHeader, shortLabel, normalizeResponse, readMemo, productKeys, companyKey, linkedinKey,
-    personKey, mailKey, FIT, fitEval, fitTotal, fitBand, fitWhyNot, needFit, checklist, leftTokens, markSent, sentDates, alreadySent, linkedinNote, category, domainMatches, lawHint,
+    personKey, mailKey, FIT, fitEval, fitTotal, fitBand, fitWhyNot, needFit, checklist, leftTokens, wordsOf, prodsIn, markSent, sentDates, alreadySent, linkedinNote, category, domainMatches, lawHint,
     search, parseQuery, applyOrigin,
     todayKST, addBiz, bizDays, dayDiff, md2, isEmail, ktClean, ktNameWhy, ktCountry, ktHs, ktFood
   };
