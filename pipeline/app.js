@@ -1839,7 +1839,7 @@
   function huFor(c) {
     const a = adState(), m = (a.huMail || {})[c.dom], k = 'm:' + c.dom;
     if (!huCan(c.dom)) return '';
-    return `<div class="hero-act">${m ? `<a class="btn btn-sm" href="#/discover/hunter/${encodeURIComponent(c.dom)}">Hunter에서 연 담당자 ${fmt(m.people.length)}명 보기</a>` : `<button class="btn btn-sm${c.people.length ? '' : ' btn-primary'}" type="button" data-act="hu-for" data-k="${esc(c.key)}"${busyAt(adBusy(k))}>${adBusy(k) ? '<span class="spin"></span>여는 중' : 'Hunter로 담당자 이메일 찾기 · 최대 1크레딧'}</button>`}${a.fail[k] ? `<span class="pill bad">${esc(a.fail[k])}</span>` : ''}</div>`;
+    return `<div class="hero-act">${m ? `<a class="btn btn-sm" href="#/discover/hunter/${encodeURIComponent(c.dom)}">Hunter에서 연 담당자 ${fmt(m.people.length)}명 보기</a>` : `<button class="btn btn-sm${c.people.length ? '' : ' btn-primary'}" type="button" data-act="hu-for" data-k="${esc(c.key)}"${busyAt(adBusy(k))}>${adBusy(k) ? '<span class="spin"></span>여는 중' : huOpenLabel(c.dom, 'Hunter로 담당자 이메일 찾기')}</button>`}${a.fail[k] ? `<span class="pill bad">${esc(a.fail[k])}</span>` : ''}</div>`;
   }
   function discSavedHtml() {
     const all = savedCompanies(), f = S.dsrc || '', w = S.dwho || '', q = String(S.dq || '').trim().toLowerCase();
@@ -2109,7 +2109,7 @@
     clearBad(); delete adState().fail[key];
     const x = {key, name, job, t: setTimeout(() => holdGo(key), SAVE_HOLD * 1000)};
     holds.set(key, x); draw();
-    x.el = toast(`${name}: ${SAVE_HOLD}초 뒤 ${P.shortLabel(job.sheet)} 탭에 저장합니다`, false, {label: '취소', fn: () => { if (holds.has(key)) holdSave(key, name, job); }});
+    x.el = toast(`${name}: ${SAVE_HOLD}초 뒤 ${P.shortLabel(job.sheet)} 탭에 ${job.how || ''}저장합니다`, false, {label: '취소', fn: () => { if (holds.has(key)) holdSave(key, name, job); }});
   }
   function holdGo(key) {
     const x = holds.get(key); if (!x) return;
@@ -2177,7 +2177,10 @@
       linkedin: full ? full.linkedin : p.linkedin || '', emailStatus: full ? full.emailStatus : p.emailStatus || '', apolloId: /^[A-Za-z0-9_-]{8,40}$/.test(p.id || '') ? p.id : '',
       country: p.country || adCountry(p.place), note: p.note || `Apollo 바이어 발굴${a.people && a.people.q ? ' · ' + a.people.q : ''}`};
   }
-  const adPersonSheet = (p) => { const ix = adIndex(), rows = ix.co(p.org), mine = ix.ids.get(p.id); return p.sheet || (mine && mine.sheet) || (rows.find((r) => !r.name) || rows[0] || {}).sheet || hmState().sheet; };
+  const adPersonSheet = (p) => { const ix = adIndex(), rows = ix.co(p.org), mine = ix.ids.get(p.id); return p.sheet || (mine && mine.sheet) || adCoSheet(rows) || hmState().sheet; };
+  // 담당자는 같은 회사가 이미 있는 탭에 들어갑니다(회사 줄이 비어 있으면 그 줄). 고른 탭과 다를 수 있어 저장하기 전에 알립니다
+  const adCoSheet = (rows) => (rows.find((r) => !r.name) || rows[0] || {}).sheet || '';
+  const adCoNote = (rows) => { const s = adCoSheet(rows); return s && s !== hmState().sheet ? `<p class="hu-foot adc-tab">담당자는 고른 탭이 아니라, 이 회사가 있는 <b>${esc(P.shortLabel(s))}</b> 탭에 저장됩니다.</p>` : ''; };
   async function adSavePerson(p, full, key) {
     const a = adState(), sheet = adPersonSheet(p);
     if (a.busy[key]) return;
@@ -2185,7 +2188,7 @@
     a.busy[key] = true; delete a.fail[key]; clearBad(); S.page === 'discover' ? renderDiscover() : route();
     try {
       const r = await apiPost(adPersonBody(p, full, sheet), '시트에 들어갔는지 시트에서 확인해 주세요.');
-      toast(`${P.shortLabel(r.sheet)} 탭 ${r.row}행 ${r.replaced ? '가려진 이름을 실제 정보로 바꿈' : r.filled ? '회사 줄에 담당자 채움' : '담당자 추가'} · ${adPlain(full ? full.name : p.name)}`);
+      toast(`${P.shortLabel(r.sheet)} 탭 ${r.row}행 ${r.replaced ? '가려진 이름을 실제 정보로 바꿈' : r.filled ? '회사 줄에 담당자 채움' : '담당자 추가'} · ${adPlain(full ? full.name : p.name)}${full || p.full ? '' : ' · 가린 이름, 이메일 없음'}`);
       await reload(true);
     } catch (e) { saveFail(adPlain(full ? full.name : p.name), key, e, () => adSavePerson(p, full, key)); }
     delete a.busy[key];
@@ -2226,14 +2229,18 @@
     }
     draw();
   }
+  // 이 브라우저에서 이메일을 연 적이 있는 회사인지. 연 때만 하루 기억하고 담당자 이름·이메일은 남기지 않습니다.
+  // 서버가 결과를 6시간 갖고 있으므로 그 안에서만 0크레딧이라고 말합니다. 그 뒤에는 연 적이 있다고만 알립니다
+  const huAgain = (dom) => { const x = (adState().huCo || {})[dom]; return x && x.got ? {free: !!x.at && Date.now() - x.at < 5.5 * 36e5} : null; };
+  const huOpenLabel = (dom, l) => { const g = huAgain(dom); return !g ? l + ' · 최대 1크레딧' : g.free ? 'Hunter 이메일 다시 열기 · 0크레딧' : 'Hunter 이메일 다시 열기 · 연 적 있음'; };
   // Hunter 회사 카드의 ‘담당자 이메일’(v22): 도메인 검색으로 구매·경영·영업 담당자 이메일을 최대 10개 엽니다. 찾았을 때만 1크레딧, 같은 달 같은 회사는 0
   async function huMail(o, key) {
     const a = adState();
     if (a.busy[key]) return;
     a.busy[key] = true; // 남은 크레딧을 물어보는 동안 또 눌러도 한 번만
-    let left = a.huLeft, yes = false;
+    let left = a.huLeft, yes = false; const again = huAgain(o.domain);
     if (left == null) { try { left = a.huLeft = (await apiGet({action: 'hunterCredits'})).left; } catch (e) { left = null; } }
-    yes = await askBox('Hunter에서 담당자 이메일을 열까요?', [`${o.name} · ${o.domain}`, '구매·경영·영업 담당자 이메일을 최대 10명까지 엽니다. 찾았을 때만 1크레딧이 들고, 이번 달에 이미 찾은 회사는 0입니다.', left != null ? `남은 Hunter 크레딧은 ${left}개입니다.` : '남은 크레딧은 확인하지 못했습니다.'], '열기 · 최대 1크레딧');
+    yes = await askBox('Hunter에서 담당자 이메일을 열까요?', [`${o.name} · ${o.domain}`, '구매·경영·영업 담당자 이메일을 최대 10명까지 엽니다. ' + (again && again.free ? '조금 전에 연 회사라 크레딧을 쓰지 않습니다.' : (again ? '전에 연 적이 있는 회사입니다. ' : '') + '찾았을 때만 1크레딧이 들고, 이번 달에 이미 찾은 회사는 0입니다.'), left != null ? `남은 Hunter 크레딧은 ${left}개입니다.` : '남은 크레딧은 확인하지 못했습니다.'], again && again.free ? '다시 열기 · 0크레딧' : '열기 · 최대 1크레딧');
     if (!yes) { delete a.busy[key]; return false; }
     delete a.fail[key]; clearBad(); if (S.page === 'discover') renderDiscover();
     let done = false;
@@ -2241,7 +2248,8 @@
       const r = await apiPost({action: 'hunterDomain', domain: o.domain}, '크레딧을 썼는지는 Hunter에서 확인해 주세요.');
       (a.huMail || (a.huMail = {}))[o.domain] = r; done = true;
       if (a.huHide) delete a.huHide[o.domain];
-      (a.huCo || (a.huCo = {}))[o.domain] = {name: o.name, domain: o.domain, country: o.country, city: o.city, emails: o.emails};
+      const was = (a.huCo || (a.huCo = {}))[o.domain] || {};
+      a.huCo[o.domain] = {name: o.name, domain: o.domain, country: o.country, city: o.city, emails: o.emails, got: r.people.length > 0, at: r.cached ? was.at || 0 : Date.now()};
       if (r.left != null) a.huLeft = r.left;
       adSaveState();
       toast(!r.people.length ? `${o.name}: Hunter가 담당자 이메일을 찾지 못했습니다 (크레딧 0)`
@@ -2265,7 +2273,7 @@
       emailStatus: x.status === 'valid' ? 'verified' : x.status ? 'unverified' : '', org: o.name, domain: o.domain, country: o.country,
       place: [x.decision ? '결정권자' : '', x.deptKo ? x.deptKo + ' 부서' : '', `정확도 ${x.confidence}%`, HU_ST[x.status] || ''].filter(Boolean).join(' · '),
       note: `Hunter 도메인 검색 · ${o.domain}`}, ix, true)).join('');
-    return `<ul class="pb">${list}</ul>${extra ? `<a class="more hu-more" data-act="hu-all" href="#/discover/hunter/${encodeURIComponent(o.domain)}">담당자 ${m.people.length}명 모두 보기 (${extra}명 더) →</a>` : ''}<p class="hu-foot">${m.all ? '구매·경영·영업 부서 이메일이 없어 부서 조건 없이 찾은 결과입니다. ' : ''}Hunter 전체 ${fmt(m.total)}명 중 ${fmt(m.people.length)}명 · 정확도는 Hunter가 추정한 값입니다. <b>담당자 저장</b>을 누른 사람만 시트에 들어갑니다.</p>`;
+    return `<ul class="pb">${list}</ul>${extra ? `<a class="more hu-more" data-act="hu-all" href="#/discover/hunter/${encodeURIComponent(o.domain)}">담당자 ${m.people.length}명 모두 보기 (${extra}명 더) →</a>` : ''}${all ? '' : adCoNote(ix.co(o.name))}<p class="hu-foot">${m.all ? '구매·경영·영업 부서 이메일이 없어 부서 조건 없이 찾은 결과입니다. ' : ''}Hunter 전체 ${fmt(m.total)}명 중 ${fmt(m.people.length)}명 · 정확도는 Hunter가 추정한 값입니다. <b>담당자 저장</b>을 누른 사람만 시트에 들어갑니다.</p>`;
   }
   // Hunter 담당자 전체 (#/discover/hunter/<도메인>): 연 담당자를 모두 보고 골라 저장
   function renderHuPeople() {
@@ -2279,7 +2287,7 @@
       <section class="page-head"><div><h1>${esc(o.name)} <span class="muted">담당자${m ? ' ' + fmt(m.people.length) + '명' : ''}</span></h1>
         <p class="lede hu-lede"><a class="link" href="https://${esc(dom)}" target="_blank" rel="noopener noreferrer">${esc(dom)} ↗</a>${o.country ? ' · ' + esc([o.city, o.country].filter(Boolean).join(', ')) : ''}${rows.length ? ' · <span class="pill ok">회사 저장됨</span>' : ''}</p>
         <p class="lede hu-lede">연락할 사람만 <b>담당자 저장</b>을 누르세요.</p></div>
-        <label class="ask-sel ask-save">저장할 탭 <select id="ad-sheet" aria-label="저장할 바이어 탭">${sheetOpts}</select></label></section>
+        ${adCoSheet(rows) ? `<p class="sub ask-save">저장되는 탭 <b>${esc(P.shortLabel(adCoSheet(rows)))}</b><br>이 회사가 있는 탭입니다</p>` : `<label class="ask-sel ask-save">저장할 탭 <select id="ad-sheet" aria-label="저장할 바이어 탭">${sheetOpts}</select></label>`}</section>
       <article class="adc hu-all">${body}</article>`;
     const sh = $('#ad-sheet'); if (sh) sh.addEventListener('change', () => { h.sheet = sh.value; adKeepSoon(); });
     document.title = `${o.name} 담당자 · ` + document.title;
@@ -2644,7 +2652,7 @@
     const nm = got && !got.masked ? got.name : adPlain(p.name);
     const bad = adState().fail[key], full = apFull();
     const right = got && !got.masked ? `<a class="link adc-ok" href="${buyerHref(got.id)}" data-act="go" aria-label="${esc(nm)}, 저장됨, 상세 보기">저장됨 · 상세</a>`
-      : `${got ? '<span class="pill">가린 이름으로 저장됨</span>' : `<button class="btn btn-sm${held(key) ? '' : ' btn-primary'}" type="button" data-act="ad-p" data-i="${i}" data-k="${esc(key)}"${busyAt(busy)} aria-label="${esc(nm)} ${holdLabel(key, '담당자 저장')}">${busy ? '<span class="spin"></span>저장 중' : holdLabel(key, '담당자 저장')}</button>`}
+      : `${got ? '<span class="pill">가린 이름으로 저장됨</span>' : `<button class="btn btn-sm${held(key) || !p.full ? '' : ' btn-primary'}" type="button" data-act="ad-p" data-i="${i}" data-k="${esc(key)}"${busyAt(busy)} aria-label="${esc(nm)} ${holdLabel(key, p.full ? '담당자 저장' : '가린 이름으로 저장, 이메일 없이')}">${busy ? '<span class="spin"></span>저장 중' : holdLabel(key, p.full ? '담당자 저장' : '가린 이름으로 저장')}</button>`}
         ${p.full || !p.id ? '' : `<button class="btn btn-sm" type="button" data-act="ad-rv" data-i="${i}" data-k="${esc(key)}"${busyAt(busy || full)} aria-label="${esc(nm)} 정보 열기, 1크레딧" data-tip="${full ? '오늘 팀이 열 수 있는 횟수를 다 썼습니다. 내일 다시 열 수 있습니다' : 'Apollo에서 이메일·LinkedIn을 열고(1크레딧) 시트에 실제 이름으로 저장합니다'}">${full ? '오늘 한도를 다 씀' : '정보 열기 · 1크레딧'}</button>`}${bad ? `<span class="pill bad">${esc(bad)}</span>` : ''}`;
     return `<li class="pb-r" data-card="${esc(key)}"><span class="av" aria-hidden="true">${esc((adPlain(p.name)[0] || '?').toUpperCase())}</span>
       <div class="pb-n"><span class="pb-nm"><b>${esc(nm)}</b>${p.full ? '' : got && !got.masked ? '' : ' <span class="muted" data-tip="Apollo 사람 검색은 성 일부를 가려서 줍니다. 정보 열기를 하면 전체 이름이 나옵니다.">성 일부 가림</span>'}</span>
@@ -2665,12 +2673,12 @@
         ${adSaveCell(rows, i, ck, item)}
         <div class="adc-t"><h3 class="adc-n" id="adn-${i}">${esc(g.name)}</h3><span class="sub">${[g.domain ? `<a class="link" href="https://${esc(g.domain)}" target="_blank" rel="noopener noreferrer">${esc(g.domain)} ↗</a>` : '', esc(g.country || ''), `담당자 후보 ${g.people.length}명`].filter(Boolean).join(' · ')}</span></div>
         <div class="adc-a"><a class="link" href="${liSearch(g.name)}" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a></div></div>
-        <ul class="pb">${g.people.map((p) => adPersonLi(p, ix, r.csv)).join('')}</ul></article>`;
+        ${adCoNote(rows)}<ul class="pb">${g.people.map((p) => adPersonLi(p, ix, r.csv)).join('')}</ul></article>`;
     }).join('');
     const more = !r.csv && r.last >= 25 && r.page < 20 && r.list.length < r.total;
     return `<section class="adr" aria-labelledby="h-adr"><div class="adr-h"><h2 id="h-adr">${r.csv ? `CSV <b>${esc(r.q)}</b>` : `“${esc(r.q || r.domain)}”`}${r.qEn ? ` <span class="muted">→ ${esc(r.qEn)}</span>` : ''}</h2>
       <p class="sub">${r.csv ? `담당자 ${fmt(r.list.length)}명 · 회사 ${fmt(groups.size)}곳` : `Apollo 전체 ${fmt(r.total)}명 중 ${fmt(r.list.length)}명 · 회사 ${fmt(groups.size)}곳${r.country ? ' · ' + esc(r.country) : ''}${r.domain ? ' · ' + esc(r.domain) : ''} · 0크레딧`} · 저장을 누른 것만 시트에 들어갑니다.</p></div>
-      ${adStaleHtml()}${adRecHtml(r)}${adPickBar()}${cards || `<div class="empty"><b>찾은 사람이 없습니다</b><span>${a.roles === 'buy' ? '직함을 “직함 상관없음”으로 바꾸거나 ' : ''}검색어를 짧게(예: asian food) 바꿔 보세요. 한글은 영어로 옮겨 찾습니다.</span></div>`}
+      ${adStaleHtml()}${adRecHtml(r)}${r.list.some((p) => !p.full) ? '<p class="sub">‘가린 이름으로 저장’은 이름 일부가 가려진 채 <b>이메일 없이</b> 시트에 들어갑니다. 실제 이름과 이메일은 ‘정보 열기’(1크레딧)로 넣습니다.</p>' : ''}${adPickBar()}${cards || `<div class="empty"><b>찾은 사람이 없습니다</b><span>${a.roles === 'buy' ? '직함을 “직함 상관없음”으로 바꾸거나 ' : ''}검색어를 짧게(예: asian food) 바꿔 보세요. 한글은 영어로 옮겨 찾습니다.</span></div>`}
       ${more ? `<div class="adr-more"><button class="btn" type="button" data-act="ad-more"${busyAt(a.loading)}>${a.loading ? '<span class="spin"></span> 찾는 중' : '25명 더 보기 · 0크레딧'}</button></div>` : ''}</section>`;
   }
   function adOrgsRes() {
@@ -2710,7 +2718,7 @@
       // 연 담당자 목록 숨기기/펼치기: 숨기면 다른 회사처럼 한 줄 카드
       const tog = m ? `<button class="btn btn-sm hu-tog" type="button" data-act="hu-tog" data-d="${esc(o.domain)}" aria-expanded="${!hid}">${hid ? '목록 펼치기 ▾' : '목록 숨기기 ▴'}</button>` : '';
       const mailBtn = !api.hunterDomain || !api.hunterKey || !e.total ? '' : m ? `<span class="pill ${m.people.length ? 'ok' : 'warn'}">${m.people.length ? `담당자 ${m.people.length}명` : '담당자 없음'}</span>${tog}`
-        : `<button class="btn btn-sm hu-mail" type="button" data-act="hu-mail" data-i="${f}" data-k="${esc(o.domain)}"${busyAt(mBusy)} aria-label="${esc(o.name)} Hunter 이메일 열기, 최대 1크레딧" data-tip="Hunter 도메인 검색으로 구매·경영·영업 담당자 이메일을 최대 10명까지 엽니다. 찾았을 때만 1크레딧, 이번 달에 이미 찾은 회사는 0크레딧">${mBusy ? '<span class="spin"></span>' : icon('mail')}<span>Hunter 이메일 열기 · 최대 1크레딧</span></button>${a.fail[mk] ? `<span class="pill bad">${esc(a.fail[mk])}</span>` : ''}`;
+        : `<button class="btn btn-sm hu-mail" type="button" data-act="hu-mail" data-i="${f}" data-k="${esc(o.domain)}"${busyAt(mBusy)} aria-label="${esc(o.name)} ${huOpenLabel(o.domain, 'Hunter 이메일 열기').replace(' · ', ', ')}" data-tip="Hunter 도메인 검색으로 구매·경영·영업 담당자 이메일을 최대 10명까지 엽니다. 찾았을 때만 1크레딧, 이번 달에 이미 찾은 회사는 0크레딧">${mBusy ? '<span class="spin"></span>' : icon('mail')}<span>${huOpenLabel(o.domain, 'Hunter 이메일 열기')}</span></button>${a.fail[mk] ? `<span class="pill bad">${esc(a.fail[mk])}</span>` : ''}`;
       return `<article class="adc${rows.length ? ' saved' : ''}" data-card="${esc(ck)}" aria-labelledby="adn-${i}"><div class="adc-h">
         ${adSaveCell(rows, i, ck, item)}
         <div class="adc-t"><h3 class="adc-n" id="adn-${i}">${esc(o.name)}</h3><span class="sub">${[`<a class="link" href="https://${esc(o.domain)}" target="_blank" rel="noopener noreferrer">${esc(o.domain)} ↗</a>`, esc([o.city, o.country].filter(Boolean).join(', ')), o.headcount ? '직원 ' + esc(o.headcount) + '명' : '', esc(o.industry || '')].filter(Boolean).join(' · ')}</span>
@@ -2778,7 +2786,7 @@
     const hf = $('#hu-fresh'); if (hf) hf.addEventListener('change', () => { a.huFresh = hf.checked; if (S.pg && S.pg.hu) S.pg.hu.p = 0; adKeepSoon(); renderDiscover(); });
     const kd = $('#ks-db'); if (kd) kd.addEventListener('toggle', () => { a.ksDbOpen = kd.open; });
     $$('#main [data-ad-pick]').forEach((el) => el.addEventListener('change', () => { const x = a.view.find(([k]) => k === el.dataset.c); if (!x) return; if (el.checked) a.pick.set(x[0], x[1]); else a.pick.delete(x[0]); renderDiscover(); }));
-    const sh = $('#ad-sheet'); if (sh) sh.addEventListener('change', () => { h.sheet = sh.value; adKeepSoon(); });
+    const sh = $('#ad-sheet'); if (sh) sh.addEventListener('change', () => { h.sheet = sh.value; adKeepSoon(); renderDiscover(); });
     document.querySelectorAll('#ad-csv, .ad-csv2').forEach((el) => el.addEventListener('change', (e) => { const file = e.target.files && e.target.files[0]; e.target.value = ''; adCsvImport(file); }));
     if (a.auto) { a.auto = false; if (S.data.api && S.data.api.apolloKey && S.data.api.apolloSearch) adSearch(false); }
   }
@@ -7898,7 +7906,7 @@
       case 'hu-key': huSaveKey(el); break;
       case 'ad-more': adSearch(true); break;
       case 'ad-co': { const it = adState().reg[Number(el.dataset.i)]; if (it) holdSave('c:' + adKey(it.name), it.name, {kind: 'co', src: adSrc(it), sheet: hmState().sheet, item: it}); break; }
-      case 'ad-p': { const p = adState().reg[Number(el.dataset.i)]; if (p) holdSave('p:' + p.id + p.name, adPlain(p.name), {kind: 'p', p, sheet: adPersonSheet(p)}); break; }
+      case 'ad-p': { const p = adState().reg[Number(el.dataset.i)]; if (p) holdSave('p:' + p.id + p.name, adPlain(p.name), {kind: 'p', p, sheet: adPersonSheet(p), how: p.full ? '' : '가린 이름으로, 이메일 없이 '}); break; }
       case 'ad-rv': { const p = adState().reg[Number(el.dataset.i)]; if (p) adReveal(p, 'p:' + p.id + p.name); break; }
       case 'hu-more': huMore(); break;
       case 'hu-for': { const c = savedCompanies().find((x) => x.key === el.dataset.k); if (c && c.dom) huMail({name: c.name, domain: c.dom, country: c.country, emails: {total: 1}}, 'm:' + c.dom).then((ok) => { if (ok && S.page === 'discover') location.hash = '#/discover/hunter/' + encodeURIComponent(c.dom); }); break; }
