@@ -1108,7 +1108,7 @@
   function openFind(q) {
     const dl = $('#find');
     if (!S.data || !dl || dl.open) return;
-    dl.innerHTML = `<div class="fd"><div class="fd-h">${icon('search')}<input type="text" id="fd-q" role="combobox" aria-expanded="true" aria-controls="fd-l" aria-autocomplete="list" aria-label="바이어 찾기" placeholder="번호, 이름, 회사, 이메일, 나라" autocomplete="off" spellcheck="false" enterkeyhint="go"><button type="button" class="btn btn-sm" data-act="find-close">닫기</button></div><div id="fd-b"></div><p class="sr" id="fd-live" role="status"></p></div>`;
+    dl.innerHTML = `<div class="fd"><div class="fd-h">${icon('search')}<input type="text" id="fd-q" role="combobox" aria-expanded="true" aria-controls="fd-l" aria-autocomplete="list" aria-label="바이어 찾기" placeholder="번호, 이름, 회사, 이메일, 나라, 화면 이름" autocomplete="off" spellcheck="false" enterkeyhint="go"><button type="button" class="btn btn-sm" data-act="find-close">닫기</button></div><div id="fd-b"></div><p class="sr" id="fd-live" role="status"></p></div>`;
     S.fd = {i: 0}; dlgOpen(dl);
     const inp = $('#fd-q'); inp.value = q || '';
     inp.addEventListener('input', () => { S.fd.i = 0; findDraw(); });
@@ -1136,6 +1136,16 @@
   function findRow(r, i, words) {
     return `<a class="fd-r" role="option" tabindex="-1" id="fd-o${i}" href="${buyerHref(r.id)}"><span class="fd-no">${esc(r.no)}</span><span class="fd-t"><b>${r.name ? hl(r.name, words) : '담당자 찾기 전'}</b><small>${hl(r.company, words)} · ${esc(coKo(isoOf(r)) || r.country)}</small></span><span class="fd-e">${r.emailOk ? `<span translate="no">${hl(r.email, words)}</span>` : `<span class="muted">${mailNote(r)}</span>`}<small>${esc(r.label)} · ${esc(P.STAGES[r.cur].ko)}</small></span></a>`;
   }
+  // 바이어 말고도 화면 이름과 저장한 수출신고번호·B/L 로 찾습니다
+  const FD_GO = [['수출 정보', '#/export', 'globe', '수출 실적 시장 hs 품목'], ['운임·환율', '#/export/quote', 'coins', '운임 환율 kcci 달러'], ['적재 계산', '#/export/quote/calc', 'box', '적재 cbm 컨테이너 팔레트 카톤 박스'], ['수출 단가 설정', '#/export/quote/price', 'tag', '단가 견적 fob cif exw cfr 원가 이익률'], ['소매가 역산', '#/export/quote/retail', 'repeat', '소매가 소비자가 역산'], ['수출 통관', '#/export/customs', 'stamp', '통관 수출신고 적재의무기한'], ['서류 예시', '#/export/customs/docs', 'file', '서류 상업송장 포장명세서 인보이스 invoice packing'], ['라벨링 규정', '#/export/customs/label', 'tag', '라벨 라벨링 표시'], ['화물 추적', '#/export/cargo', 'ship', '화물 추적 물류 선적 b/l'], ['호주 식품 규제', '#/export/au', 'scale', '호주 식품 규제']];
+  function findMore(q) {
+    if (!exOn()) return []; const w = q.toLowerCase().replace(/\s+/g, ' '), n = q.replace(/[^0-9A-Za-z]/g, '').toUpperCase(), ships = (S.ex && S.ex.ships) || [];
+    const hit = n.length >= 5 && /\d{3}/.test(n) ? ships.filter((s) => [s.key].concat(s.kind === 'decl' ? s.data.bls.map((b) => b.bl) : [s.data.hbl, s.data.mbl, s.data.mt]).some((v) => String(v || '').replace(/[^0-9A-Za-z]/g, '').toUpperCase().includes(n))).slice(0, 6) : [];
+    const out = hit.map((s) => [`#/export/${s.kind === 'decl' ? 'customs' : 'cargo'}/${encodeURIComponent(s.id)}`, s.kind === 'decl' ? 'stamp' : 'ship', exNo(s), [s.kind === 'decl' ? '수출신고' : '화물', s.buyer].filter(Boolean).join(' · ')]);
+    if (!hit.length && /^[0-9]{5}-?[0-9]{2}-?[0-9]{6}[0-9A-Za-z]{0,2}$/.test(q)) out.push(['#/export/customs', 'stamp', '수출 통관에서 이 번호 조회', q, q]);
+    return w.length < 2 ? out : out.concat(FD_GO.filter(([l, , , k]) => l.toLowerCase().includes(w) || k.split(' ').some((v) => v.startsWith(w))).map(([l, h, ic]) => [h, ic, l, '화면 열기']));
+  }
+  const findMoreHtml = (l) => l.map(([h, ic, t, s, no], i) => `<a class="fd-r fd-v" role="option" tabindex="-1" id="fd-x${i}" href="${h}"${no ? ` data-no="${esc(no)}"` : ''}><span class="fd-ic">${icon(ic)}</span><span class="fd-t"><b>${esc(t)}</b><small>${esc(s)}</small></span></a>`).join('');
   function findDraw() {
     const q = $('#fd-q').value.trim(), box = $('#fd-b');
     if (!q) {
@@ -1145,11 +1155,11 @@
       box.innerHTML = `<div id="fd-l" role="listbox" aria-label="빠른 보기와 최근 본 바이어"><p class="fd-s" role="presentation">빠른 보기</p>${vs.map(([k, ic, l, n], i) => `<a class="fd-r fd-v" role="option" tabindex="-1" id="fd-o${i}" href="#/?view=${k}"><span class="fd-ic">${icon(ic)}</span><span class="fd-t"><b>${l}</b>${k === 'ready' && can !== n ? `<small>지금 보낼 수 있는 ${fmt(can)}명 포함</small>` : ''}</span><span class="fd-c">${fmt(n)}</span></a>`).join('')}${last.length ? `<p class="fd-s" role="presentation">최근 본 바이어</p>${last.map((r, i) => findRow(r, vs.length + i)).join('')}` : ''}</div>
         <p class="fd-f"><span><kbd>234</kbd>번호</span><span><kbd>234~260</kbd>범위</span><span><kbd>캐나다 김치전</kbd>둘 다</span><span><kbd>영국, 호주</kbd>하나라도</span></p>`;
     } else {
-      const h = P.search(S.data.rows, q), n = h.list.length;
-      box.innerHTML = n ? `${h.near ? '<p class="fd-s">똑같은 곳이 없어 비슷한 이름입니다</p>' : ''}<div id="fd-l" role="listbox" aria-label="찾은 바이어">${h.list.slice(0, FD_N).map((x, i) => findRow(x.r, i, h.words)).join('')}${n > FD_N ? `<a class="fd-r fd-all" role="option" tabindex="-1" id="fd-o${FD_N}" href="#/?q=${encodeURIComponent(q)}"><span class="fd-ic">${icon('list')}</span><span class="fd-t"><b>${fmt(n)}명 모두 목록에서 보기</b></span>${icon('chev')}</a>` : ''}</div>`
-        : `<div class="fd-0" id="fd-l"><b>“${esc(q)}” 바이어가 없습니다</b><span>번호, 회사 이름 일부, 이메일 주소 뒤쪽으로도 찾을 수 있습니다.</span><span class="fd-0b"><button class="btn btn-sm" type="button" data-act="find-clear">검색어 지우기</button><button class="btn btn-sm" type="button" data-act="find-disc">바이어 발굴에서 찾기</button></span></div>`;
+      const more = findMore(q), num = /^\d{5}-\d{2}/.test(q), h = num ? {list: [], words: []} : P.search(S.data.rows, q), n = h.list.length;
+      box.innerHTML = n ? `${h.near ? '<p class="fd-s">똑같은 곳이 없어 비슷한 이름입니다</p>' : ''}<div id="fd-l" role="listbox" aria-label="찾은 바이어">${h.list.slice(0, FD_N).map((x, i) => findRow(x.r, i, h.words)).join('')}${n > FD_N ? `<a class="fd-r fd-all" role="option" tabindex="-1" id="fd-o${FD_N}" href="#/?q=${encodeURIComponent(q)}"><span class="fd-ic">${icon('list')}</span><span class="fd-t"><b>${fmt(n)}명 모두 목록에서 보기</b></span>${icon('chev')}</a>` : ''}${findMoreHtml(more)}</div>`
+        : more.length ? `<div id="fd-l" role="listbox" aria-label="찾은 화면과 수출 건">${findMoreHtml(more)}</div>` : `<div class="fd-0" id="fd-l"><b>“${esc(q)}” 바이어가 없습니다</b><span>번호, 회사 이름 일부, 이메일 주소 뒤쪽으로도 찾을 수 있습니다.</span><span class="fd-0b"><button class="btn btn-sm" type="button" data-act="find-clear">검색어 지우기</button><button class="btn btn-sm" type="button" data-act="find-disc">바이어 발굴에서 찾기</button></span></div>`;
     }
-    const optN = $$('#fd-l [role="option"]').length, live = $('#fd-live'), msg = !q ? '' : optN ? `${fmt(P.search(S.data.rows, q).list.length)}명 찾음` : '찾은 바이어 없음';
+    const optN = $$('#fd-l [role="option"]').length, live = $('#fd-live'), msg = !q ? '' : optN ? `${fmt(optN)}개 찾음` : '찾은 바이어 없음';
     $('#fd-q').setAttribute('aria-expanded', optN ? 'true' : 'false'); if (live.textContent !== msg) live.textContent = msg;
     S.fd.i = Math.min(S.fd.i, Math.max(0, optN - 1));
     findMark($$('#fd-l [role="option"]'));
@@ -4344,14 +4354,14 @@
     return `<div class="tl-box"><b>${first ? 'Gmail 보낸편지함 기록' : '시트 발송 기록 (확인 전)'}</b><dl class="kv">${rows}</dl>${link ? `<div class="hero-act">${link}</div>` : ''}</div>`;
   }
 
-  /* ---------- 수출 업무 (#/export 수출 정보 · #/export/quote 운임·환율 · #/export/customs 수출 통관 · #/export/cargo 실시간 물류) ----------
+  /* ---------- 수출 업무 (#/export 수출 정보 · #/export/quote 운임·환율 · #/export/customs 수출 통관 · #/export/cargo 화물 추적) ----------
      자료는 서버(Code.gs)가 관세청·유니패스·식품안전나라에서 받아 옵니다. 키가 없으면 그 자리에 키 넣는 칸이 나옵니다. */
   const EX_HS = [['190120', '제과용 믹스'], ['190190', '가루 조제품'], ['210690', '조제 식료품'], ['190230', '라면·면류'], ['210390', '소스·장류'], ['200599', '김치·채소']];
-  const EX_SUBS = [['info', '', '수출 정보', 'globe'], ['quote', '/quote', '운임·환율', 'coins'], ['customs', '/customs', '수출 통관', 'stamp'], ['cargo', '/cargo', '실시간 물류', 'ship'], ['au', '/au', '호주 식품 규제', 'scale']];
+  const EX_SUBS = [['info', '', '수출 정보', 'globe'], ['quote', '/quote', '운임·환율', 'coins'], ['customs', '/customs', '수출 통관', 'stamp'], ['cargo', '/cargo', '화물 추적', 'ship'], ['au', '/au', '호주 식품 규제', 'scale']];
   const exSubs = () => EX_SUBS.filter(([k]) => k !== 'quote' || exMeta().quote); // 서버가 v35 이상일 때만
   // 수출 정보 안의 세 화면. 나라별 수입·통관 문제는 서버가 v30 이상일 때만
   const EX_VIEWS = [['', '한국 수출', 'chart'], ['market', '나라별 수입', 'globe'], ['cases', '통관 문제', 'alert']];
-  const EX_LEDE = {au: '제품 하나를 원재료부터 수입검사까지 호주 법령 원문과 맞춰 봅니다.', auing: '한글 원재료명을 붙여 넣으면 호주에서 쓸 수 있는지 보고, 라벨에 적을 영어 문구로 바꿉니다.', auclaim: '저지방, 단백질 함유처럼 포장에 내세우는 말을 써도 되는지 봅니다.', auhsr: '호주 식품 앞면에 붙는 별점을 정부 공식 계산기와 같은 계산식으로 셉니다.', aupack: '포장 크기를 넣으면 내용량 글자를 몇 mm로 적어야 하는지 나옵니다.', aucheck: '호주 통관에서 무엇을 얼마나 검사하고, 한국산이 왜 떨어졌는지 봅니다.', origin: '호주에서 팔 제품의 원산지 라벨을 고르면 호주 정부 도구가 만든 원본 파일을 받습니다.', nip: '배합비를 넣으면 호주·뉴질랜드 정부 계산기와 같은 영양정보표가 나옵니다.', price: '원가와 운임을 넣어 EXW·FOB·CFR·CIF 단가를 정합니다.', retail: '현지 소비자가에서 세금, 마진, 관세, 운임을 빼서 목표 FOB를 구합니다.', docs: '상업송장과 포장명세서의 칸마다 무엇을 적는지 예시로 봅니다. 빈 서식은 아래 공식 링크에서 받습니다.', label: '나라별 라벨에 무엇을 적는지 공식 예시로 보고, 규정이 바뀌면 알려 줍니다.', info: '품목마다 어느 나라에 시장이 있는지 보고, 그 나라의 바이어를 찾습니다.', quote: '견적에 쓸 환율과 부산발 컨테이너 운임을 확인합니다.', customs: '수출신고번호로 수리·선적·출항을 확인하고, 적재 기한을 놓치지 않게 챙깁니다.', cargo: '저장한 수출 건과 화물의 위치·통관 단계를 한 화면에서 봅니다.', calc: '박스 크기와 수량으로 CBM과 컨테이너 적재량을 계산합니다.'};
+  const EX_LEDE = {au: '제품 하나를 원재료부터 수입검사까지 호주 법령 원문과 맞춰 봅니다.', auing: '한글 원재료명을 붙여 넣으면 호주에서 쓸 수 있는지 보고, 라벨에 적을 영어 문구로 바꿉니다.', auclaim: '저지방, 단백질 함유처럼 포장에 내세우는 말을 써도 되는지 봅니다.', auhsr: '호주 식품 앞면에 붙는 별점을 정부 공식 계산기와 같은 계산식으로 셉니다.', aupack: '포장 크기를 넣으면 내용량 글자를 몇 mm로 적어야 하는지 나옵니다.', aucheck: '호주 통관에서 무엇을 얼마나 검사하고, 한국산이 왜 떨어졌는지 봅니다.', origin: '호주에서 팔 제품의 원산지 라벨을 고르면 호주 정부 도구가 만든 원본 파일을 받습니다.', nip: '배합비를 넣으면 호주·뉴질랜드 정부 계산기와 같은 영양정보표가 나옵니다.', price: '원가와 운임을 넣어 EXW·FOB·CFR·CIF 단가를 정합니다.', retail: '현지 소비자가에서 세금, 마진, 관세, 운임을 빼서 목표 FOB를 구합니다.', docs: '상업송장과 포장명세서의 칸마다 무엇을 적는지 예시로 봅니다. 빈 서식은 아래 공식 링크에서 받습니다.', label: '나라별 라벨에 무엇을 적는지 공식 예시로 보고, 규정이 바뀌면 알려 줍니다.', info: '품목마다 어느 나라에 시장이 있는지 보고, 그 나라의 바이어를 찾습니다.', quote: '견적에 쓸 환율과 부산발 컨테이너 운임을 확인합니다.', customs: '수출신고번호로 수리·선적·출항을 확인하고, 적재 기한을 놓치지 않게 챙깁니다.', cargo: '저장한 수출 건과 들어오는 화물이 어느 단계인지, 조회한 때의 기록으로 봅니다.', calc: '박스 크기와 수량으로 CBM과 컨테이너 적재량을 계산합니다.'};
   const EX_HELP = `<section><h3>수출 업무</h3><dl class="hp-d">
           <div><dt>HS 코드</dt><dd>관세청 품목 번호. 6자리까지는 전 세계가 같고, 10자리는 한국 기준입니다.</dd></div>
           <div><dt>수출신고 수리</dt><dd>세관이 수출을 허락한 때. 이 날부터 30일이 적재의무기한입니다.</dd></div>
@@ -4485,6 +4495,9 @@
     return x.hsRows.filter((r) => { if (r[0].length !== 10) return false; const h = (exHsPath(r[0]) + ' ' + r[2] + ' ' + (r[3] || '')).toLowerCase(); return ws.every((w) => h.includes(w)); })
       .map((r) => { const n = r[1].toLowerCase(), ch = Number(r[0].slice(0, 2)); return [r, (n === s ? 0 : n.indexOf(s) === 0 ? 1 : n.includes(s) ? 2 : 3) + (ch >= 16 && ch <= 22 ? 0 : 2.5)]; }).sort((a, b) => a[1] - b[1] || (a[0][0] < b[0][0] ? -1 : 1)).map((a) => a[0]);
   }
+  // 부호표에 없는 제품 이름. 비슷한 품목을 보여 줄 뿐이고, 분류는 세관이 정하므로 그렇게 적습니다
+  const EX_ALIAS = [[/부침|튀김|팬케이크|핫케이크|호떡|프리믹스|믹스|pancake|batter|premix/i, ['190120', '190190']], [/라면|우동|국수|noodle|ramen|ramyeon/i, ['190230']], [/고추장|쌈장|양념|소스|sauce/i, ['210390']], [/김치|kimchi/i, ['200599']]];
+  const exAlias = (q) => { const a = EX_ALIAS.find(([re]) => re.test(q)); return a ? a[1] : []; };
   function exHsResHtml() {
     const x = exState(), q = x.hq.trim(), num = q.replace(/[.\-\s]/g, '');
     if (!q && !exRecent().length) return '';
@@ -4494,6 +4507,7 @@
     const line = (code, name, sub) => `<li><button type="button" class="xh-go" data-act="ex-hs" data-c="${code}"><span class="mono">${hsDot(code)}</span><span class="xh-n"><b>${esc(name)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="xh-a">수출 실적${icon('chev')}</span></button><button type="button" class="xh-cp" data-act="ex-copy" data-text="${code}" aria-label="${hsDot(code)} 복사" title="코드 복사">${icon('copy')}</button></li>`;
     if (!q) return `<p class="xh-f xh-r">최근 본 품목</p><ul class="xh">${exRecent().map((c) => line(c, exHsName(c), '')).join('')}</ul>`;
     if (exact && exHsKnown(exact) === false) return `<div class="nil"><p>${exHsNo(exact)} 숫자를 확인해 주세요.</p><button type="button" class="btn btn-sm" data-act="ex-hs" data-c="${exact}">그래도 열기</button></div>`;
+    if (!shown.length && !exact && exAlias(q).length) return `<p class="xh-f xh-r">‘${esc(q)}’는 부호표에 없는 이름이라 비슷한 품목을 보여 줍니다. 실제 분류는 관세사나 세관에 확인하세요.</p><ul class="xh">${exAlias(q).map((c) => line(c, exHsName(c), '비슷한 품목')).join('')}</ul>`;
     if (!shown.length && !exact) return `<p class="nil">‘${esc(q)}’에 맞는 품목이 없습니다. 더 짧은 단어(예: 면, 소스, 김치)나 코드 앞자리(예: 1901)로 찾아 보세요.</p>`;
     return `<ul class="xh">${exact ? line(exact, EX_HS.some(([c]) => c === exact) ? exHsName(exact) : `${hsDot(exact)} 전체`, `${exact.length}자리로 묶어 보기`) : ''}${shown.map((r) => line(r[0], exHsPath(r[0]), r[2])).join('')}</ul>${list.length > shown.length ? `<p class="xh-f">${fmt(list.length)}개 중 ${shown.length}개 · 단어를 더 넣으면 좁혀집니다</p>` : ''}`;
   }
@@ -4566,7 +4580,7 @@
   function exLand() {
     const x = exState(), id = x.jump, s = id && (x.ships || []).find((o) => o.id === id); if (!id || !x.ships) return;
     x.jump = ''; if (!s) return;
-    const tab = x.sub === 'customs' ? 'all' : exWhere(s) === 'done' ? 'done' : 'live'; if (!document.getElementById('ex-o-' + id)) { x.tab[x.sub] = tab; exDraw(); }
+    const tab = x.sub === 'customs' ? 'all' : /^(done|gone)$/.test(exWhere(s)) ? 'done' : 'live'; if (!document.getElementById('ex-o-' + id)) { x.tab[x.sub] = tab; exDraw(); }
     setTimeout(() => { const el = document.getElementById('ex-o-' + id); if (el && S.page === 'export') { el.focus({preventScroll: true}); el.scrollIntoView({block: 'start'}); } }, 0);
   }
   // 화면을 다시 그린 뒤 초점이 사라졌을 때만 옮깁니다
@@ -4589,7 +4603,7 @@
     $('#main').innerHTML = `<div class="page-head"><div><h1>수출 업무</h1><p class="lede">${EX_LEDE[x.scr || sub]}</p></div></div>${nav}${off}${body}`;
     Object.keys(vals).forEach((k) => { const i = document.getElementById(k); if (i) i.value = vals[k]; });
     $$('#main .xm').forEach((f) => { const d = x.draft && x.draft[f.dataset.exsave]; if (d) ['buyer', 'memo'].forEach((k) => { if (d[k] != null) f[k].value = d[k]; }); exDirty(f); });
-    exHsDraw();
+    exHsDraw(); if (x.price) prWatch();
     if (keep) { const el = document.getElementById(keep.id); if (el) { el.focus({preventScroll: true}); if (keep.s != null && el.setSelectionRange && el.type === 'text') { try { el.setSelectionRange(keep.s, keep.s); } catch (e) { /* 무시 */ } } } }
   }
 
@@ -4609,10 +4623,10 @@
       <div class="xq"><label class="sr" for="ex-hq">품목 이름이나 HS 코드로 찾기</label>${icon('search')}<input id="ex-hq" type="text" class="hm-in" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="ex-hres" placeholder="다른 품목 · HS 코드 찾기 (예: 고추장, 1902)" value="${esc(x.hq)}"><div id="ex-hres" class="xh-w" hidden></div></div></section>`;
     const per = `<div class="seg2" role="group" aria-label="기간">${[3, 6, 12].map((n) => `<button type="button" data-act="ex-per" data-n="${n}" aria-pressed="${n === x.per}">${n}개월</button>`).join('')}</div>`;
     const hsSrc = ['file', `관세청 HS부호표 ${x.hsYear || '2026'}`, '식품 1~24류'];
-    if (x.view === 'market') return pick + exMarketHtml(exSrc([['file', 'UN Comtrade', '나라마다 1년에 한 번, 때가 다릅니다'], hsSrc, ...(exMeta().quote ? exRuleSrc() : [])]));
-    if (x.view === 'cases') return pick + exCasesHtml(exSrc([['file', 'aT 농식품 통관문제 사례', '1년에 한 번 새로 나옵니다'], hsSrc]));
+    if (x.view === 'market') return pick + exMarketHtml(exSrc([['file', 'UN Comtrade', '나라마다 1년에 한 번, 때가 다릅니다', x.market[exHs6()]], hsSrc, ...(exMeta().quote ? exRuleSrc() : [])]));
+    if (x.view === 'cases') return pick + exCasesHtml(exSrc([['file', 'aT 농식품 통관문제 사례', '1년에 한 번 새로 나옵니다', {err: x.caseErr}], hsSrc]));
     const qSrc = exMeta().quote ? [['trade', '관세청 세관장확인대상물품', '고시가 바뀌면 바로', x.q['req:' + x.hs], 'req'], ...exRuleSrc()] : [];
-    const src = exSrc([['trade', '관세청 품목별 국가별 수출입실적', '매달 15일쯤 전달 자료가 올라옵니다'], hsSrc, ...qSrc]);
+    const src = exSrc([['trade', '관세청 품목별 국가별 수출입실적', '매달 15일쯤 전달 자료가 올라옵니다', t], hsSrc, ...qSrc]);
     if (!on) return `${pick}${exTitle('')}<section class="pnl pad">${exKeyHtml('trade')}</section>${exSrc([['file', `관세청 HS부호표 ${x.hsYear || '2026'}`, '키 없이 쓸 수 있습니다']])}`;
     if (t.err) return `${pick}${exTitle('')}${exErrHtml('trade', t)}${src}`;
     if (!t.data) return `${pick}${exTitle(exWait('관세청에서 최근 24개월 실적을 받는 중입니다. 처음 보는 품목은 10초쯤 걸립니다.'))}<div aria-busy="true">${exSkel()}</div>${src}`;
@@ -4673,7 +4687,7 @@
     const list = r.cos.slice(0, 5).map((c) => `<li><a class="xby-a" href="${buyerHref(c.r.id)}" data-act="go"><span class="xl-t"><b translate="no">${esc(c.name)}</b><small>${[c.r.name ? `<span translate="no">${esc(c.r.name)}</span>${c.n > 1 ? ` 외 ${fmt(c.n - 1)}명` : ''}` : '담당자 찾기 전', esc(P.STAGES[c.r.cur].ko)].join(' · ')}</small></span>${c.bdg}${icon('chev')}</a></li>`).join('');
     return `<section id="ex-buy" aria-labelledby="ex-by">${secH('ex-by', `<span class="xby-t">${ccFlag(r.c)}${esc(r.n)} 바이어${r.buyers ? `<span class="pill">${fmt(r.buyers)}곳</span>` : ''}</span>`, `<button type="button" class="lk" data-act="ex-sel" data-c="${r.c}">닫기${icon('x')}</button>`)}<div class="pnl">${facts}
       ${r.buyers ? `<ul class="xl xby">${list}</ul>` : '<p class="xby-n">아직 이 나라에 우리 바이어가 없습니다.</p>'}
-      ${m.kind === 'cases' ? '' : exCaseLink(r.c) + exRuleHtml(r.c)}${exLabelHtml(r.c)}<div class="xby-b">${r.buyers > 5 ? `<a class="lk" href="#/?q=${encodeURIComponent(r.bq)}" data-act="go">${fmt(r.buyers)}곳 모두 보기${icon('chev')}</a>` : ''}${exRegBtn(r)}${exFindBtn(r, !r.buyers)}</div></div></section>`;
+      ${m.kind === 'cases' ? '' : exCaseLink(r.c) + exRuleHtml(r.c)}${exLabelHtml(r.c)}<div class="xby-b">${r.buyers > 5 ? `<a class="lk" href="#/?q=${encodeURIComponent(r.bq)}" data-act="go">${fmt(r.buyers)}곳 모두 보기${icon('chev')}</a>` : ''}${exMeta().quote && r.c !== 'KR' ? `<button type="button" class="btn btn-sm" data-act="ex-toprice" data-c="${r.c}">${icon('coins')}이 나라 단가 계산</button>` : ''}${exRegBtn(r)}${exFindBtn(r, !r.buyers)}</div></div></section>`;
   }
   function exItemsHtml(t) {
     const x = exState();
@@ -4815,7 +4829,7 @@
     const wait = (q, t) => (t.err ? `${exQReg(t) ? exQLink(q) : '<span class="sub">불러오지 못했습니다</span>'}<button type="button" class="link" data-act="ex-q" data-k="${q}">다시 시도</button>` : `<span class="sub" aria-busy="true">${exWait('확인 중')}</span>`);
     const l = f.data && f.data.by[c], when = (d) => d.slice(0, 7).replace('-', '.'), ri = k.data && exRiskOf(k.data, c), lv = (n, v) => (v ? `<span><b class="${v >= 4 ? 'hi' : ''}">RI${v}</b> ${n}</span>` : '');
     const fta = !f.data ? wait('fta', f) : l ? l.slice().sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : a.d < b.d ? -1 : 1)).map((a) => `<span><b>${esc(a.n)}</b> ${a.k === 'on' ? `${when(a.d)} 발효` : '타결 · 발효 전'}</span>`).join('') : f.data.miss.length ? `<span class="sub">새 협정(${esc(f.data.miss.join(', '))})이 있어 확인이 필요합니다</span>` : '<span class="sub">발효된 협정 없음</span>';
-    return row('stamp', 'FTA', fta) + row('chart', '위험지수', !k.data ? wait('risk', k) : ri ? `${lv('도매', ri.w)}${lv('식료품 제조', ri.f)}<small>5가 가장 높음</small>` : '<span class="sub">K-SURE 자료 없음</span>');
+    return row('stamp', 'FTA', fta) + row('chart', '위험지수', !k.data ? wait('risk', k) : ri ? `${lv('도매', ri.w)}${lv('식료품 제조', ri.f)}<small>대금 회수 위험, 5가 가장 높음 · K-SURE${k.data.fetchedAt || k.data.date ? ` ${mdT(String(k.data.fetchedAt || k.data.date).slice(0, 10))} 받음` : ''}</small>` : '<span class="sub">K-SURE 자료 없음</span>');
   }
   // 품목: 수출신고 때 세관장이 확인하는 요건(법령·기관·서류)
   function exReqHtml() {
@@ -5046,7 +5060,7 @@
   const exCosList = () => `<datalist id="ex-cos">${[...exCos().keys()].slice(0, 400).map((c) => `<option value="${esc(c)}"></option>`).join('')}</datalist>`;
   const buyerLine = (s) => { if (!s.buyer) return '<span class="muted">바이어 미지정</span>'; const c = exCos().get(s.buyer); return `${c && /^[A-Z]{2}$/.test(c) ? ccFlag(c) : ''}<span translate="no">${esc(s.buyer)}</span>`; };
   const exShip = (d) => (d.vessel ? `<span translate="no">${esc(d.vessel)}</span>` : '<span class="muted">선적 전</span>');
-  // 실시간 물류의 좁은 칸용
+  // 화물 추적의 좁은 칸용
   function declFacts(d) {
     return kvs([['building', '수출자', esc(d.shipper)], ['factory', '제조자', esc(d.maker)], ['ship', '배·항공편', exShip(d)], ['stamp', '통관', `${fmt(d.pkg)}${un(d.unit)} · ${wt(d.wt)}`], ['box', '선적', d.sPkg || d.sWt ? `${fmt(d.sPkg)}${un(d.unit)} · ${wt(d.sWt)}${exLeft(d) ? ` · ${exLeft(d)}` : ''}` : '아직 없음'], ['cal', '적재의무기한', d.due ? `${esc(d.due)}${exDue(d).n == null ? '' : `<span class="xd ${exDue(d).k}">${exDue(d).l}</span>`}` : '']]);
   }
@@ -5072,9 +5086,9 @@
   function exFoundHtml(w) {
     const x = exState(), f = x.found[w];
     if (!f) return '';
-    if (f.many) return `<div class="xfd" id="ex-fdr" tabindex="-1"><p class="sub"><b>${fmt(f.many.length)}건</b>이 같은 번호로 나왔습니다. 볼 화물을 고르세요.</p><ul class="pnl xl">${f.many.map((m) => `<li><span class="xl-t"><b translate="no">${esc(m.goods || m.mt)}</b><small class="mono">${esc([m.mt, m.bl, m.eta].filter(Boolean).join(' · '))}</small></span><button type="button" class="btn btn-sm" data-act="ex-pick" data-mt="${esc(m.mt)}">이 화물 보기</button></li>`).join('')}</ul></div>`;
+    if (f.many) return `<div class="xfd" id="ex-fdr" tabindex="-1"><p class="sub"><b>${fmt(f.many.length)}건</b>이 같은 번호로 나왔습니다. 볼 화물을 고르세요.</p><ul class="pnl xl">${f.many.map((m) => `<li><span class="xl-t"><b translate="no">${esc(m.goods || m.mt)}</b><small class="mono">${esc([m.mt, m.bl, m.eta].filter(Boolean).join(' · '))}</small></span>${(x.ships || []).some((s) => s.kind === 'cargo' && (s.key === m.mt || s.data.mt === m.mt)) ? '<span class="pill ok">목록에 있음</span>' : ''}<button type="button" class="btn btn-sm" data-act="ex-pick" data-mt="${esc(m.mt)}">이 화물 보기<span class="sr">, ${esc(m.mt)}</span></button></li>`).join('')}</ul></div>`;
     const saved = (x.ships || []).find((s) => s.kind === f.kind && s.key === f.key);
-    return `<div class="xfd pnl pad" id="ex-fdr" tabindex="-1" role="region" aria-label="조회 결과"><div class="xfd-h"><span class="xkv-i" aria-hidden="true">${icon(f.kind === 'decl' ? 'stamp' : 'cont')}</span><b class="mono" translate="no">${esc(exNo(f))}</b><button type="button" class="xh-cp" data-act="ex-copy" data-text="${esc(exNo(f))}" aria-label="${esc(exNo(f))} 복사" title="복사">${icon('copy')}</button>${exStateBdg(f)}${saved ? '<span class="pill ok">목록에 있음</span>' : ''}</div>${f.kind === 'decl' ? exTodo(f.data) + declSteps(f.data) + declOverview(f.data) : cargoSteps(f.data) + cargoFacts(f.data)}${exMemoHtml({buyer: saved ? saved.buyer : '', memo: saved ? saved.memo : ''}, true)}</div>`;
+    return `<div class="xfd pnl pad" id="ex-fdr" tabindex="-1" role="region" aria-label="조회 결과"><div class="xfd-h"><span class="xkv-i" aria-hidden="true">${icon(f.kind === 'decl' ? 'stamp' : 'cont')}</span><b class="mono" translate="no">${esc(exNo(f))}</b><button type="button" class="xh-cp" data-act="ex-copy" data-text="${esc(exNo(f))}" aria-label="${esc(exNo(f))} 복사" title="복사">${icon('copy')}</button>${exStateBdg(f)}${saved ? '<span class="pill ok">목록에 있음</span>' : ''}${f.from ? `<button type="button" class="btn btn-sm" data-act="ex-many">다른 후보 ${fmt(f.from.many.length)}건 보기</button>` : ''}</div>${f.kind === 'decl' ? exTodo(f.data) + declSteps(f.data) + declOverview(f.data) : cargoSteps(f.data) + cargoFacts(f.data)}${exMemoHtml({buyer: saved ? saved.buyer : '', memo: saved ? saved.memo : ''}, true)}</div>`;
   }
   const EX_NO_HINT = '수출신고필증 맨 위에 있는 번호입니다. 여러 건은 띄어 써서 한 번에 넣을 수 있습니다.';
   function exCustomsHtml() {
@@ -5088,12 +5102,12 @@
       const next = soon.filter((s) => exDue(s.data).n >= 0).sort((a, b) => (a.data.due < b.data.due ? -1 : 1))[0], late = soon.filter((s) => exDue(s.data).n < 0).length, kg = done.reduce((a, s) => a + s.data.sWt, 0);
       const first = soon.slice().sort((a, b) => (a.data.due < b.data.due ? -1 : 1))[0];
       const cards = exSum('수출 통관 현황', [
-        late ? ['기한 지남', `${fmt(late)}건`, '', 'bad'] : null, ['기한 임박', `${fmt(soon.length - late)}건`, next ? `다음 ${mdT(next.data.due)} · ${exDue(next.data).l}` : '7일 안', next ? 'warn' : ''],
+        ['기한 지남·임박', `${fmt(soon.length)}건`, [late ? `${fmt(late)}건 지남` : '', next ? `다음 ${mdT(next.data.due)} ${exDue(next.data).l}` : late ? '' : '7일 안 기준'].filter(Boolean).join(' · '), late ? 'bad' : next ? 'warn' : ''],
         ['선적 남음', `${fmt(wait.length)}건`, `전체 ${fmt(all.length)}건`], ['선적 완료', `${fmt(done.length)}건`, `${exTon(kg)}톤`]], first);
-      const tabs = [['all', '전체', all], ['soon', '기한 임박', soon], ['wait', '선적 남음', wait], ['done', '선적 완료', done]], cur = tabs.find(([k]) => k === x.tab.customs) || tabs[0];
+      const tabs = [['all', '전체', all], ['soon', '기한 지남·임박', soon], ['wait', '선적 남음', wait], ['done', '선적 완료', done]], cur = tabs.find(([k]) => k === x.tab.customs) || tabs[0];
       const list = cur[2].slice().sort((a, b) => a.data.done - b.data.done || (a.data.done ? (a.data.acc < b.data.acc ? 1 : -1) : a.data.due < b.data.due ? -1 : 1));
       return `${cards}<section aria-labelledby="ex-cl"><div class="sh"><h2 id="ex-cl" tabindex="-1">저장한 수출 건</h2>${exRefBtn(all, true)}</div>${exWarnHtml(all)}<div class="pnl"><div class="ht-bar">${exTabs('customs', tabs)}</div><div class="ht-w"><table class="ht xtb xcl"><thead><tr><th scope="col">수출 건</th><th scope="col" class="x-s">상태</th><th scope="col" class="x-k">수리일</th><th scope="col"><span class="xdu">적재의무기한<button class="hq" type="button" id="ex-due-q" data-act="help" data-k="due" aria-haspopup="dialog" aria-label="적재의무기한 설명">?</button></span></th><th scope="col" class="x-p">선적 중량</th><th scope="col" class="x-b">출항</th><th scope="col"><span class="sr">펼치기</span></th></tr></thead><tbody>
-        ${list.length ? list.map(declRow).join('') : `<tr><td colspan="7" class="ht-nil">${cur[0] === 'soon' ? '7일 안에 기한이 오는 건이 없습니다.' : '해당하는 건이 없습니다.'}</td></tr>`}</tbody></table></div></div></section>`;
+        ${list.length ? list.map(declRow).join('') : `<tr><td colspan="7" class="ht-nil">${cur[0] === 'soon' ? '기한이 지났거나 7일 안에 오는 건이 없습니다.' : '해당하는 건이 없습니다.'}</td></tr>`}</tbody></table></div></div></section>`;
     }, 5);
     return `${look}${body}${exFoodHtml()}${exCosList()}${src}`;
   }
@@ -5103,7 +5117,7 @@
     return `<tr class="${open ? 'on' : ''}" data-exopen="${esc(s.id)}"><th scope="row" class="c-who"><button type="button" class="xo" id="ex-o-${esc(s.id)}" data-act="ex-open" data-id="${esc(s.id)}" aria-expanded="${open}"><b class="mono" translate="no">${esc(exNo(s))}</b><span class="xo-b">${buyerLine(s)}</span><span class="xo-s">${exStateBdg(s)}</span></button></th>
       <td class="x-s">${exStateBdg(s)}${x.fresh.has(s.id) ? '<span class="pill new">새 소식</span>' : ''}</td><td class="x-k">${mdT(d.acc).split(' ')[0] || '—'}</td><td>${d.done ? '<span class="muted">—</span>' : `<span class="xd ${due.k}">${due.l}</span><small class="sub">${mdT(d.due)}</small>`}</td>
       <td class="x-p"><span class="xw"><span class="fn-bar" aria-hidden="true"><i style="width:${r}%"></i></span><small>${wt(d.sWt) || '0kg'} / ${wt(d.wt)}</small></span></td><td class="x-b">${dep ? `${mdT(dep)}<small class="sub xcl-v" translate="no">${icon('ship')}${esc(d.vessel)}</small>` : '<span class="muted">—</span>'}</td><td class="x-c">${icon(open ? 'up' : 'down')}</td></tr>
-      ${open ? `<tr class="xdt"><td colspan="7">${exTodo(d)}${declSteps(d)}${declOverview(d)}${exMemoHtml(s)}<p class="xnote">이 건은 ${mdT(s.at)}에 조회했습니다(${exAgo(s.at)}).${dep ? ` <a class="link" href="#/export/cargo/${esc(s.id)}">실시간 물류에서 보기</a>` : ''}</p></td></tr>` : ''}`;
+      ${open ? `<tr class="xdt"><td colspan="7">${exTodo(d)}${declSteps(d)}${declOverview(d)}${exMemoHtml(s)}<p class="xnote">이 건은 ${mdT(s.at)}에 조회했습니다(${exAgo(s.at)}).${dep ? ` <a class="link" href="#/export/cargo/${esc(s.id)}">화물 추적에서 보기</a>` : ''}</p></td></tr>` : ''}`;
   }
   function exFoodHtml() {
     const x = exState(), f = x.food, on = exMeta().food;
@@ -5133,30 +5147,30 @@
     f.sync = null; exDraw();
   }
 
-  /* 3. 실시간 물류 */
+  /* 3. 화물 추적 */
   // 좁은 화면에서는 고른 화물 바로 아래에, 넓은 화면에서는 오른쪽에 자세히 보여 줍니다
   const exNarrow = matchMedia('(max-width:860px)');
   exNarrow.addEventListener('change', () => { if (S.page === 'export' && exState().sub === 'cargo') exDraw(); });
-  // 자리: pre 선적 전 · part 일부만 실림(남은 것이 있으면 출항한 지 오래돼도 끝이 아님) · sea 이동 중 · port 통관·반입 중 · done 끝
+  // 자리: pre 선적 전 · part 일부만 실림(남은 것이 있으면 출항한 지 오래돼도 끝이 아님) · sea 이동 중 · port 통관·반입 중 · gone 다 싣고 출항한 지 60일이 지남(도착 기록은 이 자료에 없어 끝이라고 하지 않음) · done 끝
   function exWhere(s) {
     const d = s.data;
-    if (s.kind === 'decl') { const dep = d.bls.map((b) => b.dep).filter(Boolean).sort().pop(); if (!d.done) return dep || exPart(d) ? 'part' : 'pre'; return dep && P.dayDiff(dep, S.data.today) > 60 ? 'done' : 'sea'; }
+    if (s.kind === 'decl') { const dep = d.bls.map((b) => b.dep).filter(Boolean).sort().pop(); if (!d.done) return dep || exPart(d) ? 'part' : 'pre'; return dep && P.dayDiff(dep, S.data.today) > 60 ? 'gone' : 'sea'; }
     if (s.end) return 'done';
     return d.ev.some((e) => /입항|하선|반입|수입/.test(e.t)) ? 'port' : 'sea';
   }
-  const WH = {pre: ['선적 전', 'b-wait'], part: ['일부 선적', 'b-now'], sea: ['이동 중', 'b-now'], port: ['통관·반입 중', 'b-now'], done: ['끝', 'x-ok']};
+  const WH = {pre: ['선적 전', 'b-wait'], part: ['일부 선적', 'b-now'], sea: ['이동 중', 'b-now'], port: ['통관·반입 중', 'b-now'], gone: ['도착 미확인', 'x-un'], done: ['끝', 'x-ok']};
   const whBdg = (s) => { const w = exWhere(s), d = s.data; return `<span class="bdg ${s.kind === 'decl' && !d.done && exDue(d).k === 'bad' ? 'b-due' : WH[w][1]}">${WH[w][0]}</span>`; };
   // 기한이 지났거나 7일 안인 건은 맨 위로, 급한 순서대로
   const exUrg = (s) => { const n = s.kind === 'decl' ? exDue(s.data).n : null; return n != null && n <= 7 ? n : 999; };
   const exLatest = (s) => { const d = s.data; if (s.kind === 'cargo') return {t: (d.ev[0] || {}).t || d.prog || d.clear, at: (d.ev[0] || {}).at || d.at}; const dep = d.bls.map((b) => b.dep).filter(Boolean).sort().pop(); return dep ? {t: '출항', at: dep} : d.done ? {t: '선적 완료', at: d.acc} : {t: '수출신고 수리', at: d.acc}; };
   function exRoute(s) {
     const d = s.data, w = exWhere(s), c = s.kind === 'decl' ? exCos().get(s.buyer) : '', from = s.kind === 'decl' ? '한국' : d.from || koCountry(d.fromC) || '출발지', to = s.kind === 'decl' ? (c && /^[A-Z]{2}$/.test(c) ? koCountry(c) : '도착지 미지정') : d.to || '한국';
-    const p = w === 'pre' ? 6 : w === 'sea' || w === 'part' ? 50 : 94;
-    return {from, to, p, fc: s.kind === 'decl' ? 'KR' : d.fromC, tc: s.kind === 'decl' ? c : 'KR', w};
+    const p = w === 'pre' ? 6 : w === 'sea' || w === 'part' || w === 'gone' ? 50 : 94;
+    return {from, to, p, fc: s.kind === 'decl' ? 'KR' : d.fromC, tc: s.kind === 'decl' ? c : 'KR', w, guess: s.kind === 'decl' && !!c && /^[A-Z]{2}$/.test(c)};
   }
   function exRouteHtml(s, big) {
     const r = exRoute(s), f = (c) => (c && /^[A-Z]{2}$/.test(c) ? ccFlag(c) : '');
-    return `<span class="xrt${big ? ' big' : ''} w-${r.w}"><span class="xrt-p">${f(r.fc)}${esc(r.from)}</span><span class="xrt-l" aria-hidden="true"><i style="width:${r.w === 'done' ? 100 : r.w === 'pre' ? 0 : r.p}%"></i><s style="left:6%"></s><s style="left:50%"></s><s style="left:94%"></s><em style="left:${r.p}%">${icon(r.w === 'pre' ? 'box' : 'ship')}</em></span><span class="xrt-p">${f(r.tc)}${esc(r.to)}</span></span>`;
+    return `<span class="xrt${big ? ' big' : ''} w-${r.w}"><span class="xrt-p">${f(r.fc)}${esc(r.from)}</span><span class="xrt-l" aria-hidden="true"><i style="width:${r.w === 'done' ? 100 : r.w === 'pre' ? 0 : r.p}%"></i><s style="left:6%"></s><s style="left:50%"></s><s style="left:94%"></s><em style="left:${r.p}%">${icon(r.w === 'pre' ? 'box' : 'ship')}</em></span><span class="xrt-p">${f(r.tc)}${esc(r.to)}${r.guess ? '<small title="바이어 회사의 나라로 짐작한 도착지입니다">추정</small>' : ''}</span></span>`;
   }
   function cargoFacts(d) {
     return kvs([['tag', '품명', `<span translate="no">${esc(d.goods)}</span>`], ['ship', '배·항차', d.vessel ? `<span translate="no">${esc([d.vessel, d.voy].filter(Boolean).join(' · '))}</span>` : ''], ['anchor', '선사', esc(d.line)], ['truck', '포워더', esc(d.fwd)], ['cal', '입항 예정', esc(d.eta)], ['stamp', '세관', esc(d.customs)], ['scale', '화물', [d.pkg ? fmt(d.pkg) + un(d.unit) : '', wt(d.wt, d.wu)].filter(Boolean).join(' · ')], ['cont', '컨테이너', d.cntr ? `<span class="mono">${esc(d.cntr)}</span>${d.cntrN > 1 ? ` 외 ${d.cntrN - 1}` : ''}` : ''], ['file', 'M B/L', d.mbl ? `<span class="mono">${esc(d.mbl)}</span>` : ''], ['file', 'H B/L', d.hbl ? `<span class="mono">${esc(d.hbl)}</span>` : ''], ['hash', '화물관리번호', d.mt ? `<span class="mono">${esc(d.mt)}</span>` : '']]);
@@ -5166,32 +5180,32 @@
     const d = s.data, decl = s.kind === 'decl', w = exWhere(s);
     const ev = decl ? d.bls.filter((b) => b.dep).sort((a, b) => (a.dep < b.dep ? 1 : -1)).map((b) => ({t: '출항', at: b.dep, place: `B/L ${b.bl}`, note: `${fmt(b.pkg)}${un(b.unit)} · ${wt(b.wt)}`})).concat([{t: '수출신고 수리', at: d.acc, place: exNo(s), note: ''}]) : d.ev;
     return `<div class="xcd pnl"><div class="xcd-h"><div><h3 class="mono" translate="no">${esc(decl ? (d.bls[0] || {}).bl || exNo(s) : d.hbl || d.mbl || s.key)}</h3><p class="xo-b">${buyerLine(s)}${s.memo ? `<span class="muted">· ${esc(s.memo)}</span>` : ''}</p></div>${decl || w === 'sea' ? whBdg(s) : `<span class="bdg ${WH[w][1]}">${esc(s.state)}</span>`}</div>${decl && !d.done ? `<div class="xcd-t">${exTodo(d)}</div>` : ''}
-      <div class="xcd-r">${exRouteHtml(s, true)}<p class="sub">출발 전, 이동 중, 도착 가운데 어디인지만 보여 줍니다. 배의 실제 위치가 아닙니다.</p></div>
+      <div class="xcd-r">${exRouteHtml(s, true)}<p class="sub">출발 전, 이동 중, 도착 가운데 어디인지만 보여 줍니다. 배의 실제 위치가 아닙니다.${exRoute(s).guess ? ' 도착지는 바이어 회사의 나라로 짐작한 것이니 B/L에서 확인해 주세요.' : ''}</p></div>
       ${decl ? '' : `<div class="xcd-s">${cargoSteps(d)}</div>`}
       <div class="xcd-b"><section><h4>진행 기록</h4>${ev.length ? exTl(ev) : '<p class="nil">아직 기록이 없습니다.</p>'}</section><section><h4>화물 정보</h4>${decl ? declFacts(d) : cargoFacts(d)}</section></div>
-      ${decl && (w === 'sea' || (w === 'part' && d.vessel)) ? `<p class="xnote">출항한 뒤 해외 구간은 공공데이터에 나오지 않습니다. ${d.vessel ? `<a class="link" href="https://www.vesselfinder.com/vessels?name=${encodeURIComponent(d.vessel)}" target="_blank" rel="noopener noreferrer">VesselFinder에서 배 위치 보기 ↗</a>` : ''}</p>` : ''}${decl && !d.done ? `<p class="xnote"><a class="link" href="#/export/customs/${esc(s.id)}">수출 통관에서 이 건 보기</a></p>` : ''}
+      ${w === 'gone' ? '<div class="xtd warn xgo"><b>도착했는지 확인되지 않았습니다</b><p>다 싣고 출항한 지 60일이 지나 ‘지난 건’으로 옮겼습니다. 도착 기록은 이 자료에 나오지 않으니 선사나 바이어에게 확인해 주세요.</p></div>' : ''}${decl && (w === 'sea' || w === 'gone' || (w === 'part' && d.vessel)) ? `<p class="xnote">출항한 뒤 해외 구간은 공공데이터에 나오지 않습니다. ${d.vessel ? `<a class="link" href="https://www.vesselfinder.com/vessels?name=${encodeURIComponent(d.vessel)}" target="_blank" rel="noopener noreferrer">VesselFinder에서 배 위치 보기 ↗</a>` : ''}</p>` : ''}${decl && !d.done ? `<p class="xnote"><a class="link" href="#/export/customs/${esc(s.id)}">수출 통관에서 이 건 보기</a></p>` : ''}
       ${exMemoHtml(s)}<p class="xcd-f sub">마지막 조회 ${exAgo(s.at)}</p></div>`;
   }
   function exCargoHtml() {
     const x = exState(), M = exMeta(), on = M.cargo, f = x.form, y = Number(String(S.data.today).slice(0, 4));
     const look = on ? `<section class="pnl pad xlook" aria-labelledby="ex-ck"><form id="ex-cargo" autocomplete="off"><div class="xlook-h"><label id="ex-ck" for="${f.mode === 'bl' ? 'ex-bl' : 'ex-mt'}">화물 추가</label><div class="seg2" role="group" aria-label="번호 종류"><button type="button" id="ex-md-bl" data-act="ex-mode" data-m="bl" aria-pressed="${f.mode === 'bl'}">B/L 번호</button><button type="button" id="ex-md-mt" data-act="ex-mode" data-m="mt" aria-pressed="${f.mode === 'mt'}">화물관리번호</button></div></div>
       <div class="ch-keyrow">${f.mode === 'bl' ? `<input id="ex-bl" type="text" class="hm-in mono" spellcheck="false" placeholder="마스터 또는 하우스 B/L" value="${esc(f.bl)}" aria-describedby="ex-c-h"><label class="sr" for="ex-yy">B/L 연도</label><select id="ex-yy" class="hm-in xyy">${[y + 1, y, y - 1, y - 2].map((v) => `<option${String(v) === String(f.yy || y) ? ' selected' : ''}>${v}</option>`).join('')}</select>` : `<input id="ex-mt" type="text" class="hm-in mono" spellcheck="false" placeholder="15~19자리" value="${esc(f.mt)}" aria-describedby="ex-c-h">`}<button class="btn btn-primary" type="submit"${x.busy.cargo ? ' disabled' : ''}>${x.busy.cargo ? '<span class="spin"></span> 조회 중' : `${icon('search')}조회`}</button></div>
-      <p class="xh-t${x.cargoErr ? ' bad' : ''}" id="ex-c-h"${x.cargoErr ? ' role="alert"' : ''}>${x.cargoErr ? esc(x.cargoErr) : '한국에 들어오는 화물을 추적합니다. 수출 건은 ‘수출 통관’에서 저장하면 여기에 함께 나옵니다.'}</p></form>${exFoundHtml('cargo')}</section>`
+      <p class="xh-t${x.cargoErr ? ' bad' : ''}" id="ex-c-h"${x.cargoErr ? ' role="alert"' : ''}>${x.cargoErr ? esc(x.cargoErr) : '한국에 들어오는 화물을 추적합니다. 수출 건은 ‘수출 통관’에서 저장하면 여기에 함께 나옵니다.'}${x.cargoErr ? ' 수출 화물은 <a class="link" href="#/export/customs">수출 통관</a>에서 수출신고번호로 조회합니다.' : ''}</p></form>${exFoundHtml('cargo')}</section>`
       : `<section class="pnl"><details class="xfo-k"${x.keyOpen === 'cargo' || !(x.ships || []).length ? ' open' : ''}><summary>${icon('key')}유니패스 인증키를 넣으면 들어오는 화물도 추적합니다</summary>${exKeyHtml('cargo', true)}</details></section>`;
     const src = exSrc([['cargo', '유니패스 화물통관진행정보', '조회할 때마다 관세청에서 바로 받습니다'], ['decl', '유니패스 수출이행내역', '수출 건의 선적·출항']]);
     const body = exShipsState(() => {
       const all = x.ships;
       if (!all.length) return `<div class="empty"><span class="ask-mark" aria-hidden="true">${icon('ship')}</span><b>추적 중인 화물이 없습니다</b><span>${on ? 'B/L 번호로 화물을 추가하거나, 수출 통관에서 수출 건을 저장해 보세요.' : '먼저 위에 유니패스 인증키를 넣어 주세요. 그다음 B/L 번호로 화물을 추가할 수 있습니다. 수출 통관에서 저장한 수출 건도 여기에 나옵니다.'}</span><div class="chips"><a class="btn btn-sm" href="#/export/customs">${icon('stamp')}수출 통관으로</a></div></div>`;
-      const by = (k) => all.filter((s) => exWhere(s) === k), sea = by('sea'), port = by('port'), pre = by('pre'), part = by('part'), late = pre.concat(part).filter((s) => s.kind === 'decl' && exDue(s.data).k === 'bad').length, done = by('done'), news = all.filter((s) => x.fresh.has(s.id)).length;
+      const by = (k) => all.filter((s) => exWhere(s) === k), sea = by('sea'), port = by('port'), pre = by('pre'), part = by('part'), late = pre.concat(part).filter((s) => s.kind === 'decl' && exDue(s.data).k === 'bad').length, done = by('done'), gone = by('gone'), news = all.filter((s) => x.fresh.has(s.id)).length;
       const kg = sea.reduce((a, s) => a + (s.data.sWt || s.data.wt || 0), 0), eta = sea.filter((s) => s.kind === 'cargo' && s.data.eta >= S.data.today).sort((a, b) => (a.data.eta < b.data.eta ? -1 : 1))[0];
       const first = pre.concat(part).filter((s) => s.kind === 'decl' && exDue(s.data).n != null && exDue(s.data).n <= 7).sort((a, b) => (a.data.due < b.data.due ? -1 : 1))[0];
       const cards = exSum('물류 현황', [
         ['실을 것 남음', `${fmt(pre.length + part.length)}건`, late ? `${fmt(late)}건 기한 지남` : part.length ? `일부 선적 ${fmt(part.length)}건` : '', late ? 'bad' : ''], ['이동 중', `${fmt(sea.length)}건`, eta ? `다음 입항 ${mdT(eta.data.eta)}` : kg ? `${exTon(kg)}톤` : ''],
-        ['통관·반입 중', `${fmt(port.length)}건`, ''], ['끝난 건', `${fmt(done.length)}건`, '']], first);
-      const tabs = [['live', '진행 중', pre.concat(part, sea, port)], ['exp', '수출', all.filter((s) => s.kind === 'decl')], ['imp', '수입', all.filter((s) => s.kind === 'cargo')], ['done', '끝난 건', done]], cur = tabs.find(([k]) => k === x.tab.cargo) || tabs[0];
+        ['통관·반입 중', `${fmt(port.length)}건`, ''], gone.length ? ['도착 미확인', `${fmt(gone.length)}건`, '출항 60일 지남', 'warn'] : null, ['끝난 건', `${fmt(done.length)}건`, '']], first);
+      const tabs = [['live', '진행 중', pre.concat(part, sea, port)], ['exp', '수출', all.filter((s) => s.kind === 'decl')], ['imp', '수입', all.filter((s) => s.kind === 'cargo')], ['done', '지난 건', gone.concat(done)]], cur = tabs.find(([k]) => k === x.tab.cargo) || tabs[0];
       const list = cur[2].slice().sort((a, b) => exUrg(a) - exUrg(b) || Number(x.fresh.has(b.id)) - Number(x.fresh.has(a.id)) || (exLatest(a).at < exLatest(b).at ? 1 : -1)), sel = all.find((s) => s.id === x.open) || (exNarrow.matches ? null : list[0]);
-      return `${cards}<section aria-labelledby="ex-sl"><div class="sh"><h2 id="ex-sl" tabindex="-1">화물 위치${news ? ` <span class="pill new">새 소식 ${fmt(news)}</span>` : ''}</h2>${exRefBtn(all)}</div>${exWarnHtml(all)}
-        <div class="xmd"><div class="pnl xml"><div class="ht-bar">${exTabs('cargo', tabs)}</div>${list.length ? `<ul>${list.map((s) => { const l = exLatest(s), on = sel && s.id === sel.id; return `<li class="${on ? 'on' : ''}"><button type="button" class="xmi" id="ex-o-${esc(s.id)}" data-act="ex-open" data-id="${esc(s.id)}" aria-pressed="${on}"><span class="xmi-h">${whBdg(s)}<span class="xmi-k">${s.kind === 'decl' ? '수출' : '수입'}</span>${x.fresh.has(s.id) ? '<span class="pill new">새 소식</span>' : ''}</span><b class="xo-b">${s.buyer ? buyerLine(s) : `<span class="mono" translate="no">${esc(s.kind === 'decl' ? (s.data.bls[0] || {}).bl || exNo(s) : s.data.hbl || s.data.mbl || s.key)}</span>`}</b>${exRouteHtml(s)}<span class="xmi-f"><span>${esc(l.t)}</span><time>${mdT(l.at)}</time></span>${s.kind === 'decl' && !s.data.done && (exLeft(s.data) || exDueTx(s.data)) ? `<span class="xmi-d2 ${exDue(s.data).k}">${[exPart(s.data) ? exLeft(s.data) : '', exDueTx(s.data)].filter(Boolean).join(' · ')}</span>` : ''}</button>${on && exNarrow.matches ? `<div class="xmi-d">${exCargoDetail(s)}</div>` : ''}</li>`; }).join('')}</ul>` : '<p class="nil">해당하는 화물이 없습니다.</p>'}${list.length && exNarrow.matches ? '<p class="ht-f">그림은 단계만 보여 줍니다. 배의 실제 위치가 아닙니다.</p>' : ''}</div>
+      return `${cards}<section aria-labelledby="ex-sl"><div class="sh"><h2 id="ex-sl" tabindex="-1">화물 단계${news ? ` <span class="pill new">새 소식 ${fmt(news)}</span>` : ''}</h2>${exRefBtn(all)}</div>${exWarnHtml(all)}
+        <div class="xmd"><div class="pnl xml"><div class="ht-bar">${exTabs('cargo', tabs)}</div>${list.length ? `<ul>${list.map((s) => { const l = exLatest(s), on = sel && s.id === sel.id; return `<li class="${on ? 'on' : ''}"><button type="button" class="xmi" id="ex-o-${esc(s.id)}" data-act="ex-open" data-id="${esc(s.id)}" aria-pressed="${on}"><span class="xmi-h">${whBdg(s)}<span class="xmi-k">${s.kind === 'decl' ? '수출' : '수입'}</span>${x.fresh.has(s.id) ? '<span class="pill new">새 소식</span>' : ''}</span><b class="xo-b">${s.buyer ? buyerLine(s) : `<span class="mono" translate="no">${esc(s.kind === 'decl' ? (s.data.bls[0] || {}).bl || exNo(s) : s.data.hbl || s.data.mbl || s.key)}</span>`}</b>${exRouteHtml(s)}<span class="xmi-f"><span>${esc(l.t)}</span><time>${mdT(l.at)}</time></span>${s.kind === 'decl' && !s.data.done && (exLeft(s.data) || exDueTx(s.data)) ? `<span class="xmi-d2 ${exDue(s.data).k}">${[exPart(s.data) ? exLeft(s.data) : '', exDueTx(s.data)].filter(Boolean).join(' · ')}</span>` : ''}</button>${on && exNarrow.matches ? `<div class="xmi-d">${exCargoDetail(s)}</div>` : ''}</li>`; }).join('')}</ul>` : '<p class="nil">해당하는 화물이 없습니다.</p>'}${list.length && exNarrow.matches ? '<p class="ht-f">그림은 단계만 보여 줍니다. 배의 실제 위치가 아닙니다. ‘추정’은 바이어 회사의 나라로 짐작한 도착지입니다.</p>' : ''}</div>
         ${exNarrow.matches ? '' : `<div class="xmr">${sel ? exCargoDetail(sel) : ''}</div>`}</div></section>`;
     }, 5);
     return `${look}${body}${exCosList()}${src}`;
@@ -5241,27 +5255,32 @@
     const id = has[0].id, last = p.qty - (b.count - 1) * b.each[id].n, e = p.cts.find((c) => c.k === '20').each[id];
     return e && last > 0 && last <= e.n ? `${b.n} ${b.count - 1}대 + 20ft 1대` : '';
   }
+  // 혼적은 총높이 183cm(더 낮은 한도를 넣었으면 그 값)까지로 따로 셉니다(pipeline.js PL_LCL)
+  const cbLclH = () => { const v = cbPl(), m = v && v.max > 0 ? v.max : P.PL_LCL; return Math.min(m, P.PL_LCL); };
+  // 컨테이너가 얼마나 찼는지. 무게가 자리보다 먼저 차면 둘 다 적습니다
+  const cbFull = (b) => { const w = b.need / b.count, v = b.room / b.count; return w > v + 0.005 ? `무게 ${cbPct(w)} · 자리 ${cbPct(v)}` : `${cbPct(w)} 참`; };
   // 견적 메일이나 메신저에 붙일 글. 빠진 값이 있으면 그것도 적습니다
   function cbText(p) {
     const c = cbState(), g = (n) => n.toLocaleString('ko-KR', {maximumFractionDigits: 2}), a = p.pal, no = cbNoKg(), miss = cbMiss(), pl = cbPl(), mix = cbMix(p), nm = (l) => l.map(cbName).join(', ');
     const rows = c.rows.filter((r) => Math.floor(cbNum(r.q)) && p.cts[0].each[r.id] !== undefined);
     return ['[화물 규격]'].concat(rows.map((r) => `- ${cbName(r)}: ${g(cbNum(r.l))} × ${g(cbNum(r.w))} × ${g(cbNum(r.h))}cm, ${cbNum(r.kg) ? `카톤당 총중량 ${g(cbNum(r.kg))}kg, ` : ''}${fmt(Math.floor(cbNum(r.q)))}카톤, ${cbCbm(cbNum(r.l) * cbNum(r.w) * cbNum(r.h) * Math.floor(cbNum(r.q)) / 1e6)} CBM`),
       [`합계: ${fmt(p.qty)}카톤, ${cbCbm(p.cbm)} CBM${p.kg ? `, 총중량 ${g(p.kg)}kg${no.length ? ' (일부)' : ''}` : ''}`],
-      a && pl ? [`팔레트: ${g(pl.l)} × ${g(pl.w)} × ${g(pl.h)}cm ${fmt(a.n)}장, 팔레트 포함 ${cbCbm(a.cbm)} CBM${p.kg ? `, ${g(a.kg)}kg` : ''}`] : [],
-      p.rt ? [`혼적(LCL): ${cbCbm(p.rt)} R/T${no.length ? ' (부피만)' : ''}`] : [],
-      p.best ? [`컨테이너: ${p.best.n} ${p.best.count}대 (${cbPct(p.best.need / p.best.count)} 참)${mix ? `, 섞으면 ${mix}` : ''}. 빈틈없이 쌓았을 때의 계산값`] : ['컨테이너: 들어가는 것 없음'],
+      pl ? [`팔레트 규격: ${g(pl.l)} × ${g(pl.w)} × ${g(pl.h)}cm`] : [],
+      p.best ? [`컨테이너(FCL)로 보낼 때: ${p.best.n} ${p.best.count}대 (${cbFull(p.best).replace(' · ', ', ')})${mix ? `, 섞으면 ${mix}` : ''}${pl && a ? `, 팔레트 ${fmt(a.n)}장(${pl.two ? '2단으로 쌓음' : '1단'}), 팔레트 포함 ${cbCbm(a.cbm)} CBM${p.kg ? `, ${g(a.kg)}kg` : ''}` : ''}. 빈틈없이 쌓았을 때의 계산값`] : ['컨테이너(FCL): 들어가는 것 없음'],
+      p.rt ? [`혼적(LCL)으로 보낼 때: ${cbCbm(p.rt)} R/T${pl && p.lcl ? `, 팔레트 ${fmt(p.lcl.n)}장(1단, 팔레트까지 높이 ${cbLclH()}cm 이하), 팔레트 포함 ${cbCbm(p.lcl.cbm)} CBM${p.kg ? `, ${g(p.lcl.kg)}kg` : ''}` : ''}${no.length ? ' (부피만)' : ''}`] : [],
+      pl && p.best && p.lcl ? ['* FCL과 LCL은 팔레트를 쌓는 높이가 달라 장수와 부피가 다릅니다. 둘 중 한 가지 방법으로 보냅니다.'] : [],
       no.length ? [`확인 필요: ${nm(no)} 무게 없음`] : [], miss.length ? [`확인 필요: ${nm(miss)} 크기가 없어 뺌`] : []).join('\n');
   }
   function cbCsv() {
     const c = cbState(), p = cbPlan(), rows = c.rows.filter((r) => Math.floor(cbNum(r.q)) && p.cts[0].each[r.id] !== undefined), num = (v) => cbNum(v) || '';
     exDown([['박스', '가로(cm)', '세로(cm)', '높이(cm)', '카톤당 총중량(kg)', '카톤 수', 'CBM', '총중량(kg)']].concat(rows.map((r) => { const q = Math.floor(cbNum(r.q)); return [cbName(r), num(r.l), num(r.w), num(r.h), num(r.kg), q, P.ceil4(cbNum(r.l) * cbNum(r.w) * cbNum(r.h) * q / 1e6), cbNum(r.kg) ? Math.round(cbNum(r.kg) * q * 100) / 100 : '']; }),
       [['합계', '', '', '', '', p.qty, P.ceil4(p.cbm), p.kg ? Math.round(p.kg * 100) / 100 : ''], [], ['컨테이너', '필요한 대수', '참(%)']], p.cts.map((t) => [t.n, t.count || '', t.count ? Math.round(1000 * t.need / t.count) / 10 : '']),
-      p.pal ? [[], ['팔레트 장수', p.pal.n], ['팔레트 포함 CBM', P.ceil4(p.pal.cbm)], ['팔레트 포함 중량(kg)', p.kg ? Math.round(p.pal.kg * 100) / 100 : '']] : [], cbNoKg().length ? [[], ['확인 필요', `${cbNoKg().map(cbName).join(', ')} 무게 없음`]] : [], cbMiss().length ? [['확인 필요', `${cbMiss().map(cbName).join(', ')} 크기가 없어 뺌`]] : []), `load-${S.data.today}.csv`);
+      p.best && p.pal ? [[], ['컨테이너(FCL) 팔레트 장수', p.pal.n], ['컨테이너(FCL) 팔레트 포함 CBM', P.ceil4(p.pal.cbm)], ['컨테이너(FCL) 팔레트 포함 중량(kg)', p.kg ? Math.round(p.pal.kg * 100) / 100 : '']] : [], p.lcl ? [[], [`혼적(LCL) 팔레트 장수(높이 ${cbLclH()}cm까지)`, p.lcl.n], ['혼적(LCL) 팔레트 포함 CBM', P.ceil4(p.lcl.cbm)], ['혼적(LCL) R/T', P.ceil4(p.rt)]] : [], cbNoKg().length ? [[], ['확인 필요', `${cbNoKg().map(cbName).join(', ')} 무게 없음`]] : [], cbMiss().length ? [['확인 필요', `${cbMiss().map(cbName).join(', ')} 크기가 없어 뺌`]] : []), `load-${S.data.today}.csv`);
     toast('적재 계산을 CSV로 내보냈습니다');
   }
   function cbNote(p) {
-    const bad = cbBads(), no = p.qty ? cbNoKg() : [];
-    const l = [bad.length ? `<li class="bad"><b>고칠 칸 ${bad.length}개</b><span>${bad.slice(0, 4).map(([id, n, w]) => `<button type="button" class="link" data-act="cb-go" data-id="${id}">${esc(n)}</button> ${w}`).join('<br>')}${bad.length > 4 ? `<br>외 ${bad.length - 4}개` : ''}${p.qty ? '<br>고칠 때까지 이 칸은 빼고 계산합니다.' : ''}</span></li>` : '',
+    const bad = cbBads(), no = p.qty ? cbNoKg() : [], cut = bad.some((b) => !/카톤으로 셈합니다$/.test(b[2]));
+    const l = [bad.length ? `<li class="bad"><b>고칠 칸 ${bad.length}개</b><span>${bad.slice(0, 4).map(([id, n, w]) => `<button type="button" class="link" data-act="cb-go" data-id="${id}">${esc(n)}</button> ${w}`).join('<br>')}${bad.length > 4 ? `<br>외 ${bad.length - 4}개` : ''}${p.qty && cut ? `<br>고칠 때까지 ${bad.length > 1 ? '읽지 못한 칸은' : '이 칸은'} 빼고 계산합니다.` : ''}</span></li>` : '',
       no.length ? `<li><b>부피만 계산함</b><span>${cbNames(no)}의 무게가 없습니다. 무게를 넣으면 실을 수 있는 양이 줄거나 컨테이너가 더 필요할 수 있습니다.</span></li>` : ''].filter(Boolean).join('');
     return l ? `<ul class="pq-nt">${l}</ul>` : '';
   }
@@ -5269,11 +5288,11 @@
     const no = p.qty ? cbNoKg() : [];
     const nm = (v) => esc(cbName(v).replace(/ · /g, '·')); // 카드 아래 글은 ' · ' 에서 나뉨
     const b = p.best, r = cbPick(p), dash = '<span class="muted">—</span>', left = b && r ? b.left(r.id) : 0, miss = cbMiss(), pc = b ? b.need / b.count : 0, mix = cbMix(p), cut = miss.length ? ` · <span class="cb-miss">${cbNames(miss)} 빼고 계산</span>` : '';
-    const a = p.pal, nil = plWait() ? '팔레트 크기를 넣어 주세요' : '크기와 카톤 수를 넣어 주세요', lcl = `혼적(LCL) ${p.rt ? cbCbm(p.rt) + ' R/T' + (no.length ? ' (부피만)' : '') : '—'}`;
+    const a = p.pal, nil = plWait() ? '팔레트 크기를 넣어 주세요' : '크기와 카톤 수를 넣어 주세요', lcl = `혼적(LCL) ${p.rt ? cbCbm(p.rt) + ' R/T' + (a ? ` (높이 ${cbLclH()}cm까지)` : '') + (no.length ? ' (부피만)' : '') : '—'}`;
     return scHtml('적재 요약', [
       {ic: 'box', l: a ? '부피 (팔레트 포함)' : '총 부피', v: p.qty ? cbCbm(a ? a.cbm : p.cbm) : dash, small: p.qty ? 'CBM' : '', f: p.qty && miss.length ? `<span class="cb-miss">${nm(miss[0])}${miss.length > 1 ? ` 외 ${miss.length - 1}개` : ''} 제외 (크기 확인)</span>` : !p.qty ? nil : a ? `박스만 ${cbCbm(p.cbm)} · ${lcl}` : `${cbRaw(p.cbm) === cbRaw(P.ceil4(p.cbm)) ? '' : `올림 전 ${cbRaw(p.cbm)} · `}${lcl}`},
       {ic: 'scale', l: (a ? '중량 (팔레트 포함)' : '총중량') + (no.length && p.kg ? ' 일부' : ''), v: p.kg ? fmt(Math.round((a ? a.kg : p.kg) * 10) / 10) : dash, small: p.kg ? 'kg' : '', f: !p.qty ? '포장 포함 무게' : no.length ? `<span class="cb-miss">${cbNames(no)} 무게 ${p.kg ? '빠짐' : '없음'}</span>` : `${fmt(p.qty)}카톤${a ? ` · 팔레트 ${fmt(a.n)}장` : ''}`},
-      {ic: 'cont', l: '맞는 컨테이너', v: b ? b.n : dash, small: b ? `${fmt(b.count)}대` : '', mtr: b ? 100 * pc : 0, f: b ? `${cbPct(pc)} 참${no.length ? ' · <span class="cb-miss">부피만 계산함</span>' : ''}${cut}${mix ? ` · 섞으면 ${mix}` : ''}` : p.qty ? '들어가는 컨테이너 없음' : '20ft · 40ft · 40ft HC'},
+      {ic: 'cont', l: '맞는 컨테이너', v: b ? b.n : dash, small: b ? `${fmt(b.count)}대` : '', mtr: b ? 100 * pc : 0, f: b ? `${cbFull(b)}${no.length ? ' · <span class="cb-miss">부피만 계산함</span>' : ''}${cut}${mix ? ` · 섞으면 ${mix}` : ''}` : p.qty ? (cbPl() && r ? cbPalWhy(r) : '들어가는 컨테이너 없음') : '20ft · 40ft · 40ft HC'},
       {ic: 'plus', l: '더 실을 수 있는 양', v: b && r ? fmt(left) : dash, small: b && r ? '카톤' : '', f: b && r ? nm(r) + (no.length ? ' · <span class="cb-miss">부피만 계산함</span>' : '') + cut : '남는 자리'}]) + cbNote(p);
   }
   // 컨테이너를 비스듬히 본 그림. 짐은 상자를 하나하나 그리지 않고 한 덩어리로: 길이 = 지금 수량이 차지하는 비율, 높이 = 쌓은 높이
@@ -5291,10 +5310,17 @@
     return `<svg class="cg-p" viewBox="-6 0 1316 352" aria-hidden="true"><g transform="translate(${X})">${face('w', [0, W, 0], [L, W, 0], [L, W, H], [0, W, H])}${face('w', [0, 0, 0], [0, W, 0], [0, W, H], [0, 0, H])}${face('g', [0, 0, 0], [L, 0, 0], [L, W, 0], [0, W, 0])}${e && part ? (e.pal ? pals(e.pal, part) : box('b' + (part.max ? ' m' : ''), Math.max(L * part.v, 16), e.top)) : ''}${face('o', [0, 0, 0], [L, 0, 0], [L, 0, H], [0, 0, H])}${face('o', [0, 0, H], [L, 0, H], [L, W, H], [0, W, H])}${face('o', [L, 0, 0], [L, W, 0], [L, W, H], [L, 0, H])}</g></svg>`;
   }
   const dec1 = (n) => (Math.round(n * 10) / 10).toLocaleString('ko-KR');
+  function cbPalWhy(r) {
+    const v = cbPl(), s = [r && cbNum(r.l), r && cbNum(r.w), r && cbNum(r.h)], h = cbState().tip ? Math.min(...s) : s[2]; if (!r) return '팔레트에 올릴 수 없습니다';
+    if (v.max > 0 && v.max < v.h + h) return `총높이 한도 ${dec1(v.max)}cm가 팔레트 ${dec1(v.h)}cm + 박스 ${dec1(h)}cm보다 낮습니다`;
+    if (v.cap > 0 && cbNum(r.kg) > v.cap) return `박스 하나(${dec1(cbNum(r.kg))}kg)가 팔레트 최대 적재 ${fmt(v.cap)}kg보다 무겁습니다`;
+    if (!cbState().tip && Math.max(s[0], s[1]) > Math.max(v.l, v.w)) return `박스(${dec1(Math.max(s[0], s[1]))}cm)가 팔레트(${dec1(Math.max(v.l, v.w))}cm)보다 큽니다`;
+    return v.two ? '2단으로 쌓으면 컨테이너 문보다 높습니다' : '팔레트에 올릴 수 없습니다. 박스 크기와 팔레트 한도를 확인해 주세요';
+  }
   function cbTable(p) {
     const r = cbPick(p), c = cbState(), ok = c.rows.filter((v) => p.cts[0].each[v.id] !== undefined);
     const pick = ok.length > 1 ? `<div class="seg2" role="group" aria-label="최대 적재량을 볼 박스">${ok.map((v) => `<button type="button" data-act="cb-pick" data-id="${v.id}" aria-pressed="${v === r}">${esc(cbName(v))}</button>`).join('')}</div>` : '', miss = cbMiss(), warn = miss.length ? `${cbNames(miss)} 빼고 계산` : p.noKg ? '부피로는 맞음' : '';
-    const no = plWait() ? '팔레트 크기를 넣어 주세요' : cbBads().some(([id]) => /-[lwh]$/.test(id)) ? '박스 크기 칸을 고쳐 주세요' : '박스 크기를 넣어 주세요', off = cbPl() ? '팔레트에 올릴 수 없습니다' : '문이나 천장보다 큽니다';
+    const no = plWait() ? '팔레트 크기를 넣어 주세요' : cbBads().some(([id]) => /-[lwh]$/.test(id)) ? '박스 크기 칸을 고쳐 주세요' : '박스 크기를 넣어 주세요', off = cbPl() ? cbPalWhy(r) : '문이나 천장보다 큽니다';
     return `<section aria-labelledby="cb-t">${secT('cb-t', '컨테이너별 최대 적재량', 'load', pick)}<p class="sub cb-pre">${cbPl() ? '팔레트에 빈틈없이 실었을 때' : '빈틈없이 쌓았을 때'}의 최댓값이라 실제로는 더 적게 실릴 수 있습니다. 여러 대는 한 종류로만 셉니다.</p><ul class="pnl cg">${p.cts.map((t) => {
       const e = r ? t.each[r.id] : null, on = p.best && p.best.k === t.k, part = t.count ? {v: Math.min(1, t.room / t.count)} : e && !p.qty ? {v: e.n / e.space, max: 1} : null;
       return `<li class="${on ? 'on' : ''}"><div class="cg-h"><h3>${t.n}</h3>${on ? `<span class="pill${warn ? ' warn' : ''}">${warn || '이 수량에 맞음'}</span>` : ''}<small>${(t.l / 100).toFixed(2)} × ${(t.w / 100).toFixed(2)} × ${(t.h / 100).toFixed(2)} m · ${(t.kg / 1000).toFixed(1)}톤</small></div>${cbSvg(t, e || (t.count ? {top: t.h * 0.9} : null), part)}
@@ -5303,7 +5329,7 @@
         <div class="cg-q">${t.count ? `<span class="mtr" aria-hidden="true"><i style="width:${Math.max(2, 100 * t.need / t.count).toFixed(1)}%"></i></span><span>${fmt(p.qty)}카톤이면 <b>${fmt(t.count)}대</b></span><span class="sub">${cbPct(t.need / t.count)}</span>` : ''}</div></li>`;
     }).join('')}</ul></section>`;
   }
-  const cbRowHtml = (r, i, p) => { const v = cbNum(r.l) * cbNum(r.w) * cbNum(r.h) * Math.floor(cbNum(r.q)) / 1e6; return `<li class="cb-r" data-cb="${r.id}"><label class="cb-n"><span>품명</span><input type="text" id="cb-${r.id}-n" data-k="n" class="hm-in" maxlength="40" autocomplete="off" placeholder="박스 ${i + 1}" value="${esc(r.n)}"></label>${CB_F.map(([k, l, u]) => `<label><span>${l} <small>${u}</small></span><input type="text" inputmode="decimal" id="cb-${r.id}-${k}" data-k="${k}" class="hm-in num" maxlength="9" autocomplete="off" aria-describedby="er-cb-${r.id}-${k}" value="${esc(r[k])}"${cbBad(r[k]) ? ' aria-invalid="true"' : ''}></label>`).join('')}<span class="cb-v"><span>CBM</span><b id="cb-${r.id}-v"${v ? ` title="올림 전 ${cbRaw(v)}"` : ''}>${v ? cbCbm(v) : '—'}</b></span><button type="button" class="cb-x" data-act="cb-del" data-id="${r.id}" aria-label="${esc(cbName(r))} 지우기"${p > 1 ? '' : ' disabled'}>${icon('trash')}</button><div class="pq-es">${CB_F.map(([k, l]) => prEr(`cb-${r.id}-${k}`, r[k], l)).join('')}${cbMmHtml(r)}</div></li>`; };
+  const cbRowHtml = (r, i, p) => { const v = cbNum(r.l) * cbNum(r.w) * cbNum(r.h) * Math.floor(cbNum(r.q)) / 1e6; return `<li class="cb-r" data-cb="${r.id}"><label class="cb-n"><span>품명</span><input type="text" id="cb-${r.id}-n" data-k="n" class="hm-in" maxlength="40" autocomplete="off" placeholder="박스 ${i + 1}" value="${esc(r.n)}"></label>${CB_F.map(([k, l, u]) => `<label><span>${l} <small>${u}</small></span><input type="text" inputmode="decimal" id="cb-${r.id}-${k}" data-k="${k}" class="hm-in num" maxlength="9" autocomplete="off" aria-describedby="er-cb-${r.id}-${k}" value="${esc(r[k])}"${prWhy(`cb-${r.id}-${k}`, r[k]) ? ' aria-invalid="true"' : ''}></label>`).join('')}<span class="cb-v"><span>CBM</span><b id="cb-${r.id}-v"${v ? ` title="올림 전 ${cbRaw(v)}"` : ''}>${v ? cbCbm(v) : '—'}</b></span><button type="button" class="cb-x" data-act="cb-del" data-id="${r.id}" aria-label="${esc(cbName(r))} 지우기"${p > 1 ? '' : ' disabled'}>${icon('trash')}</button><div class="pq-es">${CB_F.map(([k, l]) => prEr(`cb-${r.id}-${k}`, r[k], l)).join('')}${cbMmHtml(r)}</div></li>`; };
   function cbHtml() {
     const c = cbState(), p = cbPlan();
     return `<div id="cb-sum">${cbCards(p)}</div>
@@ -5327,7 +5353,7 @@
   document.addEventListener('input', (e) => {
     const t = e.target, li = t.closest && t.closest('.cb-r[data-cb]'); if (!li || !t.dataset.k) return;
     const r = cbState().rows.find((v) => String(v.id) === li.dataset.cb); if (!r) return;
-    r[t.dataset.k] = t.value; if (t.dataset.k !== 'n') { if (cbBad(t.value)) t.setAttribute('aria-invalid', 'true'); else t.removeAttribute('aria-invalid'); }
+    r[t.dataset.k] = t.value; if (t.dataset.k !== 'n') { if (prWhy(t.id, t.value)) t.setAttribute('aria-invalid', 'true'); else t.removeAttribute('aria-invalid'); }
     cbSave(); cbOut();
   });
   document.addEventListener('change', (e) => {
@@ -5354,7 +5380,7 @@
 
   /* ---------- 수출 단가 설정 (#/export/quote/price): 원가분석표처럼 LCL·20ft·40ft 를 나란히 놓고 EXW·FOB·CFR·CIF 를 셈(pipeline.js priceQuote). 넣은 값은 이 브라우저(lkp-price)에만 저장 ---------- */
   const qNav = () => `<nav class="xv xv2 xv3 xv4" aria-label="운임·환율 화면">${[['', '운임·환율', 'coins'], ['/calc', '적재 계산', 'box'], ['/price', '수출 단가 설정', 'tag'], ['/retail', '소매가 역산', 'repeat']].map(([h, l, ic]) => `<a href="#/export/quote${h}"${h === (exState().calc ? '/calc' : exState().price ? '/price' : exState().retail ? '/retail' : '') ? ' aria-current="page"' : ''}>${icon(ic)}${l}</a>`).join('')}</nav>`;
-  const PR_T = [['exw', 'EXW', '공장 인도'], ['fob', 'FOB', '본선 인도'], ['cfr', 'CFR', 'CNF'], ['cif', 'CIF', '운임·보험 포함']];
+  const PR_T = [['exw', 'EXW', '공장 인도'], ['fob', 'FOB', '본선 인도'], ['cfr', 'CFR', '해상운임 포함'], ['cif', 'CIF', '운임·보험 포함']];
   const PR_M = [['lcl', 'LCL'], ['c20', '20ft'], ['c40', '40ft']];
   const PR_F = [['usd', '공급가격', 'US$/팩'], ['per', '입수', '팩/카톤'], ['lcl', 'LCL', '카톤'], ['c20', '20ft', '카톤'], ['c40', '40ft', '카톤']];
   // [키, 이름, 작은 글, 단위]. trk 까지가 원가분석표의 항목, etc 는 그 밖의 비용
@@ -5363,25 +5389,41 @@
   const PR_CN = Object.fromEntries(PR_C.map(([k, l]) => [k, l]));
   // 도착항: [UN/LOCODE, 항구, 나라, KCCI 항로]. 맞는 KCCI 항로가 없으면 빈 칸
   const PR_PORT = [['QAHMD', '하마드', '카타르', 'KMEI'], ['AEJEA', '제벨알리', 'UAE', 'KMEI'], ['SAJED', '제다', '사우디', 'KMEI'], ['SADMM', '담맘', '사우디', 'KMEI'], ['KWSWK', '슈와이크', '쿠웨이트', 'KMEI'], ['BHKBS', '칼리파 빈 살만', '바레인', 'KMEI'], ['OMSOH', '소하르', '오만', 'KMEI'], ['USLAX', '로스앤젤레스', '미국', 'KUWI'], ['USOAK', '오클랜드', '미국', 'KUWI'], ['USSEA', '시애틀', '미국', 'KUWI'], ['USNYC', '뉴욕', '미국', 'KUEI'], ['USSAV', '서배너', '미국', 'KUEI'], ['USHOU', '휴스턴', '미국', ''], ['CAVAN', '밴쿠버', '캐나다', ''], ['DEHAM', '함부르크', '독일', 'KNEI'], ['NLRTM', '로테르담', '네덜란드', 'KNEI'], ['BEANR', '안트베르펜', '벨기에', 'KNEI'], ['FRLEH', '르아브르', '프랑스', 'KNEI'], ['GBFXT', '펠릭스토', '영국', 'KNEI'], ['PLGDN', '그단스크', '폴란드', 'KNEI'], ['ESVLC', '발렌시아', '스페인', 'KMDI'], ['ITGOA', '제노바', '이탈리아', 'KMDI'], ['GRPIR', '피레에프스', '그리스', 'KMDI'], ['TRIST', '이스탄불', '튀르키예', 'KMDI'], ['AUSYD', '시드니', '호주', 'KAUI'], ['AUMEL', '멜버른', '호주', 'KAUI'], ['NZAKL', '오클랜드', '뉴질랜드', ''], ['SGSIN', '싱가포르', '싱가포르', 'KSEI'], ['MYPKG', '포트클랑', '말레이시아', 'KSEI'], ['THLCH', '램차방', '태국', 'KSEI'], ['VNSGN', '호찌민', '베트남', 'KSEI'], ['IDJKT', '자카르타', '인도네시아', 'KSEI'], ['PHMNL', '마닐라', '필리핀', 'KSEI'], ['JPTYO', '도쿄', '일본', 'KJI'], ['JPOSA', '오사카', '일본', 'KJI'], ['CNSHA', '상하이', '중국', 'KCI'], ['CNTAO', '칭다오', '중국', 'KCI'], ['HKHKG', '홍콩', '홍콩', ''], ['TWKEL', '지룽', '대만', ''], ['INNSA', '나바셰바', '인도', ''], ['BRSSZ', '산투스', '브라질', 'KLEI'], ['PECLL', '카야오', '페루', 'KLWI'], ['CLSAI', '산안토니오', '칠레', 'KLWI'], ['MXZLO', '만사니요', '멕시코', ''], ['ZADUR', '더반', '남아공', 'KSAI'], ['NGAPP', '아파파', '나이지리아', 'KWAI'], ['KEMBA', '몸바사', '케냐', ''], ['EGPSD', '포트사이드', '이집트', '']];
-  const prNew = (id, o) => { const r = {id, n: '', m3: ''}; PR_F.forEach(([k]) => { r[k] = ''; }); Object.keys(r).forEach((k) => { if (k !== 'id' && o && o[k] != null) r[k] = String(o[k]).slice(0, 40); }); return r; };
+  const PR_EN = {QAHMD: 'Hamad, Qatar', AEJEA: 'Jebel Ali, U.A.E.', SAJED: 'Jeddah, Saudi Arabia', SADMM: 'Dammam, Saudi Arabia', KWSWK: 'Shuwaikh, Kuwait', BHKBS: 'Khalifa Bin Salman, Bahrain', OMSOH: 'Sohar, Oman', USLAX: 'Los Angeles, U.S.A.', USOAK: 'Oakland, U.S.A.', USSEA: 'Seattle, U.S.A.', USNYC: 'New York, U.S.A.', USSAV: 'Savannah, U.S.A.', USHOU: 'Houston, U.S.A.', CAVAN: 'Vancouver, Canada', DEHAM: 'Hamburg, Germany', NLRTM: 'Rotterdam, Netherlands', BEANR: 'Antwerp, Belgium', FRLEH: 'Le Havre, France', GBFXT: 'Felixstowe, U.K.', PLGDN: 'Gdansk, Poland', ESVLC: 'Valencia, Spain', ITGOA: 'Genoa, Italy', GRPIR: 'Piraeus, Greece', TRIST: 'Istanbul, Türkiye', AUSYD: 'Sydney, Australia', AUMEL: 'Melbourne, Australia', NZAKL: 'Auckland, New Zealand', SGSIN: 'Singapore', MYPKG: 'Port Klang, Malaysia', THLCH: 'Laem Chabang, Thailand', VNSGN: 'Ho Chi Minh City, Vietnam', IDJKT: 'Jakarta, Indonesia', PHMNL: 'Manila, Philippines', JPTYO: 'Tokyo, Japan', JPOSA: 'Osaka, Japan', CNSHA: 'Shanghai, China', CNTAO: 'Qingdao, China', HKHKG: 'Hong Kong', TWKEL: 'Keelung, Taiwan', INNSA: 'Nhava Sheva, India', BRSSZ: 'Santos, Brazil', PECLL: 'Callao, Peru', CLSAI: 'San Antonio, Chile', MXZLO: 'Manzanillo, Mexico', ZADUR: 'Durban, South Africa', NGAPP: 'Apapa, Nigeria', KEMBA: 'Mombasa, Kenya', EGPSD: 'Port Said, Egypt'};
+  const prNew = (id, o) => { const r = {id, n: '', m3: '', cost: '', mg: ''}; PR_F.forEach(([k]) => { r[k] = ''; }); Object.keys(r).forEach((k) => { if (k !== 'id' && o && o[k] != null) r[k] = String(o[k]).slice(0, 40); }); return r; };
   function prState() {
     const x = exState(); if (x.pr) return x.pr;
     let d = null; try { d = JSON.parse(store.get('lkp-price')); } catch (e) { d = null; } d = d && typeof d === 'object' ? d : {};
     const rows = (Array.isArray(d.rows) ? d.rows : []).slice(0, 20).map((r, i) => prNew(i + 1, r)); if (!rows.length) rows.push(prNew(1));
-    const c = {}, src = {}, s = (v) => String(v == null ? '' : v).slice(0, 14); PR_M.forEach(([m]) => { c[m] = {}; PR_C.forEach(([k]) => { c[m][k] = s(((d.c || {})[m] || {})[k]); }); src[m] = s((d.src || {})[m]); });
+    const c = {}, src = {}, srcAt = {}, frp = {}, s = (v) => String(v == null ? '' : v).slice(0, 14); PR_M.forEach(([m]) => { c[m] = {}; PR_C.forEach(([k]) => { c[m][k] = s(((d.c || {})[m] || {})[k]); }); src[m] = s((d.src || {})[m]); srcAt[m] = s((d.srcAt || {})[m]); frp[m] = s(d.frp ? d.frp[m] : d.port); }); // frp: 그 해상운임을 넣을 때 고른 도착항. 예전에 저장한 값은 그때의 도착항으로 봅니다
     // 2026-12-28 에 ‘따로 더함’의 FOB·EXW 규칙이 바뀜. 그 전에 저장한 값이 있으면 안내를 닫을 때까지 rule 을 비워 둡니다
     const had = rows.some((r) => PR_F.some(([k]) => r[k].trim())) || PR_M.some(([m]) => PR_C.some(([k]) => c[m][k].trim()));
-    return (x.pr = {rule: d.rule === 2 || !had ? 2 : 0, rows, c, src, fx: s(d.fx), fxk: d.fxk === 't' ? 't' : 'b', up: s(d.up), clrR: s(d.clrR), inc: !!d.inc, mix: d.mix === true, step: ['0.01', '0.05', '0.1'].includes(d.step) ? d.step : '0.01', port: PR_PORT.some((p) => p[0] === d.port) ? d.port : '', m: PR_M.some(([m]) => m === d.m) ? d.m : 'c40', pick: rows[0].id, seq: rows.length + 1});
+    // 2026-12-31 에 고시환율의 처음 값을 기준율에서 ‘받을 때’로 바꿈(fxv 2). 그 전에 저장한 기준율은 고른 것인지 알 수 없어 한 번 바꾸고, 단가가 달라지면 확인할 때까지 알립니다(fxn)
+    const fxOld = d.fxv !== 2 && d.fxk === 'b';
+    return (x.pr = {rule: d.rule === 2 || !had ? 2 : 0, rows, c, src, srcAt, frp, all: d.all === true, fx: s(d.fx), fxAt: s(d.fxAt), fxk: d.fxv === 2 && d.fxk === 'b' ? 'b' : 't', fxv: 2, fxn: d.fxv === 2 ? !!d.fxn : fxOld && had && !s(d.fx).trim(), up: s(d.up), clrR: s(d.clrR), inc: !!d.inc, mix: d.mix === true, step: ['0.01', '0.05', '0.1'].includes(d.step) ? d.step : '0.01', port: PR_PORT.some((p) => p[0] === d.port) ? d.port : '', m: PR_M.some(([m]) => m === d.m) ? d.m : 'c40', pick: rows[0].id, seq: rows.length + 1});
   }
   const prSave = () => { const s = prState(); store.set('lkp-price', JSON.stringify(Object.assign({}, s, {rows: s.rows.map((r) => Object.assign({}, r, {id: undefined})), pick: undefined, seq: undefined, sayT: undefined}))); };
   const prName = (r) => r.n.trim() || `제품 ${prState().rows.indexOf(r) + 1}`;
   const prRate = (k) => { const d = exState().q.fx && exState().q.fx.data, r = d && d.rows.find((v) => v.c === 'USD'); return r ? (k === 't' ? r.t : r.b) || 0 : 0; };
   const prN = (v) => P.moneyIn(v).n;
   const prFx = () => { const s = prState(); return prN(s.fx) || prRate(s.fxk); };
+  // 공급가격. 직접 넣은 값이 먼저이고, 비어 있으면 원가와 이익률로 셈합니다(own: 직접 넣은 값인지)
+  function prSup(r) {
+    const u = P.moneyIn(r.usd), c = P.moneyIn(r.cost), g = P.moneyIn(r.mg); if (!u.blank) return {n: u.n, own: true};
+    return {n: c.blank || g.blank || c.bad || g.bad ? 0 : P.supplyUsd(c.n, prFx(), g.n), own: false};
+  }
+  // 공급가격을 비워 두고 원가나 이익률을 넣기 시작했으면, 둘 다 있어야 셈합니다. 빈 이익률을 0으로 짐작하지 않습니다
+  function prCostBad(r) {
+    if (!P.moneyIn(r.usd).blank) return []; const c = P.moneyIn(r.cost), g = P.moneyIn(r.mg); if (c.blank && g.blank) return [];
+    return [[`pr-${r.id}-cost`, '원가', c.blank ? '원가를 넣어 주세요' : prWhy(`pr-${r.id}-cost`, r.cost)], [`pr-${r.id}-mg`, '이익률', g.blank ? '이익률을 넣어 주세요' : prWhy(`pr-${r.id}-mg`, r.mg)]].filter((x) => x[2]);
+  }
   const prSelf = (v) => (P.moneyIn(v).blank ? null : prN(v));
   // 잘못 넣은 칸의 까닭. 빈 칸은 잘못이 아닙니다
   const PR_BAD = {comma: '소수점은 마침표로 적어 주세요', minus: '마이너스는 넣을 수 없습니다', mark: '쉼표와 마침표 자리를 확인해 주세요', text: '숫자만 넣어 주세요'};
-  const prWhy = (id, v) => { const p = P.moneyIn(v); return p.bad ? PR_BAD[p.bad] : id === 'po-fx' && !p.blank && !p.n ? '0보다 큰 환율을 넣어 주세요' : /-m3$/.test(id) && !p.blank && !p.n ? '0보다 큰 부피를 넣어 주세요' : /^(cb|pl)-/.test(id) && !p.blank && !p.n ? '0보다 큰 숫자를 넣어 주세요' : ''; };
+  const cbQ = (id) => /^cb-\d+-q$/.test(id);
+  const prWhy = (id, v) => { const p = P.moneyIn(v); return cbQ(id) && (p.bad === 'comma' || p.n % 1) ? '정수로 넣어 주세요' + (p.n >= 1 ? `. 지금은 ${fmt(Math.floor(p.n))}카톤으로 셈합니다` : '') : p.bad ? PR_BAD[p.bad] : id === 'po-fx' && !p.blank && !p.n ? '0보다 큰 환율을 넣어 주세요' : /-m3$/.test(id) && !p.blank && !p.n ? '0보다 큰 부피를 넣어 주세요' : /-cost$/.test(id) && !p.blank && !p.n ? '0보다 큰 원가를 넣어 주세요' : /-mg$/.test(id) && p.n >= 100 ? '100보다 작아야 합니다' : /^(cb|pl)-/.test(id) && !p.blank && !p.n ? '0보다 큰 숫자를 넣어 주세요' : ''; };
+  // 입수와 카톤 수는 정수로 셈합니다. 소수를 넣으면 말없이 버리지 않고 알립니다(단가는 버린 값으로 냄)
+  const prInt = (id, v) => { const p = P.moneyIn(v); return /^pr-\d+-(per|lcl|c20|c40)$/.test(id) && !p.bad && !p.blank && (p.n % 1 || !p.n) ? (p.n >= 1 ? `정수로 넣어 주세요. 지금은 ${fmt(Math.floor(p.n))}${/-per$/.test(id) ? '팩' : '카톤'}으로 셈합니다` : '1 이상의 정수로 넣어 주세요') : ''; };
   // 여러 제품을 한 선적에 함께 싣는지, 그 방식에 실제로 싣는 제품(카톤 수를 넣은 것)
   const prMix = () => { const s = prState(); return !!s.mix && s.rows.length > 1; };
   const prOnb = (m) => prState().rows.filter((r) => { const p = P.moneyIn(r[m]); return p.bad || Math.floor(p.n) > 0; });
@@ -5390,25 +5432,31 @@
     const s = prState(), ml = PR_M.find(([k]) => k === m)[1], cells = (v) => [['usd', '공급가격'], ['per', '입수'], [m, ml + ' 카톤 수']].map(([k, n]) => [`pr-${v.id}-${k}`, n, v[k]]);
     // 함께 실으면 한 제품의 값이 다른 제품의 몫도 바꾸므로, 같이 싣는 제품을 모두 봅니다. 빈 공급가격·입수도 고칠 칸입니다
     if (prMix()) {
-      const need = {usd: '공급가격을 넣어 주세요', per: '카톤당 입수를 넣어 주세요'}, l = prOnb(m).flatMap((v) => cells(v).concat([[`pr-${v.id}-m3`, PR_M3[1], v.m3]]).map(([id, n, x]) => { const k = id.split('-')[2]; return [id, `${prName(v)} ${n}`, prWhy(id, x) || (need[k] && !(k === 'per' ? Math.floor(prN(x)) : prN(x)) ? need[k] : '')]; }));
+      const need = {usd: '공급가격을 넣어 주세요', per: '카톤당 입수를 넣어 주세요'}, l = prOnb(m).flatMap((v) => cells(v).concat([[`pr-${v.id}-m3`, PR_M3[1], v.m3]]).map(([id, n, x]) => { const k = id.split('-')[2]; return [id, `${prName(v)} ${n}`, prWhy(id, x) || (need[k] && !(k === 'per' ? Math.floor(prN(x)) : prSup(v).n || prCostBad(v).length) ? need[k] : '')]; }).concat(prCostBad(v).map(([id, n, w]) => [id, `${prName(v)} ${n}`, w])));
       return l.concat(prBadOpt(m, ml)).filter((x) => x[2]);
     }
-    return cells(r).map(([id, n, v]) => [id, n, prWhy(id, v)]).concat(prBadOpt(m, ml)).filter((x) => x[2]);
+    return cells(r).map(([id, n, v]) => [id, n, prWhy(id, v)]).concat(prCostBad(r), prBadOpt(m, ml)).filter((x) => x[2]);
   }
   // 모든 제품이 함께 쓰는 칸: 환율·마진·비용
   function prBadOpt(m, ml) {
     const s = prState();
-    return [['fx', '적용 환율'], ['up', '운임 마진'], ['clrR', '통관 수수료 %']].map(([k, n]) => ['po-' + k, n, s[k]]).concat(PR_C.map(([k, n]) => [`pc-${m}-${k}`, `${n} ${ml}`, s.c[m][k]])).map(([id, n, v]) => [id, n, prWhy(id, v)]);
+    return [['fx', '적용 환율'], ['up', '해상운임 더하기'], ['clrR', '통관 수수료 %']].map(([k, n]) => ['po-' + k, n, s[k]]).concat(PR_C.map(([k, n]) => [`pc-${m}-${k}`, `${n} ${ml}`, s.c[m][k]])).map(([id, n, v]) => [id, n, prWhy(id, v)]);
   }
   const prMiss = (m) => P.priceMiss(prState().c[m], prState().clrR);
   // 빠진 국내 비용이 실제로 들어가야 할 조건에만 표시합니다(priceQuote 의 규칙 그대로)
   const prLess = (k, miss) => miss.length > 0 && (k === 'exw' ? !!prState().inc : !prState().inc);
+  // 도착항을 바꿨는데 해상운임은 다른 항구의 것이면 그 까닭. 이때 CFR·CIF 는 최종 단가로 내지 않고, 문구도 복사하지 못하게 합니다
+  const prFar = (m) => { const s = prState(), f = s.frp ? s.frp[m] : s.port, nm = (c) => (PR_PORT.find((v) => v[0] === c) || [])[1]; return !s.port || f === s.port || P.moneyIn(s.c[m].frt).blank ? '' : nm(f) ? `이 해상운임은 ${nm(f)} 기준인데 도착항은 ${nm(s.port)}입니다.` : `이 해상운임은 도착항을 고르기 전에 넣었습니다. 지금 도착항은 ${nm(s.port)}입니다.`; };
+  // 직접 넣은 공급가격이 원가보다 낮은지, 그래도 복사하겠다고 한 값인지
+  const prLoss = (r) => prSup(r).own && P.moneyIn(r.cost).n > 0 && P.marginOf(prSup(r).n, prFx(), P.moneyIn(r.cost).n) < 0;
+  const prLossKey = (r) => [r.id, r.usd, r.cost, prFx()].join('|');
+  const prStop = (r, k, m) => (prLoss(r) && exState().prLs !== prLossKey(r) ? 'loss' : (k === 'cfr' || k === 'cif') && prFar(m) ? 'far' : '');
   const prGap = () => { const s = prState(), g = P.fxGap(prN(s.fx), prRate(s.fxk)); return g ? `넣은 환율 ${esc(String(s.fx).trim())}이 고시 환율 ${won(prRate(s.fxk))}${/배|분의/.test(g) ? '의' : '보다'} ${g}. 맞는지 확인해 주세요.` : ''; };
-  const prEr = (id, v, n) => { const w = prWhy(id, v), f = P.moneyIn(v).fix; return `<span class="pq-ew" id="ew-${id}"><span class="pq-er" id="er-${id}">${w ? (n ? esc(n) + ': ' : '') + w : ''}</span>${f ? `<button type="button" class="btn btn-sm" data-act="pr-fix" data-id="${id}" data-v="${esc(f)}">${esc(f)}로 바꾸기</button>` : ''}</span>`; };
+  const prEr = (id, v, n) => { const w = prWhy(id, v) || prInt(id, v), m = P.moneyIn(v), f = cbQ(id) || prInt(id, v) ? (m.n % 1 && m.n >= 1 ? String(Math.floor(m.n)) : '') : m.fix; return `<span class="pq-ew" id="ew-${id}"><span class="pq-er" id="er-${id}">${w ? (n ? esc(n) + ': ' : '') + w : ''}</span>${f ? `<button type="button" class="btn btn-sm" data-act="pr-fix" data-id="${id}" data-v="${esc(f)}">${esc(f)}${m.fix === f ? '로 바꾸기' : ' 넣기'}</button>` : ''}</span>`; };
   function prCalc(r, m) {
     if (prBads(r, m).length) return null;
     const s = prState(), c = {}; PR_C.forEach(([k]) => { c[k] = prSelf(s.c[m][k]); });
-    const o = {fx: prFx(), up: prN(s.up), clrR: prN(s.clrR), inc: s.inc, step: Number(s.step)}, one = (v) => ({usd: prN(v.usd), per: Math.floor(prN(v.per)), q: Math.floor(prN(v[m])), m3: prN(v.m3)});
+    const o = {fx: prFx(), up: prN(s.up), clrR: prN(s.clrR), inc: s.inc, step: Number(s.step)}, one = (v) => ({usd: prSup(v).n, per: Math.floor(prN(v.per)), q: Math.floor(prN(v[m])), m3: prN(v.m3)});
     if (!prMix()) return P.priceQuote(one(r), c, o);
     const l = prOnb(m), at = l.indexOf(r); return at < 0 || !(o.fx > 0) ? null : P.priceShare(l.map(one), c, o)[at];
   }
@@ -5420,34 +5468,80 @@
   function prTop() {
     const s = prState(), r = prPick(), q = prCalc(r, s.m), dash = '<span class="muted">—</span>', ref = s.src[s.m], ml = PR_M.find(([m]) => m === s.m)[1], bads = prBads(r, s.m), miss = q ? prMiss(s.m) : [], gap = q ? prGap() : '';
     const mix = prMix(), onb = mix ? prOnb(s.m) : [], out = mix ? s.rows.filter((v) => !onb.includes(v)) : [];
-    const why = mix && !onb.includes(r) ? `${ml} 카톤 수가 없어 이 선적에서 뺐습니다` : bads.length ? (mix ? '아래 고칠 칸을 고치면 나옵니다' : '잘못 넣은 칸을 고치면 나옵니다') : !prN(r.usd) ? '공급가격을 넣어 주세요' : !prN(r.per) ? '카톤당 입수를 넣어 주세요' : !prN(r[s.m]) ? `${ml} 카톤 수를 넣어 주세요` : '환율을 넣어 주세요';
+    const why = mix && !onb.includes(r) ? `${ml} 카톤 수가 없어 이 선적에서 뺐습니다` : bads.length ? (mix ? '아래 고칠 칸을 고치면 나옵니다' : '잘못 넣은 칸을 고치면 나옵니다') : !prSup(r).n && prFx() ? '공급가격을 넣어 주세요' : !Math.floor(prN(r.per)) ? (prN(r.per) ? '입수를 1 이상의 정수로 넣어 주세요' : '카톤당 입수를 넣어 주세요') : !Math.floor(prN(r[s.m])) ? `${ml} 카톤 수를 ${prN(r[s.m]) ? '1 이상의 정수로 ' : ''}넣어 주세요` : '환율을 넣어 주세요';
     const seg = (act, list, on, lab) => `<div class="seg2" role="group" aria-label="${lab}">${list.map(([k, l]) => `<button type="button" id="${act}-${k}" data-act="${act}" data-k="${k}" aria-pressed="${k === on}">${esc(l)}</button>`).join('')}</div>`;
     const less = PR_T.filter(([k]) => prLess(k, miss)), home = less.length > 0;
+    // 해상운임이 참고값이면 CFR·CIF 는 견적이 아닙니다. EXW·FOB 에는 해상운임이 들어가지 않습니다
+    const est = !!(q && ref && !q.terms.cfr.lack), far = q && !q.terms.cfr.lack ? prFar(s.m) : '', loss = !!q && prLoss(r);
     // 공급가격의 쉼표는 천 단위로 맞게 적었어도 소수점이었을 수 있어, 읽은 값을 보여 줍니다
     const big = !bads.length && /^\d+,\d{3}$/.test(String(r.usd).trim()) ? `공급가격을 US$${usd2(prN(r.usd))}로 읽었습니다. ${esc(String(r.usd).trim().replace(',', '.'))}라면 마침표로 적어 주세요.` : '';
     const note = [bads.length ? `<li class="bad"><b>고칠 칸 ${bads.length}개</b><span>${bads.slice(0, 4).map(([id, n, w]) => `<button type="button" class="link" data-act="pr-go" data-id="${id}">${esc(n)}</button> ${w}`).join('<br>')}${bads.length > 4 ? `<br>외 ${bads.length - 4}개` : ''}</span></li>` : '',
       q && q.mix ? `<li class="info"><b>함께 싣는 제품 ${onb.length}개</b><span>해상운임과 국내 비용은 <b>${prMixTx(q)} 비율</b>로 나눴습니다. ${esc(prName(r))}의 몫은 ${prPct(q.mix.w)}입니다. 적하보험${q.clrAuto ? '과 %로 셈한 통관 수수료는' : '은'} 제품 금액 비율(${prPct(q.mix.v)})로 나눴습니다.${q.mix.by === 'ctn' && onb.length > 1 ? ' 상자 크기가 다르면 정확하지 않습니다. 싣는 제품마다 카톤 부피를 넣으면 부피로 나눕니다.' : ''}</span></li>` : '',
       mix && out.length && onb.length ? `<li class="info"><b>뺀 제품</b><span>${out.map((v) => esc(prName(v))).join(', ')}: ${ml} 카톤 수가 없어 빼고 나눴습니다.</span></li>` : '',
       home ? `<li><b>국내 비용이 ${miss.length === P.PRICE_HOME.length ? '모두 비어 있습니다' : `${miss.length}개 비어 있습니다`}</b><span>${miss.length === P.PRICE_HOME.length ? '' : miss.map((k) => PR_CN[k]).join(', ') + '. '}${less.map(([, l]) => l).join('·')} 단가에 빠져 있습니다. 비용을 넣거나, 없는 비용이면 0을 넣어 주세요.</span><button type="button" class="btn btn-sm" data-act="pr-zero" data-m="${s.m}">${ml} 빈 칸은 비용 없음(0)</button></li>` : '',
+      q && !prSup(r).own ? `<li class="info"><b>셈한 공급가격</b><span>공급가격은 원가와 이익률로 셈한 US$${usd2(prSup(r).n, 4)}입니다. 직접 넣으면 그 값을 씁니다.</span></li>` : '',
+      loss ? `<li class="bad"><b>원가보다 낮은 공급가격</b><span>이 값으로 팔면 손해입니다. 공급가격이나 원가를 확인해 주세요.${prStop(r, 'exw', s.m) ? ' 확인할 때까지 견적 문구를 복사할 수 없습니다.' : ''}</span>${prStop(r, 'exw', s.m) ? '<button type="button" class="btn btn-sm" data-act="pr-lossok">손해여도 이 값으로 견적</button>' : ''}</li>` : '',
+      far ? `<li class="bad"><b>도착항과 다른 운임</b><span>${far} 이 운임으로는 CFR·CIF 견적 문구를 복사할 수 없습니다. 비용의 해상운임을 바꾸거나, 이 운임이 맞으면 눌러 주세요.</span><button type="button" class="btn btn-sm" data-act="pr-farok">이 도착항 운임이 맞음</button></li>` : '',
+      q && prOdd(r, s.m).length ? `<li><b>맞는지 확인</b><span>${prOdd(r, s.m).join('<br>')}</span></li>` : '',
+      est ? `<li><b>CFR·CIF는 임시 값</b><span>해상운임이 포워더 견적이 아니라 ${ref === 'Freightos' ? 'Freightos 추정값' : `${esc(ref)} 시세`}입니다${s.srcAt[s.m] ? `(${mdT(s.srcAt[s.m])} 자료)` : ''}. 견적을 받으면 비용의 해상운임을 바꿔 주세요. EXW·FOB에는 해상운임이 들어가지 않습니다.</span></li>` : '',
       gap ? `<li><b>환율 확인</b><span>${gap}</span><button type="button" class="btn btn-sm" data-act="pr-fxk" data-k="${s.fxk}">고시 환율 쓰기</button></li>` : '', big ? `<li><b>공급가격 확인</b><span>${big}</span></li>` : ''].filter(Boolean).join('');
-    return `<div class="pq-h"><h2 id="pq-t">${!q ? '수출 단가' : home || gap ? '임시 단가' : '최종 단가'} <span class="sub">US$/팩</span></h2>${s.rows.length > 1 ? seg('pr-pick', s.rows.map((v) => [v.id, prName(v)]), r.id, '제품') : ''}${seg('pr-m', PR_M, s.m, '운송 방식')}</div>
-      ${scHtml('조건별 수출 단가', PR_T.map(([k, l, sub]) => { const t = q && q.terms[k]; return {l: `<span class="pq-k">${l}<small>${sub}</small></span>`, badge: t && !t.lack ? (prLess(k, miss) ? '<span class="tb pq-w1">비용 빠짐</span>' : '') + (ref && (k === 'cfr' || k === 'cif') ? '<span class="tb" title="포워더 견적이 아니라 참고 운임으로 셈한 값입니다">참고 운임</span>' : '') : '', v: t && !t.lack ? `<small class="cur">US$</small>${usd2(t.usd)}` : dash, f: !q ? why : t.lack ? PR_LACK[t.lack] : `카톤 ${usd2(t.ctn)} · 총 ${fmt(Math.round(t.total))}`}; }))}${note ? `<ul class="pq-nt">${note}</ul>` : ''}`;
+    return `<div class="pq-h"><h2 id="pq-t">${!q ? '수출 단가' : loss ? '손해 나는 단가' : home || gap || est || far ? '임시 단가' : '최종 단가'} <span class="sub">${(est || far) && !home && !gap && !loss ? 'CFR·CIF만 임시 · ' : ''}US$/팩</span></h2>${s.rows.length > 1 ? seg('pr-pick', s.rows.map((v) => [v.id, prName(v)]), r.id, '제품') : ''}${seg('pr-m', PR_M, s.m, '운송 방식')}</div>
+      ${scHtml('조건별 수출 단가', PR_T.map(([k, l, sub]) => { const t = q && q.terms[k]; return {l: `<span class="pq-k">${l}<small>${sub}</small></span>`, badge: t && !t.lack ? (prLess(k, miss) ? '<span class="tb pq-w1">비용 빠짐</span>' : '') + (ref && (k === 'cfr' || k === 'cif') ? '<span class="tb pq-w1" title="포워더 견적이 아니라 참고 운임으로 셈한 값입니다">참고 운임</span>' : '') + (far && (k === 'cfr' || k === 'cif') ? '<span class="tb pq-w1">다른 항구 운임</span>' : '') : '', v: t && !t.lack ? `<small class="cur">US$</small>${usd2(t.usd)}` : dash, f: !q ? why : t.lack ? PR_LACK[t.lack] : `카톤당 US$${usd2(t.ctn)} · 총 US$${fmt(Math.round(t.total))}`}; }))}${q ? `<div class="pq-cp" role="group" aria-label="바이어에게 보낼 영문 견적 문구 복사"><span>영문 견적 문구 복사</span>${PR_T.map(([k, l]) => `<button type="button" class="btn btn-sm" data-act="pr-text" data-k="${k}"${q.terms[k].lack || prStop(r, k, s.m) ? ' disabled' : ''}>${icon('copy')}${l}</button>`).join('')}</div>` : ''}${note ? `<ul class="pq-nt">${note}</ul>` : ''}`;
+  }
+  // 막지는 않지만 자릿수를 잘못 넣었을 수 있는 값
+  function prOdd(r, m) {
+    const s = prState(), box = {c20: P.BOXES[0], c40: P.BOXES[2]}[m], n = Math.floor(prN(r[m])), vol = prN(r.m3) * n, cap = box ? (box.l * box.w * box.h) / 1e6 : 0, ml = PR_M.find(([k]) => k === m)[1];
+    return [box && vol > cap ? `${ml} 한 대의 부피(${Math.floor(cap)}㎥)보다 짐(${fmt(Math.ceil(vol))}㎥)이 큽니다. 카톤 수를 확인해 주세요.` : !vol && n > {lcl: 5000, c20: 10000, c40: 20000}[m] ? `${ml}에 ${fmt(n)}카톤은 많아 보입니다.` : '', prSup(r).n > 1000 ? `공급가격이 한 팩에 US$${fmt(Math.round(prSup(r).n))}입니다.` : '', prN(s.up) > 100 ? `해상운임에 ${esc(s.up)}%를 더합니다.` : '', prN(s.clrR) > 5 ? `통관 수수료가 수출액의 ${esc(s.clrR)}%입니다.` : '', prN(s.c[m].frt) > 50000 ? `해상운임이 US$${fmt(prN(s.c[m].frt))}입니다.` : ''].filter(Boolean);
+  }
+  // 바이어에게 그대로 보낼 수 있는 글. 원가, 이익률, 국내 비용은 넣지 않습니다. 조건을 하나씩만 복사해 조건끼리의 차이(국내 비용)도 드러나지 않게 합니다
+  function prText(k) {
+    const s = prState(), r = prPick(), q = prCalc(r, s.m), t = q && q.terms[k]; if (!t || t.lack || prStop(r, k, s.m)) return '';
+    const L = PR_T.find(([x]) => x === k)[1], sea = k === 'cfr' || k === 'cif', p = PR_PORT.find((v) => v[0] === s.port), to = k === 'fob' ? ' Busan, Korea' : sea ? ` ${p ? PR_EN[p[0]] : '[destination port]'}` : '', per = Math.floor(prN(r.per)), tmp = (sea && s.src[s.m]) || prLess(k, prMiss(s.m)) || prGap();
+    return [`Product: ${r.n.trim() || '[product name]'}`, `Price: US$${usd2(t.usd)} per pack, ${L}${to} (Incoterms 2020)`, `Packing: ${fmt(per)} packs per carton (US$${usd2(t.ctn)} per carton)`, `Quantity: ${fmt(q.packs / per)} cartons / ${fmt(q.packs)} packs, ${{lcl: 'LCL', c20: "20' container", c40: "40' container"}[s.m]}`, `Total: US$${usd2(t.total)}`, `Date: ${P.todayKST()}`].concat(tmp ? [sea && s.src[s.m] ? 'Note: Provisional price based on a reference freight rate, not a forwarder quotation. To be confirmed.' : 'Note: Provisional price, to be confirmed.'] : []).join('\n');
+  }
+  // 아래로 내려 결과 카드가 안 보일 때만 나오는 줄. 고른 제품·방식의 네 단가
+  const prBarHtml = () => { const s = prState(), r = prPick(), q = prCalc(r, s.m); const tmp = (k) => prLess(k, prMiss(s.m)) || prGap() || ((k === 'cfr' || k === 'cif') && (s.src[s.m] || prFar(s.m))); return q ? `<b>${esc(prName(r))} ${PR_M.find(([m]) => m === s.m)[1]}${prLoss(r) ? ' · 손해' : ''}</b>${PR_T.map(([k, l]) => `<span>${l} <strong>${q.terms[k].lack ? '—' : usd2(q.terms[k].usd)}</strong>${!q.terms[k].lack && tmp(k) ? ' 임시' : ''}</span>`).join('')}<small>US$/팩</small>` : ''; };
+  let prIO = null;
+  function prWatch() {
+    if (prIO) prIO.disconnect(); prIO = null; const a = $('#pr-top .scs'), b = $('#pr-bar'); if (!a || !b || !window.IntersectionObserver) return;
+    prIO = new IntersectionObserver((l) => { const e = l[l.length - 1]; b.classList.toggle('on', !e.isIntersecting && e.boundingClientRect.top < 80 && !!b.innerHTML); }, {rootMargin: '-70px 0px 0px'}); prIO.observe(a);
   }
   const prCols = () => (prMix() ? PR_F.concat([PR_M3]) : PR_F);
-  const prRowHtml = (r, n) => `<li class="cb-r${prMix() ? ' pr-v' : ''}" data-pr="${r.id}"><label class="cb-n"><span>제품명</span><input type="text" id="pr-${r.id}-n" data-k="n" class="hm-in" maxlength="40" autocomplete="off" placeholder="제품 ${prState().rows.indexOf(r) + 1}" value="${esc(r.n)}"></label>${prCols().map(([k, l, u]) => `<label><span>${l} <small>${u}</small></span><input type="text" inputmode="decimal" id="pr-${r.id}-${k}" data-k="${k}" class="hm-in num" maxlength="9" autocomplete="off" value="${esc(r[k])}" aria-describedby="er-pr-${r.id}-${k}"${prWhy(`pr-${r.id}-${k}`, r[k]) ? ' aria-invalid="true"' : ''}></label>`).join('')}<span class="cb-v"><span>US$/카톤</span><b id="pr-${r.id}-v">${prCtn(r)}</b></span><button type="button" class="cb-x" data-act="pr-del" data-id="${r.id}" aria-label="${esc(prName(r))} 지우기"${n > 1 ? '' : ' disabled'}>${icon('trash')}</button><div class="pq-es">${prCols().map(([k, l]) => prEr(`pr-${r.id}-${k}`, r[k], l)).join('')}</div></li>`;
-  const prCtn = (r) => { const v = prN(r.usd) * Math.floor(prN(r.per)); return v ? usd2(v) : '—'; };
+  const prRowHtml = (r, n) => `<li class="cb-r${prMix() ? ' pr-v' : ''}" data-pr="${r.id}"><label class="cb-n"><span>제품명</span><input type="text" id="pr-${r.id}-n" data-k="n" class="hm-in" maxlength="40" autocomplete="off" placeholder="제품 ${prState().rows.indexOf(r) + 1}" value="${esc(r.n)}"></label>${prCols().map(([k, l, u]) => `<label><span>${l} <small>${u}</small></span><input type="text" inputmode="decimal" id="pr-${r.id}-${k}" data-k="${k}" class="hm-in num" maxlength="9" autocomplete="off" value="${esc(r[k])}" aria-describedby="er-pr-${r.id}-${k}"${k === 'usd' ? ` placeholder="${prSay(r)}"` : ''}${prWhy(`pr-${r.id}-${k}`, r[k]) || prInt(`pr-${r.id}-${k}`, r[k]) ? ' aria-invalid="true"' : ''}></label>`).join('')}<span class="cb-v"><span>US$/카톤</span><b id="pr-${r.id}-v">${prCtn(r)}</b></span><button type="button" class="cb-x" data-act="pr-del" data-id="${r.id}" aria-label="${esc(prName(r))} 지우기"${n > 1 ? '' : ' disabled'}>${icon('trash')}</button><div class="pq-es">${prCols().map(([k, l]) => prEr(`pr-${r.id}-${k}`, r[k], l)).join('')}</div>${prCostRow(r)}</li>`;
+  // 원가·이익률은 접어 둡니다. 접었을 때는 넣었다는 것만 적습니다(화면을 함께 볼 때 원가가 드러나지 않게)
+  const PR_K = [['cost', '원가', '원/팩'], ['mg', '이익률', '파는 값의 %']];
+  function prCostMsg(r) {
+    const c = P.moneyIn(r.cost), g = P.moneyIn(r.mg), u = prSup(r), bad = prCostBad(r), fx = prFx(), w = (n) => `${fmt(Math.round(n * 10) / 10)}원`, pc = (n) => `${Math.round(n * 10) / 10}%`;
+    if (c.bad || g.bad || (!c.blank && !c.n) || g.n >= 100) return '';
+    if (c.blank && g.blank) return '비워 두면 공급가격에 이익이 들어 있는 것으로 보고 셈합니다.';
+    if (bad.length) return '';
+    if (!fx) return '환율이 있어야 셈할 수 있습니다.';
+    if (u.own) { if (c.blank) return '공급가격을 직접 넣어 이익률은 쓰지 않습니다. 원가를 넣으면 실제 이익률이 나옵니다.'; if (!u.n) return ''; const m = P.marginOf(u.n, fx, c.n), v = u.n * fx - c.n; return m < 0 ? `<b class="bad">손해</b> 직접 넣은 공급가격이 원가보다 팩당 ${w(-v)} 낮습니다.` : `직접 넣은 공급가격을 씁니다. <b>실제 이익률 ${pc(m)}</b>, 팩당 이익 ${w(v)}${g.blank ? '' : '. 넣은 이익률은 쓰지 않습니다'}.`; }
+    return `<b>공급가격 US$${usd2(u.n, 4)}</b>로 셈했습니다. 원가에 ${pc(P.markup(g.n))}를 붙인 것과 같고, 팩당 이익은 ${w(u.n * fx - c.n)}입니다.`;
+  }
+  const prCostRow = (r) => { const has = r.cost.trim() || r.mg.trim(), op = (exState().prOp || {})[r.id]; return `<details class="pr-cs" data-prop="${r.id}"${op === undefined ? (prCostBad(r).length ? ' open' : '') : op ? ' open' : ''}><summary>원가와 이익률로 셈하기<span class="sub" id="pr-ch-${r.id}">${has ? '넣음' : '선택'}</span></summary><div class="pr-cf">${PR_K.map(([k, l, u]) => `<label class="pq-o"><span>${l} <small>${u}</small></span><input type="text" inputmode="decimal" id="pr-${r.id}-${k}" data-k="${k}" class="hm-in num" maxlength="9" autocomplete="off" value="${esc(r[k])}" aria-describedby="er-pr-${r.id}-${k} pr-cm-${r.id}"${prWhy(`pr-${r.id}-${k}`, r[k]) ? ' aria-invalid="true"' : ''}></label>`).join('')}<p class="pr-cm" id="pr-cm-${r.id}">${prCostMsg(r)}</p></div><div class="pq-es">${PR_K.map(([k, l]) => prCostEr(r, k, l)).join('')}</div><p class="sub">이익률은 파는 값에서 이익이 차지하는 비율입니다. 공급가격 = 원가 ÷ 환율 ÷ (1 − 이익률). 원가와 이익률은 이 브라우저와 내 CSV에만 남고, 견적 문구에는 들어가지 않습니다.</p></details>`; };
+  const prCostEr = (r, k, l) => { const id = `pr-${r.id}-${k}`, b = prCostBad(r).find((x) => x[0] === id && !P.moneyIn(r[k]).bad && P.moneyIn(r[k]).blank); return b ? `<span class="pq-ew" id="ew-${id}"><span class="pq-er" id="er-${id}">${b[2]}</span></span>` : prEr(id, r[k], l); };
+  document.addEventListener('toggle', (e) => { const d = e.target.dataset; if (d && d.prop) { const x = exState(); (x.prOp || (x.prOp = {}))[d.prop] = e.target.open; } }, true);
+  const prSay = (r) => { const u = prSup(r); return u.own || !u.n ? '' : usd2(u.n, 4); };
+  const prCtn = (r) => { const v = prSup(r).n * Math.floor(prN(r.per)); return v ? usd2(v) : '—'; };
   const prAuto = (m) => { const q = prCalc(prPick(), m); return q && q.clrAuto ? '자동 ' + fmt(q.mix ? q.mix.clr : q.won.clr) : ''; };
   function prCostHtml() {
     const s = prState(), cell = (k, l, u, m, ml) => `<td><input type="text" inputmode="decimal" id="pc-${m}-${k}" data-pc="${k}" data-m="${m}" class="hm-in num" maxlength="12" autocomplete="off" aria-label="${l} ${ml} ${u}" value="${esc(s.c[m][k])}"${k === 'clr' ? ` placeholder="${prAuto(m)}"` : ''} aria-describedby="er-pc-${m}-${k}"${prWhy('', s.c[m][k]) ? ' aria-invalid="true"' : ''}>${prEr(`pc-${m}-${k}`, s.c[m][k])}${k === 'frt' ? `<small class="pq-s" id="ps-${m}">${prSrcTag(m)}</small>` : ''}</td>`;
-    const row = ([k, l, sub, u]) => `<tr${k === 'frt' ? ' class="pq-f"' : ''}><th scope="row">${l}<small>${sub}<span class="pq-m"> · ${u}</span></small></th><td class="pq-u">${u}</td>${PR_M.map(([m, ml]) => cell(k, l, u, m, ml)).join('')}</tr>`;
-    return `<table class="dtb pq-c"><caption class="sr">선적 한 건의 비용</caption><thead><tr><th scope="col">항목</th><th scope="col"><span class="sr">통화</span></th>${PR_M.map(([, l]) => `<th scope="col" class="num">${l}</th>`).join('')}</tr></thead><tbody>${PR_C.slice(0, 2).map(row).join('')}</tbody><tbody><tr class="pq-g"><th scope="colgroup" colspan="5">국내 비용</th></tr>${PR_C.slice(2).map(row).join('')}</tbody></table>`;
+    const MS = s.all ? PR_M : PR_M.filter(([m]) => m === s.m);
+    const row = ([k, l, sub, u]) => `<tr${k === 'frt' ? ' class="pq-f"' : ''}><th scope="row">${l}<small>${sub}<span class="pq-m"> · ${u}</span></small></th><td class="pq-u">${u}</td>${MS.map(([m, ml]) => cell(k, l, u, m, ml)).join('')}</tr>`;
+    return `<table class="dtb pq-c${s.all ? '' : ' one'}"><caption class="sr">선적 한 건의 비용</caption><thead><tr><th scope="col">항목</th><th scope="col"><span class="sr">통화</span></th>${MS.map(([, l]) => `<th scope="col" class="num">${l}</th>`).join('')}</tr></thead><tbody>${PR_C.slice(0, 2).map(row).join('')}</tbody><tbody><tr class="pq-g"><th scope="colgroup" colspan="${MS.length + 2}">국내 비용</th></tr>${PR_C.slice(2).map(row).join('')}</tbody></table>${prCostFoot()}`;
+  }
+  function prCostFoot() {
+    const s = prState(), ml = PR_M.find(([m]) => m === s.m)[1], other = PR_M.filter(([m]) => m !== s.m), had = other.filter(([m]) => PR_C.some(([k]) => s.c[m][k].trim())).map(([, l]) => l), can = PR_C.slice(1).some(([k]) => s.c[s.m][k].trim() && other.some(([m]) => !s.c[m][k].trim()));
+    return `<div class="pq-cx"><button type="button" class="btn btn-sm" id="pr-all" data-act="pr-all" aria-pressed="${s.all}">${s.all ? `${ml}만 보기` : 'LCL·20ft·40ft 함께 보기'}</button><button type="button" class="btn btn-sm" id="pr-same" data-act="pr-same"${can ? '' : ' disabled'}>${ml} 비용을 다른 방식의 빈 칸에도 넣기</button>${!s.all && had.length ? `<span class="sub">${had.join('·')}에 넣은 비용도 그대로 있습니다</span>` : ''}</div>`;
   }
   // 무엇이 단가를 만드나: 고른 제품·방식의 팩당 금액을 항목별로
   function prMake() {
     const s = prState(), q = prCalc(prPick(), s.m); if (!q) return prBads(prPick(), s.m).length ? '<p class="nil">잘못 넣은 칸을 고치면 항목별 금액이 나옵니다.</p>' : '<p class="nil">제품과 환율을 넣으면 항목별 금액이 나옵니다.</p>';
     const t = q.terms, end = !t.cif.lack ? 'cif' : !t.cfr.lack ? 'cfr' : 'fob', per = (w) => w / prFx() / q.packs, sum = t[end].raw, name = PR_T.find(([k]) => k === end)[1];
-    const list = [['공급가격', s.inc ? 'FOB' : 'EXW', q.base]].concat(end === 'fob' ? [] : [['해상운임', [prN(s.up) ? `${esc(s.up)}% 더함` : '', q.mix ? `몫 ${prPct(q.mix.w)}` : ''].filter(Boolean).join(' · '), q.won.frt]], end === 'cif' ? [['적하보험', q.mix ? `몫 ${prPct(q.mix.v)}` : '', q.won.ins]] : [], s.inc ? [] : PR_C.map(([k]) => k).filter((k) => P.PRICE_HOME.includes(k) && q.won[k]).map((k) => [PR_CN[k], k === 'clr' && q.clrAuto ? `수출액의 ${esc(s.clrR)}%` : q.mix ? `몫 ${prPct(q.mix.w)}` : '', q.won[k]]));
-    return `<table class="dtb xqt pq-b"><caption class="sr">${name} 단가 구성</caption><thead><tr><th scope="col">항목</th><th scope="col" class="bar-c"><span class="sr">크기 막대</span></th><th scope="col" class="num">US$/팩</th><th scope="col" class="num">비중</th></tr></thead><tbody>${list.map(([l, sub, w]) => `<tr><th scope="row">${l}${sub ? `<small>${sub}</small>` : ''}</th>${qBar(per(w) / sum)}<td class="num">${usd2(per(w), 4)}</td><td class="num">${per(w) / sum < 0.001 ? '0.1% 미만' : (100 * per(w) / sum).toFixed(1) + '%'}</td></tr>`).join('')}</tbody><tfoot><tr><th scope="row" colspan="2">${name} 올림 전</th><td class="num"><b>${usd2(sum, 4)}</b></td><td class="num"></td></tr></tfoot></table>`;
+    const co = P.moneyIn(prPick().cost), cw = co.n > 0 && !co.bad ? co.n * q.packs : 0, sup = cw ? [['원가', '', cw], ['이익', `이익률 ${Math.round(P.marginOf(prSup(prPick()).n, prFx(), co.n) * 10) / 10}%`, q.base - cw]] : [['공급가격', s.inc ? 'FOB' : 'EXW', q.base]];
+    const list = sup.concat(end === 'fob' ? [] : [['해상운임', [prN(s.up) ? `${esc(s.up)}% 더함` : '', q.mix ? `몫 ${prPct(q.mix.w)}` : ''].filter(Boolean).join(' · '), q.won.frt]], end === 'cif' ? [['적하보험', q.mix ? `몫 ${prPct(q.mix.v)}` : '', q.won.ins]] : [], s.inc ? [] : PR_C.map(([k]) => k).filter((k) => P.PRICE_HOME.includes(k) && q.won[k]).map((k) => [PR_CN[k], k === 'clr' && q.clrAuto ? `수출액의 ${esc(s.clrR)}%` : q.mix ? `몫 ${prPct(q.mix.w)}` : '', q.won[k]]));
+    return `<table class="dtb xqt pq-b"><caption class="sr">${name} 단가 구성</caption><thead><tr><th scope="col">항목</th><th scope="col" class="bar-c"><span class="sr">크기 막대</span></th><th scope="col" class="num">US$/팩</th><th scope="col" class="num">비중</th></tr></thead><tbody>${list.map(([l, sub, w]) => `<tr><th scope="row">${l}${sub ? `<small>${sub}</small>` : ''}</th>${qBar(Math.max(0, per(w) / sum))}<td class="num">${usd2(per(w), 4)}</td><td class="num">${Math.abs(per(w) / sum) < 0.001 ? '0.1% 미만' : (100 * per(w) / sum).toFixed(1) + '%'}</td></tr>`).join('')}</tbody><tfoot><tr><th scope="row" colspan="2">${name} 올림 전</th><td class="num"><b>${usd2(sum, 4)}</b></td><td class="num"></td></tr></tfoot></table>`;
   }
   /* 운임 참고: 도착항 하나로 KCCI 항로 값과 Freightos 추정 범위를 같이 보여 줌.
      Freightos 는 누를 때만 브라우저에서 바로 묻습니다(도착항·컨테이너 크기만 보냄). 받은 값은 이 브라우저(lkp-fos)에 받은 때와 함께 두고 하루 동안 다시 묻지 않음(많이 부르면 1015 로 하루쯤 막힘).
@@ -5455,7 +5549,7 @@
   const FOS_A = '<a class="link" href="https://www.freightos.com" target="_blank" rel="noopener noreferrer">Freightos ↗<span class="sr">, 새 탭에서 열림</span></a>';
   const estAll = () => { const x = exState(); if (!x.est) { let d = null; try { d = JSON.parse(store.get('lkp-fos')); } catch (e) { d = null; } x.est = {}; Object.keys(d || {}).forEach((k) => { const v = d[k]; if (v && v.at > Date.now() - 30 * 864e5 && Array.isArray(v.d) && (v.c20 || v.c40)) x.est[k] = v; }); } return x.est; };
   const estKeep = () => { const o = {}; Object.entries(estAll()).forEach(([k, v]) => { if (v.at) o[k] = {c20: v.c20, c40: v.c40, d: v.d, at: v.at}; }); store.set('lkp-fos', JSON.stringify(o)); };
-  const prSrcTag = (m) => { const w = prState().src[m]; return !w ? '' : (w === 'Freightos' ? FOS_A : esc(w)) + ' 참고'; };
+  const prSrcTag = (m) => { const s = prState(), w = s.src[m], at = s.srcAt[m], K = exState().q.kcci && exState().q.kcci.data, nw = w === 'KCCI' && at && K && K.date > at; return !w ? '' : `${w === 'Freightos' ? FOS_A : esc(w)} 참고 · ${at ? `${mdT(at)} 자료` : '날짜 모름'}${nw ? `<br><b>${mdT(K.date)} 새 발표 있음</b>` : ''}`; };
   const FOS = 'https://ship.freightos.com/api/shippingCalculator?format=json&quantity=1&weight=10000&origin=KRPUS';
   function prRef() {
     const s = prState(), x = exState(), p = PR_PORT.find((v) => v[0] === s.port), K = x.q.kcci || {}, k = p && p[3] && K.data && K.data.rows.find((r) => r.k === p[3]), e = p && estAll()[p[0]], has = e && e.at, rng = (v) => (v ? `US$${fmt(Math.round(v[0]))}${Math.round(v[1]) > Math.round(v[0]) ? `–${fmt(Math.round(v[1]))}` : ''}` : '값 없음');
@@ -5483,45 +5577,70 @@
   // 제품 × 운송 방식 전체 표 (원가분석표의 마지막 줄)
   const prAll = () => prState().rows.flatMap((r) => PR_M.map(([m, l]) => ({r, m, l, q: prCalc(r, m)}))).filter((v) => v.q);
   // 잘못 넣은 칸 때문에 단가를 내지 않은 제품·방식
-  const prOff = () => prState().rows.flatMap((r) => PR_M.filter(([m]) => prBads(r, m).length && !P.moneyIn(r[m]).blank && (prMix() || !P.moneyIn(r.usd).blank)).map(([, l]) => `${prName(r)} ${l}`));
+  const prOff = () => prState().rows.flatMap((r) => PR_M.filter(([m]) => prBads(r, m).length && !P.moneyIn(r[m]).blank && (prMix() || !P.moneyIn(r.usd).blank || r.cost.trim())).map(([, l]) => `${prName(r)} ${l}`));
   function prSum() {
     const off = prOff(), list = prAll(), cell = (t) => (t.lack ? `<span class="sub" title="${PR_LACK[t.lack]}">—</span>` : `<b>${usd2(t.usd)}</b><small>${usd2(t.ctn)}</small>`);
-    return `<section aria-labelledby="pq-s">${secH('pq-s', '제품별 단가', `<div class="xt-a"><span class="sub">US$/팩, 아래는 카톤</span><button type="button" class="btn btn-sm" data-act="pr-csv"${list.length ? '' : ' disabled'}>${icon('download')}CSV</button></div>`)}<div class="pnl pad">${list.length ? `<table class="dtb xqt pq-a"><caption class="sr">제품과 운송 방식별 단가</caption><thead><tr><th scope="col">제품</th><th scope="col">방식</th>${PR_T.map(([, l]) => `<th scope="col" class="num">${l}</th>`).join('')}</tr></thead><tbody>${list.map((v, i) => { const first = !i || list[i - 1].r !== v.r, n = list.filter((w) => w.r === v.r).length; return `<tr${first && i ? ' class="nw"' : ''}>${first ? `<th scope="rowgroup" rowspan="${n}">${esc(prName(v.r))}</th>` : ''}<td>${v.l}<small>${fmt(v.q.packs / Math.floor(prN(v.r.per)))}카톤${prState().src[v.m] && v.q.won.frt ? ' · 참고 운임' : ''}${PR_T.some(([k]) => prLess(k, prMiss(v.m)) && !v.q.terms[k].lack) ? ' · 비용 빠짐' : ''}${v.q.mix ? ` · 함께(${prMixTx(v.q)})` : ''}</small></td>${PR_T.map(([k]) => `<td class="num">${cell(v.q.terms[k])}</td>`).join('')}</tr>`; }).join('')}</tbody></table>` : off.length ? '' : '<p class="nil">공급가격·입수·카톤 수를 넣으면 LCL, 20ft, 40ft 단가가 한 표로 나옵니다.</p>'}${off.length ? `<p class="pq-of">고칠 칸이 있어 셈하지 않았습니다: ${off.map(esc).join(', ')}${prMix() ? '. 함께 싣는 제품은 하나라도 틀리면 모두 셈하지 않습니다' : ''}</p>` : ''}</div></section>`;
+    return `<section aria-labelledby="pq-s">${secH('pq-s', '제품별 단가', `<div class="xt-a"><span class="sub">US$/팩, 아래는 카톤</span><button type="button" class="btn btn-sm" data-act="pr-csv"${list.length ? '' : ' disabled'}>${icon('download')}CSV</button></div>`)}<div class="pnl pad">${list.length ? `<table class="dtb xqt pq-a"><caption class="sr">제품과 운송 방식별 단가</caption><thead><tr><th scope="col">방식</th>${PR_T.map(([, l]) => `<th scope="col" class="num">${l}</th>`).join('')}</tr></thead><tbody>${list.map((v, i) => { const first = !i || list[i - 1].r !== v.r; return `${first ? `<tr class="pq-gp"><th scope="colgroup" colspan="5">${esc(prName(v.r))}</th></tr>` : ''}<tr><th scope="row">${v.l}<small>${fmt(v.q.packs / Math.floor(prN(v.r.per)))}카톤${prState().src[v.m] && v.q.won.frt ? ' · 참고 운임' : ''}${prFar(v.m) && v.q.won.frt ? ' · 다른 항구 운임' : ''}${prLoss(v.r) ? ' · 손해' : ''}${PR_T.some(([k]) => prLess(k, prMiss(v.m)) && !v.q.terms[k].lack) ? ' · 비용 빠짐' : ''}${v.q.mix ? ` · 함께(${prMixTx(v.q)})` : ''}</small></th>${PR_T.map(([k]) => `<td class="num">${cell(v.q.terms[k])}</td>`).join('')}</tr>`; }).join('')}</tbody></table>` : off.length ? '' : '<p class="nil">공급가격·입수·카톤 수를 넣으면 LCL, 20ft, 40ft 단가가 한 표로 나옵니다.</p>'}${off.length ? `<p class="pq-of">고칠 칸이 있어 셈하지 않았습니다: ${off.map(esc).join(', ')}${prMix() ? '. 함께 싣는 제품은 하나라도 틀리면 모두 셈하지 않습니다' : ''}</p>` : ''}</div></section>`;
   }
+  // 견적 보관함: 지금 넣은 값 전체를 이름을 붙여 이 브라우저(lkp-quotes)에 따로 둡니다. 쓰고 있는 값(lkp-price)은 그대로입니다
+  const prQs = () => { try { const l = JSON.parse(store.get('lkp-quotes')); return Array.isArray(l) ? l.filter((v) => v && v.id && typeof v.v === 'string').slice(0, 30) : []; } catch (e) { return []; } };
+  const prQput = (l) => store.set('lkp-quotes', l.length ? JSON.stringify(l) : '');
+  const prQname = () => { const s = prState(), p = PR_PORT.find((v) => v[0] === s.port); return [s.rows[0].n.trim(), p ? p[2] : '', PR_M.find(([m]) => m === s.m)[1]].filter(Boolean).join(' '); };
+  function prKeepHtml() {
+    const l = prQs();
+    return `<div class="pq-kp"><p class="sub">넣은 값은 이 브라우저에 자동으로 저장됩니다. 다른 견적을 만들려면 먼저 이름을 붙여 보관하세요.</p><div class="pq-kf"><label class="sr" for="pr-qn">견적 이름</label><input type="text" id="pr-qn" class="hm-in" maxlength="40" autocomplete="off" placeholder="견적 이름 (예: ${esc(prQname())})"><button type="button" class="btn btn-sm" data-act="pr-qsave">${icon('file')}지금 값 보관</button></div>${l.length ? `<details class="pq-kl"${exState().prQo ? ' open' : ''} id="pr-ql"><summary>보관한 견적 ${fmt(l.length)}개</summary><ul>${l.map((v) => `<li><span><b>${esc(v.n)}</b><small>${esc(mdT(v.at))} 보관</small></span><button type="button" class="btn btn-sm" data-act="pr-qload" data-id="${v.id}" aria-label="${esc(v.n)} 불러오기">불러오기</button><button type="button" class="cb-x" data-act="pr-qdel" data-id="${v.id}" aria-label="${esc(v.n)} 지우기">${icon('trash')}</button></li>`).join('')}</ul></details>` : ''}</div>`;
+  }
+  const prFxd = () => { const s = prState(), F = exState().q.fx || {}; return s.fx.trim() ? `직접 넣음${s.fxAt ? ' · ' + mdT(s.fxAt) : ''}` : F.data ? `${mdT(F.data.date)} 고시` : ''; };
   function prHtml() {
     const s = prState(), rb = prRate('b'), rt = prRate('t'), seg = (act, list, on, lab) => `<div class="seg2" role="group" aria-label="${lab}">${list.map(([k, l]) => `<button type="button" id="${act}-${k}" data-act="${act}" data-k="${k}" aria-pressed="${k === on}">${l}</button>`).join('')}</div>`;
     const inp = (k, l, u, ph) => `<label class="pq-o"><span>${l} <small>${u}</small></span><input type="text" inputmode="decimal" id="po-${k}" data-po="${k}" class="hm-in num" maxlength="9" autocomplete="off" placeholder="${ph}" value="${esc(s[k])}" aria-describedby="er-po-${k}"${prWhy('po-' + k, s[k]) ? ' aria-invalid="true"' : ''}></label>`;
     const K = exState().q.kcci || {}, F = exState().q.fx || {};
     const old = s.rule === 2 || s.inc ? '' : `<div class="banner b-warn pq-ru" id="pr-ru" role="note"><b>FOB 계산이 바뀌었습니다</b><span>이제 ‘따로 더함’이면 국내 비용을 FOB에도 더합니다. EXW는 공급가격 그대로입니다. 그래서 전에 본 EXW와 FOB보다 올라갈 수 있습니다. CFR과 CIF는 그대로입니다.</span><button type="button" class="btn btn-sm" data-act="pr-rule">확인했습니다</button></div>`;
-    return `${old}<section id="pr-top" aria-labelledby="pq-t">${prTop()}</section>
-      <section aria-labelledby="pq-g">${secH('pq-g', '제품', '<button type="button" class="link" data-act="pr-load">적재 계산에서 카톤 수 가져오기</button>')}<form class="pnl pad" id="ex-pr" autocomplete="off"><ul class="cb">${s.rows.map((r) => prRowHtml(r, s.rows.length)).join('')}</ul><div class="cb-f"><button type="button" class="btn btn-sm" data-act="pr-add"${s.rows.length >= 20 ? ' disabled' : ''}>${icon('plus')}제품 추가</button></div>${s.rows.length > 1 ? `<div class="pq-mx"><span id="pr-mx-l">여러 제품의 운임과 비용</span>${seg('pr-mix', [['0', '제품마다 따로'], ['1', '한 컨테이너에 함께']], s.mix ? '1' : '0', '여러 제품의 운임과 비용')}<p>${s.mix ? '제품들을 한 번에 실어 보냅니다. 비용 표의 운임과 비용을 제품끼리 나눠 냅니다. LCL이면 같은 선적 한 건으로 봅니다.' : '제품마다 따로 보냅니다. 비용 표의 운임과 비용을 제품마다 모두 냅니다.'}</p></div>` : ''}
-        <div class="pq-w">${inp('fx', '적용 환율', '원/US$', prRate(s.fxk) ? won(prRate(s.fxk)) : '')}${rb ? `<div class="pq-o"><span>${mdT(F.data.date)} 고시</span>${seg('pr-fxk', [['b', '기준율'], ['t', '받을 때']], P.moneyIn(s.fx).blank ? s.fxk : '', '고시환율 고르기')}</div>` : ''}${inp('up', '운임 마진', '%', '0')}${inp('clrR', '통관 수수료', '수출액의 %', '')}<div class="pq-o"><span>올림 단위 <small>US$</small></span>${seg('pr-step', [['0.01', '0.01'], ['0.05', '0.05'], ['0.1', '0.10']], s.step, '최종 단가 올림 단위')}</div><div class="pq-o"><span>국내 비용</span>${seg('pr-inc', [['0', '따로 더함'], ['1', '공급가에 포함']], s.inc ? '1' : '0', '국내 비용을 공급가격에 넣었는지')}</div></div><p class="pq-hm">국내 비용: 공급가격이 공장에서 내주는 값이면 <b>따로 더함</b>, 부산항까지의 비용이 이미 들어 있으면 <b>공급가에 포함</b>을 고르세요. ${s.inc ? '지금은 FOB가 공급가격 그대로이고, EXW는 국내 비용을 뺀 값입니다.' : '지금은 EXW가 공급가격 그대로이고, FOB부터 국내 비용을 더합니다.'}</p><div class="pq-es">${[['fx', '적용 환율'], ['up', '운임 마진'], ['clrR', '통관 수수료 %']].map(([k, l]) => prEr('po-' + k, s[k], l)).join('')}</div></form></section>
-      <div class="hg pq-2"><div class="hg-side"><section aria-labelledby="pq-co">${secH('pq-co', '비용', '<span class="sub">선적 한 건 전체 금액</span>')}<div class="pnl pad">${prCostHtml()}</div></section></div>
+    const chg = s.fxn && s.fxk === 't' && !s.fx.trim() ? `<div class="banner b-warn pq-ru" id="pr-fn" role="note"><b>환율 기본값이 ‘받을 때’로 바뀌었습니다</b><span>달러를 받아 원화로 바꿀 때의 환율입니다. 기준율보다 낮아 단가가 조금 올라갑니다.</span><button type="button" class="btn btn-sm" data-act="pr-fxk" data-k="b">기준율로 되돌리기</button><button type="button" class="btn btn-sm" data-act="pr-fxn">확인했습니다</button></div>` : '';
+    return `${old}${chg}<section id="pr-top" aria-labelledby="pq-t">${prTop()}</section><div class="pq-bar" id="pr-bar" aria-hidden="true">${prBarHtml()}</div>
+      <section aria-labelledby="pq-g">${secH('pq-g', '제품', '<span class="pq-ga"><button type="button" class="link" data-act="pr-load">적재 계산에서 카톤 수 가져오기</button><button type="button" class="link" data-act="pr-new">새로 시작</button></span>')}${prKeepHtml()}<form class="pnl pad" id="ex-pr" autocomplete="off"><ul class="cb">${s.rows.map((r) => prRowHtml(r, s.rows.length)).join('')}</ul><div class="cb-f"><button type="button" class="btn btn-sm" data-act="pr-add"${s.rows.length >= 20 ? ' disabled' : ''}>${icon('plus')}제품 추가</button></div>${s.rows.length > 1 ? `<div class="pq-mx"><span id="pr-mx-l">여러 제품의 운임과 비용</span>${seg('pr-mix', [['0', '제품마다 따로'], ['1', '한 컨테이너에 함께']], s.mix ? '1' : '0', '여러 제품의 운임과 비용')}<p>${s.mix ? '제품들을 한 번에 실어 보냅니다. 비용 표의 운임과 비용을 제품끼리 나눠 냅니다. LCL이면 같은 선적 한 건으로 봅니다.' : '제품마다 따로 보냅니다. 비용 표의 운임과 비용을 제품마다 모두 냅니다.'}</p></div>` : ''}
+        <div class="pq-w">${inp('fx', '적용 환율', '원/US$', prRate(s.fxk) ? won(prRate(s.fxk)) : '')}${rb ? `<div class="pq-o"><span id="pr-fxd">${prFxd()}</span>${seg('pr-fxk', [['b', '기준율'], ['t', '받을 때']], P.moneyIn(s.fx).blank ? s.fxk : '', '고시환율 고르기')}</div>` : ''}${inp('up', '해상운임 더하기', '%', '0')}${inp('clrR', '통관 수수료', '수출액의 %', '')}<div class="pq-o"><span>올림 단위 <small>US$</small></span>${seg('pr-step', [['0.01', '0.01'], ['0.05', '0.05'], ['0.1', '0.10']], s.step, '최종 단가 올림 단위')}</div><div class="pq-o"><span>국내 비용</span>${seg('pr-inc', [['0', '따로 더함'], ['1', '공급가에 포함']], s.inc ? '1' : '0', '국내 비용을 공급가격에 넣었는지')}</div></div><p class="pq-hm">국내 비용: 공급가격이 공장에서 내주는 값이면 <b>따로 더함</b>, 부산항까지의 비용이 이미 들어 있으면 <b>공급가에 포함</b>을 고르세요. ${s.inc ? '지금은 FOB가 공급가격 그대로이고, EXW는 국내 비용을 뺀 값입니다.' : '지금은 EXW가 공급가격 그대로이고, FOB부터 국내 비용을 더합니다.'}</p><p class="pq-hm">환율: <b>기준율</b>은 은행 환율의 기준값이고, <b>받을 때</b>는 달러 대금을 원화로 바꿀 때 받는 값입니다. 받을 때가 더 낮아, 그 값으로 셈하면 원화 비용이 달러로 조금 더 잡힙니다. <b>해상운임 더하기</b>는 해상운임에만 붙고, 제품 이익은 원가와 이익률에 넣습니다.</p><div class="pq-es">${[['fx', '적용 환율'], ['up', '해상운임 더하기'], ['clrR', '통관 수수료 %']].map(([k, l]) => prEr('po-' + k, s[k], l)).join('')}</div></form></section>
+      <div class="hg pq-2"><div class="hg-side"><section aria-labelledby="pq-co">${secH('pq-co', '비용', '<span class="sub">선적 한 건 전체 금액</span>')}<div class="pnl pad" id="pr-co">${prCostHtml()}</div></section></div>
       <div class="hg-side"><section aria-labelledby="pq-re">${secT('pq-re', '해상운임 참고', 'freight')}<div class="pnl pad" id="pr-ref">${prRef()}</div></section><section aria-labelledby="pq-mk">${secH('pq-mk', '단가 구성', '<span class="sub">고른 제품·방식</span>')}<div class="pnl pad" id="pr-mk">${prMake()}</div></section></div></div>
       <div id="pr-sum">${prSum()}</div><p class="sr" role="status" id="pr-st"></p>${exSrc([...(exMeta().fx ? [['fx', '한국수출입은행 환율', '영업일 11시쯤 바뀝니다', F]] : []), ['file', '한국해양진흥공사 KCCI', '매주 월요일 오후에 바뀝니다', K], ['file', FOS_A, '누를 때 받는 추정값']])}`;
   }
   // 글자를 치는 동안에는 칸을 두고 결과만 바꿉니다
   function prOut() {
     const s = prState(); if (!$('#pr-top')) return;
-    $('#pr-top').innerHTML = prTop(); $('#pr-mk').innerHTML = prMake(); $('#pr-sum').innerHTML = prSum();
-    s.rows.forEach((r) => { const el = document.getElementById(`pr-${r.id}-v`); if (el) el.textContent = prCtn(r); });
+    $('#pr-top').innerHTML = prTop(); $('#pr-bar').innerHTML = prBarHtml(); prWatch(); { const f = $('.pq-cx'); if (f) f.outerHTML = prCostFoot(); } $('#pr-mk').innerHTML = prMake(); $('#pr-sum').innerHTML = prSum();
+    s.rows.forEach((r) => { const el = document.getElementById(`pr-${r.id}-v`); if (el) el.textContent = prCtn(r); const u = document.getElementById(`pr-${r.id}-usd`), m = document.getElementById('pr-cm-' + r.id), c = document.getElementById('pr-ch-' + r.id); if (u) u.placeholder = prSay(r); if (m) m.innerHTML = prCostMsg(r); if (c) c.textContent = r.cost.trim() || r.mg.trim() ? '넣음' : '선택'; PR_K.forEach(([k, l]) => { const i = document.getElementById(`pr-${r.id}-${k}`), w = document.getElementById(`ew-pr-${r.id}-${k}`), h = prCostEr(r, k, l); if (i) { if (/pq-er"[^>]*>[^<]/.test(h)) i.setAttribute('aria-invalid', 'true'); else i.removeAttribute('aria-invalid'); } if (w && w.outerHTML !== h) w.outerHTML = h; }); });
     // 칸마다 까닭을 바꾸고, 처음 잘못된 칸은 화면 읽기 프로그램에도 알립니다
-    const all = s.rows.flatMap((r) => prCols().map(([k, l]) => [`pr-${r.id}-${k}`, r[k], l])).concat([['po-fx', s.fx, '적용 환율'], ['po-up', s.up, '운임 마진'], ['po-clrR', s.clrR, '통관 수수료 %']], PR_M.flatMap(([m]) => PR_C.map(([k]) => [`pc-${m}-${k}`, s.c[m][k], ''])));
-    all.forEach(([id, v, l]) => { const i = document.getElementById(id), w = document.getElementById('ew-' + id), h = prEr(id, v, l); if (i) { if (prWhy(id, v)) i.setAttribute('aria-invalid', 'true'); else i.removeAttribute('aria-invalid'); } if (w && w.outerHTML !== h) w.outerHTML = h; });
-    clearTimeout(s.sayT); s.sayT = setTimeout(() => { const st = $('#pr-st'), b = prState().rows.flatMap((r) => PR_M.flatMap(([m]) => prBads(r, m)))[0], t = b ? `${b[1]}: ${b[2]}. 단가를 셈하지 않습니다` : ''; if (st && st.textContent !== t) st.textContent = t; }, 700);
+    const all = s.rows.flatMap((r) => prCols().map(([k, l]) => [`pr-${r.id}-${k}`, r[k], l])).concat([['po-fx', s.fx, '적용 환율'], ['po-up', s.up, '해상운임 더하기'], ['po-clrR', s.clrR, '통관 수수료 %']], PR_M.flatMap(([m]) => PR_C.map(([k]) => [`pc-${m}-${k}`, s.c[m][k], ''])));
+    all.forEach(([id, v, l]) => { const i = document.getElementById(id), w = document.getElementById('ew-' + id), h = prEr(id, v, l); if (i) { if (prWhy(id, v) || prInt(id, v)) i.setAttribute('aria-invalid', 'true'); else i.removeAttribute('aria-invalid'); } if (w && w.outerHTML !== h) w.outerHTML = h; });
+    clearTimeout(s.sayT); s.sayT = setTimeout(() => { const st = $('#pr-st'), b = prState().rows.flatMap((r) => PR_M.flatMap(([m]) => prBads(r, m)))[0], t = b ? `${b[1]}: ${b[2]}. 단가를 셈하지 않습니다` : (() => { const q = prCalc(prPick(), prState().m), z = q && q.terms; return z ? `${PR_M.find(([m]) => m === prState().m)[1]} FOB ${z.fob.lack ? '없음' : usd2(z.fob.usd) + '달러'}, CIF ${z.cif.lack ? '없음' : usd2(z.cif.usd) + '달러'}` : ''; })(); if (st && st.textContent !== t) st.textContent = t; }, 700);
     PR_M.forEach(([m]) => { const i = document.getElementById(`pc-${m}-clr`), n = document.getElementById(`ps-${m}`); if (i) i.placeholder = prAuto(m); if (n) n.innerHTML = prSrcTag(m); });
   }
   document.addEventListener('input', (e) => {
     const t = e.target, d = t.dataset || {}, li = t.closest && t.closest('.cb-r[data-pr]'), s = li || d.pc || d.po ? prState() : null; if (!s) return;
-    if (li) { const r = s.rows.find((v) => String(v.id) === li.dataset.pr); if (!r || !d.k) return; r[d.k] = t.value; if (s.pick !== r.id) s.pick = r.id; } else if (d.pc) { s.c[d.m][d.pc] = t.value; if (d.pc === 'frt') s.src[d.m] = ''; } else s[d.po] = t.value;
+    if (li) { const r = s.rows.find((v) => String(v.id) === li.dataset.pr); if (!r || !d.k) return; r[d.k] = t.value; if (s.pick !== r.id) s.pick = r.id; } else if (d.pc) { s.c[d.m][d.pc] = t.value; if (d.pc === 'frt') { s.src[d.m] = ''; s.srcAt[d.m] = ''; s.frp[d.m] = s.port; } } else s[d.po] = t.value;
+    if (d.po === 'fx') { s.fxAt = t.value.trim() ? P.todayKST() : ''; const l = $('#pr-fxd'); if (l) l.textContent = prFxd(); }
     if (d.po === 'fx') $$('#ex-pr [data-act="pr-fxk"]').forEach((b) => b.setAttribute('aria-pressed', String(!t.value.trim() && b.dataset.k === s.fxk)));
     prSave(); prOut();
   });
-  document.addEventListener('change', (e) => { if (e.target.id !== 'pr-port') return; prState().port = e.target.value; prSave(); $('#pr-ref').innerHTML = prRef(); const i = $('#pr-port'); if (i) i.focus(); });
+  document.addEventListener('change', (e) => { if (e.target.id !== 'pr-port') return; const s = prState(), was = s.port; s.port = e.target.value; if (!was) PR_M.forEach(([m]) => { if (!s.frp[m]) s.frp[m] = s.port; }); prSave(); $('#pr-ref').innerHTML = prRef(); prOut(); const i = $('#pr-port'); if (i) i.focus(); });
   function prAct(k, d) {
     const s = prState(), x = exState(); let to = '';
     if (k === 'pr-est') { prEst(); return; }
     if (k === 'pr-csv') { prCsv(); return; }
+    if (k === 'pr-farok') { s.frp[s.m] = s.port; prSave(); prOut(); const b = $('#pr-top [data-act="pr-text"][data-k="cif"]'); if (b) b.focus(); return; }
+    if (k === 'pr-lossok') { x.prLs = prLossKey(prPick()); prOut(); const b = $('#pr-top [data-act="pr-text"]:not(:disabled)'); if (b) b.focus(); return; }
+    if (k === 'pr-text') { const t = prText(d.k); if (t) copy(t, `${PR_T.find(([v]) => v === d.k)[1]} 견적 문구를 복사했습니다${/Provisional/.test(t) ? '. 임시 단가라고 적혀 있습니다' : ''}`); return; }
+    // 되돌리기 알림은 하나만 띄웁니다. on 이 false 면 되돌릴 것이 없다는 뜻
+    const prUndo = (msg, fn, id, on) => { if (x.prT) x.prT.remove(); x.prT = toast(msg, false, on === false ? undefined : {label: '되돌리기', fn: () => { fn(); if (x.pr) prSave(); if ($('#pr-top')) { exDraw(); const el = document.getElementById(id); if (el) el.focus(); } }}); };
+    // 넣은 값 전체를 바꾸는 일(새로 시작·불러오기) 앞에 지금 값을 들고 있다가 되돌립니다
+    const swap = (v, msg) => { prSave(); const old = store.get('lkp-price'); store.set('lkp-price', v); x.pr = null; x.prOp = {}; prState(); prSave(); prUndo(msg, () => { store.set('lkp-price', old); x.pr = null; x.prOp = {}; }, 'pq-g'); exDraw(); const el = document.getElementById(`pr-${prState().rows[0].id}-n`); if (el) el.focus(); };
+    if (k === 'pr-new') { swap('', '새 견적을 시작합니다. 넣었던 값을 비웠습니다'); return; }
+    if (k === 'pr-qsave') { const l = prQs(), i = $('#pr-qn'), n = (i.value.trim() || prQname()).slice(0, 40), same = l.find((v) => v.n === n), before = store.get('lkp-quotes'); if (!same && l.length >= 30) { toast('견적은 30개까지 보관합니다. 안 쓰는 것을 지워 주세요', true); return; } prSave(); const it = {id: String(Date.now()), n, at: P.todayKST(), v: store.get('lkp-price')}; prQput([it].concat(l.filter((v) => v !== same))); if (!prQs().some((v) => v.id === it.id)) { store.set('lkp-quotes', before); toast('이 브라우저의 저장 공간이 모자라 보관하지 못했습니다', true); return; } i.value = ''; x.prQo = true; prUndo(same ? `‘${n}’을(를) 지금 값으로 바꿔 보관했습니다` : `‘${n}’(으)로 보관했습니다`, () => { store.set('lkp-quotes', before); }, 'pr-qn'); exDraw(); const el = $('#pr-qn'); if (el) el.focus(); return; }
+    if (k === 'pr-qload') { const v = prQs().find((q) => q.id === d.id); if (v) swap(v.v, `‘${v.n}’을(를) 불러왔습니다`); return; }
+    if (k === 'pr-qdel') { const l = prQs(), v = l.find((q) => q.id === d.id), before = store.get('lkp-quotes'); if (!v) return; prQput(l.filter((q) => q !== v)); x.prQo = true; prUndo(`‘${v.n}’을(를) 지웠습니다`, () => { store.set('lkp-quotes', before); }, 'pr-qn'); exDraw(); const el = $('#pr-ql summary') || $('#pr-qn'); if (el) el.focus(); return; }
+    if (k === 'pr-all') { s.all = !s.all; to = 'pr-all'; }
+    if (k === 'pr-same') { const put = []; PR_C.slice(1).forEach(([c]) => { const v = s.c[s.m][c]; if (v.trim()) PR_M.forEach(([m]) => { if (m !== s.m && !s.c[m][c].trim()) { s.c[m][c] = v; put.push([m, c, v]); } }); }); if (!put.length) return; prUndo(`다른 방식의 빈 칸 ${put.length}개에 같은 비용을 넣었습니다. 해상운임은 방식마다 달라 넣지 않았습니다`, () => { put.forEach(([m, c, v]) => { if (s.c[m][c] === v) s.c[m][c] = ''; }); }, 'pr-same'); to = 'pr-all'; }
+    if (k === 'pr-fxn') { s.fxn = false; prSave(); const b = $('#pr-fn'); if (b) b.remove(); const t = document.getElementById('pr-m-' + s.m); if (t) t.focus(); return; }
     if (k === 'pr-rule') { s.rule = 2; prSave(); const b = $('#pr-ru'); if (b) b.remove(); const t = document.getElementById('pr-m-' + s.m); if (t) t.focus(); return; }
     if (k === 'pr-go') { const el = document.getElementById(d.id); if (el) { el.scrollIntoView({block: 'center'}); el.focus({preventScroll: true}); el.select(); } return; }
     if (k === 'pr-fix') { const el = document.getElementById(d.id); if (el) { el.value = d.v; el.dispatchEvent(new Event('input', {bubbles: true})); el.focus(); } return; }
@@ -5529,17 +5648,18 @@
       const ks = prMiss(d.m), ml = PR_M.find(([m]) => m === d.m)[1], put = (v) => { ks.forEach((q) => { s.c[d.m][q] = v; }); prSave(); if ($('#pr-top')) exDraw(); }; if (!ks.length) return;
       put('0'); toast(`${ml}의 빈 국내 비용 ${ks.length}개에 0을 넣었습니다`, false, {label: '되돌리기', fn: () => { ks.forEach((q) => { if (s.c[d.m][q] === '0') s.c[d.m][q] = ''; }); prSave(); if ($('#pr-top')) exDraw(); }}); const b = document.getElementById('pr-m-' + d.m); if (b) b.focus(); return;
     }
-    if (k === 'pr-pick' || k === 'pr-m') { if (k === 'pr-m') s.m = d.k; else s.pick = Number(d.k); prSave(); prOut(); const b = document.getElementById(`${k}-${d.k}`); if (b) b.focus(); return; }
-    if (k === 'pr-fxk') { s.fxk = d.k; s.fx = ''; to = `pr-fxk-${d.k}`; }
+    if (k === 'pr-pick' || k === 'pr-m') { if (k === 'pr-m') s.m = d.k; else s.pick = Number(d.k); prSave(); if (k === 'pr-m' && !s.all) $('#pr-co').innerHTML = prCostHtml(); prOut(); const b = document.getElementById(`${k}-${d.k}`); if (b) b.focus(); return; }
+    if (k === 'pr-fxk') { const f = s.fx, a = s.fxAt, w = s.fxk; s.fxk = d.k; s.fx = ''; s.fxAt = ''; s.fxn = false; if (f.trim()) prUndo(`직접 넣은 환율 ${f.trim()}을 지우고 고시 환율을 씁니다`, () => { s.fx = f; s.fxAt = a; s.fxk = w; }, 'po-fx'); to = `pr-fxk-${d.k}`; }
     if (k === 'pr-step') { s.step = d.k; to = `pr-step-${d.k}`; }
     if (k === 'pr-inc') { s.inc = d.k === '1'; to = `pr-inc-${d.k}`; }
     if (k === 'pr-mix') { s.mix = d.k === '1'; to = `pr-mix-${d.k}`; }
     if (k === 'pr-add') { const r = prNew(s.seq++); s.rows.push(r); s.pick = r.id; to = `pr-${r.id}-n`; }
-    if (k === 'pr-del') { const i = s.rows.findIndex((r) => r.id === Number(d.id)); if (i < 0 || s.rows.length < 2) return; s.rows.splice(i, 1); s.pick = s.rows[Math.min(i, s.rows.length - 1)].id; to = `pr-${s.pick}-n`; }
+    if (k === 'pr-del') { const i = s.rows.findIndex((r) => r.id === Number(d.id)); if (i < 0 || s.rows.length < 2) return; const nm = prName(s.rows[i]), [r] = s.rows.splice(i, 1); s.pick = s.rows[Math.min(i, s.rows.length - 1)].id; to = `pr-${s.pick}-n`; prUndo(`${nm} 줄을 지웠습니다`, () => { s.rows.splice(i, 0, r); s.pick = r.id; }, `pr-${r.id}-n`); }
     if (k === 'pr-put') {
-      const p = PR_PORT.find((v) => v[0] === s.port), K = x.q.kcci && x.q.kcci.data, e = p && estAll()[p[0]];
-      if (d.w === 'kcci') { const r = K && p && K.rows.find((v) => v.k === p[3]); if (!r) return; s.c.c40.frt = fmt(r.v); s.src.c40 = 'KCCI'; } else if (e && e.at) [['c20', e.c20], ['c40', e.c40]].forEach(([m, v]) => { if (v) { s.c[m].frt = fmt(Math.round(v[1])); s.src[m] = 'Freightos'; } });
-      to = 'pc-c40-frt'; toast(d.w === 'kcci' ? '해상운임에 참고값을 넣었습니다. 견적을 받으면 바꿔 주세요' : 'Freightos 값에는 터미널 비용이 들어 있습니다. THC 칸과 겹치지 않는지 봐 주세요');
+      const p = PR_PORT.find((v) => v[0] === s.port), K = x.q.kcci && x.q.kcci.data, e = p && estAll()[p[0]], was = PR_M.map(([m]) => [m, s.c[m].frt, s.src[m], s.srcAt[m], s.frp[m]]);
+      if (d.w === 'kcci') { const r = K && p && K.rows.find((v) => v.k === p[3]); if (!r) return; s.c.c40.frt = fmt(r.v); s.src.c40 = 'KCCI'; s.srcAt.c40 = K.date; s.frp.c40 = s.port; } else if (e && e.at) [['c20', e.c20], ['c40', e.c40]].forEach(([m, v]) => { if (v) { s.c[m].frt = fmt(Math.round(v[1])); s.src[m] = 'Freightos'; s.srcAt[m] = P.todayKST(new Date(e.at)); s.frp[m] = s.port; } });
+      if (!s.all && s.m !== 'c40') s.m = 'c40';
+      to = 'pc-c40-frt'; prUndo(d.w === 'kcci' ? '해상운임에 참고값을 넣었습니다. 견적을 받으면 바꿔 주세요' : 'Freightos 값에는 터미널 비용이 들어 있습니다. THC 칸과 겹치지 않는지 봐 주세요', () => { was.forEach(([m, f, w, a, o]) => { s.c[m].frt = f; s.src[m] = w; s.srcAt[m] = a; s.frp[m] = o; }); }, 'pc-c40-frt', was.some((v) => v[1].trim()));
     }
     if (k === 'pr-load') {
       const c = cbState(), p = cbPlan(), ok = c.rows.filter((r) => p.cts[0].each[r.id] !== undefined); if (!ok.length) { toast('적재 계산에 크기를 넣은 박스가 없습니다', true); return; }
@@ -5550,8 +5670,8 @@
   }
   function prCsv() {
     const s = prState(), list = prAll(), off = prOff(), gap = P.fxGap(prN(s.fx), prRate(s.fxk)); if (!list.length) return;
-    const head = ['제품', '운송 방식', '카톤', '팩', '적용 환율', '공급가격(US$/팩)'].concat(PR_T.map(([, l]) => `${l}(US$/팩)`), PR_T.map(([, l]) => `${l} 올림 전`), PR_T.map(([, l]) => `${l}(US$/카톤)`), PR_C.map(([k, l]) => `${l}(원)`), ['해상운임 근거', '국내 비용', '여러 제품', '카톤 부피(㎥)', '확인할 점']);
-    exDown([head].concat(list.map(({r, m, l, q}) => [prName(r), l, q.packs / Math.floor(prN(r.per)), q.packs, prFx(), prN(r.usd)].concat(PR_T.map(([k]) => (q.terms[k].lack ? '' : q.terms[k].usd)), PR_T.map(([k]) => (q.terms[k].lack ? '' : q.terms[k].raw.toFixed(4))), PR_T.map(([k]) => (q.terms[k].lack ? '' : q.terms[k].ctn.toFixed(2))), PR_C.map(([k]) => Math.round(q.won[k])), [q.won.frt ? (s.src[m] ? s.src[m] + ' 참고값' + (s.src[m] === 'Freightos' ? ' (www.freightos.com)' : '') : '직접 입력') : '', s.inc ? '공급가에 포함(EXW에서 뺌)' : '따로 더함(FOB부터 더함)', q.mix ? `한 컨테이너에 함께: 운임·국내 비용은 ${prMixTx(q)} 비율 ${prPct(q.mix.w)} / 보험${q.clrAuto ? '·통관 수수료는' : '은'} 금액 비율 ${prPct(q.mix.v)}` : '제품마다 따로', prN(r.m3) || '', [PR_T.some(([k]) => prLess(k, prMiss(m)) && !q.terms[k].lack) ? `빈 국내 비용: ${prMiss(m).map((k) => PR_CN[k]).join(' ')}` : '', gap ? `고시 환율과 차이: ${gap}` : ''].filter(Boolean).join(' / ')]))), `export-price-${P.todayKST ? P.todayKST() : 'today'}.csv`);
+    const head = ['제품', '운송 방식', '카톤', '팩', '적용 환율', '환율 날짜', '원가(원/팩)', '이익률(파는 값의 %)', '공급가격(US$/팩)', '공급가격 근거'].concat(PR_T.map(([, l]) => `${l}(US$/팩)`), PR_T.map(([, l]) => `${l} 올림 전`), PR_T.map(([, l]) => `${l}(US$/카톤)`), PR_C.map(([k, l]) => `${l}(원)`), ['해상운임 근거', '국내 비용', '여러 제품', '카톤 부피(㎥)', '확인할 점']);
+    exDown([head].concat(list.map(({r, m, l, q}) => [prName(r), l, q.packs / Math.floor(prN(r.per)), q.packs, prFx(), s.fx.trim() ? `직접 넣음 ${s.fxAt}`.trim() : `${((exState().q.fx || {}).data || {}).date || ''} 고시 ${s.fxk === 't' ? '받을 때' : '기준율'}`, P.moneyIn(r.cost).n || '', P.moneyIn(r.cost).n ? Math.round(P.marginOf(prSup(r).n, prFx(), P.moneyIn(r.cost).n) * 100) / 100 : '', Math.round(prSup(r).n * 1e4) / 1e4, prSup(r).own ? '직접 넣음' : '원가와 이익률로 셈함'].concat(PR_T.map(([k]) => (q.terms[k].lack ? '' : q.terms[k].usd)), PR_T.map(([k]) => (q.terms[k].lack ? '' : q.terms[k].raw.toFixed(4))), PR_T.map(([k]) => (q.terms[k].lack ? '' : q.terms[k].ctn.toFixed(2))), PR_C.map(([k]) => Math.round(q.won[k])), [q.won.frt ? (s.src[m] ? s.src[m] + ' 참고값' + (s.src[m] === 'Freightos' ? ' (www.freightos.com)' : '') + (s.srcAt[m] ? ' ' + s.srcAt[m] : '') : '직접 입력') : '', s.inc ? '공급가에 포함(EXW에서 뺌)' : '따로 더함(FOB부터 더함)', q.mix ? `한 컨테이너에 함께: 운임·국내 비용은 ${prMixTx(q)} 비율 ${prPct(q.mix.w)} / 보험${q.clrAuto ? '·통관 수수료는' : '은'} 금액 비율 ${prPct(q.mix.v)}` : '제품마다 따로', prN(r.m3) || '', [PR_T.some(([k]) => prLess(k, prMiss(m)) && !q.terms[k].lack) ? `빈 국내 비용: ${prMiss(m).map((k) => PR_CN[k]).join(' ')}` : '', gap ? `고시 환율과 차이: ${gap}` : '', prFar(m) && q.won.frt ? `도착항과 다른 운임: ${prFar(m)}` : '', prLoss(r) ? '원가보다 낮은 공급가격' : ''].filter(Boolean).join(' / ')]))), `export-price-${P.todayKST ? P.todayKST() : 'today'}.csv`);
     toast(`단가표를 CSV로 내보냈습니다${off.length ? `. 잘못 넣은 칸이 있는 ${fmt(off.length)}줄은 뺐습니다` : ''}`);
   }
 
@@ -5581,7 +5701,7 @@
   const rtWhy = (k) => { const v = rtRaw(k), p = P.moneyIn(v); return p.bad ? PR_BAD[p.bad] : p.blank ? '' : (k === 'rm' || k === 'im') && p.n >= 100 ? '100보다 작아야 합니다' : (k === 'fx' || k === 'kg' || k === 'p') && !p.n ? '0보다 커야 합니다' : ''; };
   const rtGov = (c) => { const d = exState().q.fx && exState().q.fx.data, r = (k) => { const v = d && d.rows.find((q) => q.c === k); return v ? v.b / (v.per || 1) : 0; }; return r('USD') && r(c) ? r(c) / r('USD') : 0; };
   // 수출 단가 설정에서 고른 제품·방식의 팩당 값: 운임·보험(= CIF - FOB), 국내 비용(= FOB - EXW), FOB. ‘따로 더함’이면 FOB 에 국내 비용이 들어 있어 공급가격과 다릅니다
-  function rtLink() { const r = prPick(), m = prState().m, q = prCalc(r, m), ml = PR_M.find(([k]) => k === m)[1]; if (!q) return null; const t = q.terms; return {name: prName(r), ml, usd: t.fob.raw, fi: t.cif.lack ? null : t.cif.raw - t.fob.raw, home: prMiss(m).length || t.exw.lack ? null : t.fob.raw - t.exw.raw, miss: prLess('fob', prMiss(m))}; }
+  function rtLink() { const r = prPick(), m = prState().m, q = prCalc(r, m), ml = PR_M.find(([k]) => k === m)[1]; if (!q) return null; const t = q.terms; return {name: prName(r), ml, usd: t.fob.usd, est: prState().src[m] ? `${prState().src[m]} 참고 운임${prState().srcAt[m] ? ' ' + mdT(prState().srcAt[m]) : ''}` : '', far: t.cif.lack ? '' : prFar(m), fi: t.cif.lack ? null : t.cif.raw - t.fob.raw, home: prMiss(m).length || t.exw.lack ? null : t.fob.raw - t.exw.raw, miss: prLess('fob', prMiss(m))}; }
   const rtKey = () => { const s = rtState(); return [s.mk, s.hs, s.day, s.mk === 'NL' ? s.st + s.sg : ''].join(':'); };
   const rtGot = () => (exState().rtq || {})[rtKey()] || null;
   async function rtLoad(force) {
@@ -5603,26 +5723,30 @@
     const pre = run(d.pre), mfn = run(d.mfn), use = P.rateUse(!!pre, !!mfn, d.flour, s.w);
     return {s, m, d, o, link, bads, miss, pre, mfn, use, r: use === 'pre' ? pre : use ? mfn : null, duty: use === 'pre' ? d.pre : use ? d.mfn : null};
   }
+  // 목표 FOB·CIF 는 넘으면 안 되는 값이라 센트 아래를 버립니다(2.008 → 2.00)
+  const rtDn = (n) => Math.floor(n * 100 + 1e-6) / 100;
   function rtTop() {
     const q = rtCalc(), {m, r, d, o, link, duty} = q, dash = '<span class="muted">—</span>', us = (v) => `<small class="cur">US$</small>${usd2(v)}`, why = q.bads.length ? '잘못 넣은 칸을 고치면 나옵니다' : q.miss.length ? '넣을 칸: ' + q.miss.map((k) => RT_N[k]).join(', ') : d.wait ? '세율을 받는 중입니다' : '기본세율을 넣어 주세요', ok = r && !r.minus;
-    const up = ok && link ? P.retailUp(link.usd, Object.assign({duty}, o)) : null, gap = ok && link ? link.usd - r.usd.fob : 0, nm = q.use === 'pre' ? '협정세율' : '기본세율';
+    const up = ok && link ? P.retailUp(link.usd, Object.assign({duty}, o)) : null, gap = ok && link ? link.usd - rtDn(r.usd.fob) : 0, nm = q.use === 'pre' ? '협정세율' : '기본세율', noLoc = P.moneyIn(rtRaw('cc')).blank && P.moneyIn(rtRaw('il')).blank, estFi = ok && link && link.est && P.moneyIn(rtRaw('fi')).blank, farFi = ok && link && link.far && P.moneyIn(rtRaw('fi')).blank ? link.far : '', tmp = ok && (noLoc || estFi || farFi || (link && link.miss));
     const nt = [q.bads.length ? `<li class="bad"><b>고칠 칸 ${q.bads.length}개</b><span>${q.bads.map(([k, w]) => `<button type="button" class="link" data-act="rt-go" data-k="${k}">${RT_N[k]}</button> ${w}`).join('<br>')}</span></li>` : '',
       d.err ? `<li><b>세율 확인 필요</b><span>${d.err}. 다시 받거나 기본세율을 직접 넣어 주세요.</span><button type="button" class="btn btn-sm" data-act="rt-again">다시 받기</button></li>` : '',
       d.raw ? `<li><b>세율 확인 필요</b><span>이 품목의 세율은 ‘${esc(d.raw)}’라서 저절로 셈하지 않습니다. 기본세율을 직접 넣어 주세요.</span></li>` : '',
       r && r.minus ? '<li class="bad"><b>목표 FOB가 0 이하</b><span>마진과 비용의 합이 소비자가보다 큽니다. 소비자가와 마진을 확인해 주세요.</span></li>' : '',
-      q.pre && q.mfn && d.flour && q.s.w === 'q' ? `<li><b>기본세율로 셈함</b><span>밀가루의 밀이 역내산이면 협정세율 ${P.dutyKo(d.pre)}로 셈해 목표 FOB가 US$${usd2(q.pre.usd.fob)}로 올라갑니다. 아래 ‘밀가루의 밀’을 골라 주세요.</span></li>` : '',
-      ok && P.moneyIn(rtRaw('cc')).blank && P.moneyIn(rtRaw('il')).blank ? '<li><b>현지 비용 빠짐</b><span>통관비와 현지 운송비가 비어 있어 0으로 셈했습니다. 실제 목표 FOB는 이보다 낮습니다.</span></li>' : '',
+      q.pre && q.mfn && d.flour && q.s.w === 'q' ? `<li><b>기본세율로 셈함</b><span>밀가루의 밀이 역내산이면 협정세율 ${P.dutyKo(d.pre)}로 셈해 목표 FOB가 US$${usd2(rtDn(q.pre.usd.fob))}로 올라갑니다. 아래 ‘밀가루의 밀’을 골라 주세요.</span></li>` : '',
+      farFi ? `<li><b>도착항과 다른 운임</b><span>${farFi} 수출 단가 설정에서 해상운임을 확인해 주세요.</span></li>` : '',
+      estFi ? `<li><b>참고 운임으로 셈함</b><span>운임·보험을 수출 단가 설정의 ${esc(link.est)}에서 가져왔습니다. 포워더 견적을 받으면 다시 확인해 주세요.</span></li>` : '',
+      ok && noLoc ? '<li><b>현지 비용 빠짐</b><span>통관비와 현지 운송비가 비어 있어 0으로 셈했습니다. 실제 목표 FOB는 이보다 낮습니다.</span></li>' : '',
       ok && link && link.miss ? '<li><b>국내 비용 빠짐</b><span>수출 단가 설정의 국내 비용에 빈칸이 있어 내 FOB가 실제보다 낮을 수 있습니다.</span></li>' : ''].filter(Boolean).join('');
     return `<div class="pq-h"><h2 id="rt-t">${m.ko} 목표 단가 <span class="sub">US$/팩</span></h2>${ok ? `<span class="sub">${nm} ${P.dutyKo(duty)} 기준</span>` : ''}</div>
       ${scHtml('목표 단가', [
-        {l: '<span class="pq-k">목표 FOB<small>본선 인도</small></span>', v: ok ? us(r.usd.fob) : dash, f: ok ? '내 FOB가 이 값 이하라야 소비자가를 맞춤' : why},
-        {l: '<span class="pq-k">목표 CIF<small>운임·보험 포함</small></span>', v: ok ? us(r.usd.cif) : dash, f: ok ? `${m.cur} ${usd2(r.cif)}` : '—'},
-        {l: '<span class="pq-k">내 FOB와 차이</span>', badge: ok && link ? `<span class="tb ${gap > 0.005 ? 'down' : 'up'}">${gap > 0.005 ? '초과' : '여유'}</span>` : '', v: ok && link ? us(Math.abs(gap)) : dash, f: link ? `${esc(link.name)} FOB US$${usd2(link.usd)}` : '수출 단가 설정에 공급가격을 넣어 주세요'},
+        {l: '<span class="pq-k">목표 FOB<small>본선 인도</small></span>', v: ok ? us(rtDn(r.usd.fob)) : dash, f: ok ? '내 FOB가 이 값 이하라야 소비자가를 맞춤' : why},
+        {l: '<span class="pq-k">목표 CIF<small>운임·보험 포함</small></span>', v: ok ? us(rtDn(r.usd.cif)) : dash, f: ok ? `${m.cur} ${usd2(r.cif)}` : '—'},
+        {l: '<span class="pq-k">내 FOB와 차이</span>', badge: ok && link ? `<span class="tb ${tmp ? 'pq-w1' : gap > 0.005 ? 'down' : 'up'}">${tmp ? '임시 ' : ''}${gap > 0.005 ? '초과' : '여유'}</span>` : '', v: ok && link ? us(Math.abs(gap)) : dash, f: link ? `${esc(link.name)} FOB US$${usd2(link.usd)}` : '수출 단가 설정에 공급가격을 넣어 주세요'},
         {l: '<span class="pq-k">내 FOB로 팔 때 소비자가</span>', v: up ? `<small class="cur">${m.cur}</small>${usd2(up)}` : dash, f: up ? `목표 소비자가 ${m.cur} ${usd2(o.p)}` : '—'}])}${nt ? `<ul class="pq-nt">${nt}</ul>` : ''}`;
   }
   function rtSteps() {
     const {m, pre, mfn, d, o, use} = rtCalc(), cs = [pre && ['협정세율', d.pre, pre, 'pre'], mfn && ['기본세율', d.mfn, mfn, 'mfn']].filter(Boolean); if (!cs.length) return '<p class="nil">소비자가와 마진을 넣으면 단계별 금액이 나옵니다.</p>';
-    const row = (l, sub, f, st, us) => `<tr${st ? ' class="rt-s"' : ''}><th scope="row">${l}${sub ? `<small>${sub}</small>` : ''}</th>${cs.map((c) => `<td class="num${c[3] === use ? ' on' : ''}">${st || f(c[2]) < 0.005 ? '' : '−'}${usd2(f(c[2]))}${us ? `<small>US$${usd2(us(c[2]))}</small>` : ''}</td>`).join('')}</tr>`;
+    const row = (l, sub, f, st, us) => `<tr${st ? ' class="rt-s"' : ''}><th scope="row">${l}${sub ? `<small>${sub}</small>` : ''}</th>${cs.map((c) => `<td class="num${c[3] === use ? ' on' : ''}">${st || f(c[2]) < 0.005 ? '' : '−'}${usd2(f(c[2]))}${us ? `<small>US$${usd2(rtDn(us(c[2])))}</small>` : ''}</td>`).join('')}</tr>`;
     const duty = () => row('관세', m.base === 'fob' ? 'FOB에 매김' : 'CIF에 매김', (r) => r.duty), fob = m.base === 'fob';
     return `<table class="dtb rt-tb"><caption class="sr">${m.ko} 소비자가에서 FOB까지 단계별 금액</caption><thead><tr><th scope="col">${m.cur}/팩</th>${cs.map((c) => `<th scope="col" class="num">${c[0]}<small>${P.dutyKo(c[1])}</small></th>`).join('')}</tr></thead><tbody>
       ${row('소비자가', '세금 포함', () => o.p, 1)}${row('세금', `${m.tax} ${o.vat}%`, (r) => r.tax)}${row('소매점 마진', `${o.rm}%`, (r) => r.rm)}${row('수입사 판매가', '소매점이 사는 값', (r) => r.sell, 1)}${row('수입사 마진', `${o.im}%`, (r) => r.im)}${row('통관비·현지 운송비', '', (r) => r.loc)}${duty()}${row('CIF', '도착항까지', (r) => r.cif, 1, (r) => r.usd.cif)}${row('운임·보험', fob ? '관세 대상 아님' : '', (r) => r.fi)}${row('FOB', '부산항 배에 싣는 데까지', (r) => r.fob, 1, (r) => r.usd.fob)}</tbody></table>`;
@@ -5643,7 +5767,7 @@
       <section aria-labelledby="rt-g">${secT('rt-g', '조건', 'retail')}<div class="pnl pad" id="ex-rt"><div class="rt-c"><div class="pq-o"><span>나라</span>${seg('rt-mk', Object.entries(P.RT_MK).map(([k, v]) => [k, v.ko]), s.mk, '나라')}</div><div class="pq-o"><span>품목 코드</span>${seg('rt-hs', P.RT_HS.map(([c, l, n]) => [c, `${l} ${n}`]), s.hs, '품목 코드')}</div><label class="pq-o"><span>도착 예정일</span><input type="date" id="rt-day" class="hm-in" min="${rtDay(0)}" value="${esc(s.day)}"></label></div>
         <div class="rt-f">${inp('p', `${m.cur}/팩, 세금 포함`)}${inp('vat', '%')}${inp('rm', '판매가의 %')}${inp('im', '판매가의 %')}${inp('cc', `${m.cur}/팩`)}${inp('il', `${m.cur}/팩`)}${inp('fi', 'US$/팩')}${inp('fx', `US$/${m.cur}`)}${inp('mfn', '%, 비우면 자동')}${inp('kg', 'kg/팩')}</div>
         ${s.mk === 'AU' ? '' : `<div class="rt-c rt-c2"><div class="pq-o"><span>밀가루의 밀</span>${seg('rt-w', [['q', '모름'], ['i', '수입 밀'], ['k', '역내산']], s.w, '밀가루의 밀')}</div>${s.mk === 'NL' ? `<label class="pq-o"><span>전분·포도당 <small>EU 농산물 가산세</small></span><select id="rt-st" class="hm-in">${RT_ST.map(([k, l]) => `<option value="${k}"${k === s.st ? ' selected' : ''}>${l}</option>`).join('')}</select></label><div class="pq-o"><span>설탕</span>${seg('rt-sg', [['0', '5% 미만'], ['5', '5~30%']], s.sg, '설탕 함량')}</div>` : ''}</div>`}
-        <div class="pq-es" id="rt-er">${rtEr()}</div><p class="sub rt-n">${link && link.fi != null ? `운임·보험을 비우면 수출 단가 설정의 ${esc(link.name)} ${link.ml} 값을 씁니다.` : '<a class="link" href="#/export/quote/price">수출 단가 설정</a>에 운임과 보험료를 넣어 두면 운임·보험이 저절로 채워집니다.'}</p></div></section>
+        <div class="pq-es" id="rt-er">${rtEr()}</div><p class="sub rt-n">${link && link.fi != null ? `운임·보험을 비우면 수출 단가 설정의 ${esc(link.name)} ${link.ml} 값을 씁니다${link.est ? ` (${esc(link.est)})` : ''}.` : '<a class="link" href="#/export/quote/price">수출 단가 설정</a>에 운임과 보험료를 넣어 두면 운임·보험이 저절로 채워집니다.'}</p></div></section>
       <div class="hg pq-2"><div class="hg-side"><section aria-labelledby="rt-sh">${secH('rt-sh', '소비자가에서 FOB까지')}<div class="pnl pad" id="rt-tb">${rtSteps()}</div></section></div>
       <div class="hg-side"><section aria-labelledby="rt-rh">${secH('rt-rh', '관세와 원산지')}<div class="pnl pad" id="rt-ru">${rtRule()}</div></section>
         <section aria-labelledby="rt-xh">${secH('rt-xh', 'Austrade 엑셀')}<div class="pnl pad"><p class="rt-p">호주 무역투자진흥청의 역산 엑셀을 공식 주소에서 받아 지금 값을 채웁니다. 틀린 수식 한 곳과 FOB 이름을 바로잡습니다.</p><div class="cb-f"><button type="button" class="btn btn-sm" id="rt-xl" data-act="rt-xl">${icon('download')}값을 채운 엑셀 받기</button>${HA(RT_PG, '공식 안내')}</div></div></section></div></div>
@@ -5653,7 +5777,7 @@
   function rtOut() {
     if (!$('#rt-top')) return; const ph = rtPh(), top = rtTop(); if ($('#rt-top').innerHTML !== top) $('#rt-top').innerHTML = top; $('#rt-tb').innerHTML = rtSteps(); const op = $('#rt-ru details') && $('#rt-ru details').open; $('#rt-ru').innerHTML = rtRule(); if (op && $('#rt-ru details')) $('#rt-ru details').open = true; $('#rt-er').innerHTML = rtEr();
     [...RT_BY, ...RT_ALL].forEach((k) => { const i = document.getElementById('rt-' + k); if (!i) return; if (ph[k] != null) i.placeholder = ph[k]; if (rtWhy(k)) i.setAttribute('aria-invalid', 'true'); else i.removeAttribute('aria-invalid'); });
-    const x = exState(); clearTimeout(x.rtSay); x.rtSay = setTimeout(() => { const q = rtCalc(), el = $('#rt-st-s'), t = q.r && !q.r.minus ? `목표 FOB ${usd2(q.r.usd.fob)}달러` : ''; if (el && el.textContent !== t) el.textContent = t; }, 900);
+    const x = exState(); clearTimeout(x.rtSay); x.rtSay = setTimeout(() => { const q = rtCalc(), el = $('#rt-st-s'), t = q.r && !q.r.minus ? `목표 FOB ${usd2(rtDn(q.r.usd.fob))}달러` : ''; if (el && el.textContent !== t) el.textContent = t; }, 900);
   }
   document.addEventListener('input', (e) => { const k = (e.target.dataset || {}).rt; if (!k) return; const s = rtState(); if (RT_ALL.includes(k)) s[k] = e.target.value; else s.by[s.mk][k] = e.target.value; rtSave(); rtOut(); });
   document.addEventListener('change', (e) => { const id = e.target.id; if (id !== 'rt-day' && id !== 'rt-st') return; const s = rtState(), v = e.target.value; if (id === 'rt-day') { if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || v < rtDay(0)) { e.target.value = s.day; return; } s.day = v; } else s.st = v; rtSave(); rtOut(); rtLoad(); });
@@ -5738,7 +5862,7 @@
         ['든 비용', '해상운임, 유류·통화 할증료', '운임, 할증료, 터미널 비용'],
         ['빠진 비용', 'THC·서류비 같은 항만 비용', '관세·부가세'],
         ['쓸 때', '시세가 오르내리는 흐름을 볼 때', '항구마다 다른 금액을 어림할 때']])}</section>
-        <section><h3>단가에 들어가는 방법</h3><p class="hp-f">팩당 해상운임 = 해상운임 × (1 + 운임 마진) ÷ 전체 팩 수</p>${q && q.mix ? '<p>한 컨테이너에 함께 실으면 해상운임에 이 제품의 몫(%)을 곱한 뒤, 이 제품의 팩 수로 나눕니다.</p>' : ''}${q && v ? `<p class="hp-e">지금 값(${ml}): US$${usd2(v)} × ${(1 + up / 100).toLocaleString('en-US')}${q.mix ? ` × ${prPct(q.mix.w)}` : ''} ÷ ${fmt(q.packs)}팩 = <b>US$${usd2(q.won.frt / prFx() / q.packs, 4)}</b></p>` : ''}<p>CFR에는 이 금액이, CIF에는 여기에 적하보험료까지 더해집니다. EXW와 FOB에는 들어가지 않습니다.</p></section>
+        <section><h3>단가에 들어가는 방법</h3><p class="hp-f">팩당 해상운임 = 해상운임 × (1 + 해상운임 더하기) ÷ 전체 팩 수</p>${q && q.mix ? '<p>한 컨테이너에 함께 실으면 해상운임에 이 제품의 몫(%)을 곱한 뒤, 이 제품의 팩 수로 나눕니다.</p>' : ''}${q && v ? `<p class="hp-e">지금 값(${ml}): US$${usd2(v)} × ${(1 + up / 100).toLocaleString('en-US')}${q.mix ? ` × ${prPct(q.mix.w)}` : ''} ÷ ${fmt(q.packs)}팩 = <b>US$${usd2(q.won.frt / prFx() / q.packs, 4)}</b></p>` : ''}<p>CFR에는 이 금액이, CIF에는 여기에 적하보험료까지 더해집니다. EXW와 FOB에는 들어가지 않습니다.</p></section>
         <section><h3>쓰기 전에</h3><ul class="hp-u"><li>Freightos 값에는 터미널 비용이 들어 있습니다. 비용의 THC 칸도 채우면 두 번 더해질 수 있습니다.</li><li>두 값 모두 참고용입니다. 바이어에게 보낼 단가는 포워더 견적으로 바꿔 주세요.</li><li>Freightos는 짧은 시간에 많이 요청하면 하루쯤 답하지 않습니다. 그동안은 KCCI나 포워더 견적을 쓰세요.</li></ul></section>
         <section><h3>자료 출처</h3><ul class="hp-u"><li>${HA('https://www.kobc.or.kr/ebz/shippinginfo/timeseries/gridList.do?mId=0304000000', '한국해양진흥공사 KCCI')} · ${HA(KC_STD, '산출 기준(PDF)')}</li><li>${HA('https://www.freightos.com', 'Freightos')} www.freightos.com · ${HA('https://www.freightos.com/freight-resources/freight-rate-free-calculator/', '운임 계산기 안내')} · ${HA('https://www.freightos.com/freightos-master-services-agreement/', '이용 약관')}<small>저작권은 Freightos Ltd에 있고, 약관에 따라 출처와 링크를 함께 적습니다. 베타 자료라 보증이 없습니다.</small></li></ul></section>`];
     },
@@ -5785,10 +5909,11 @@
     const x = exState(), k = x.dc === 'pl' ? 'pl' : 'ci', d = DC[k], br = (s) => esc(s).replace(/\n/g, '<br>'), no = (n) => `<i class="dq-n">${n}</i>`;
     // 예시의 번호를 누르면 그 자리에 설명이 열립니다(휴대폰에서는 칸별 작성법이 한참 아래에 있음)
     const on = (n) => String(x.dn || '') === String(n), nb = (n, l) => `<button type="button" class="dq-n" id="ex-dn-${n}" data-act="ex-dn" data-n="${n}" aria-expanded="${on(n)}" aria-label="${n}번 ${l} 설명">${n}</button>`, tip = (n) => `<span class="dq-in" lang="ko"><b>${d.tip[n - 1][0]}</b> ${d.tip[n - 1][1]}</span>`;
-    const cell = ([n, l, v]) => `<div data-n="${n}"><dt>${nb(n, l)}${l}</dt><dd>${br(v)}${on(n) ? tip(n) : ''}</dd></div>`;
-    const paper = `<div class="pnl dq-p" lang="en"><p class="dq-t"><b>${d.en}</b><span lang="ko">가상 예시 · 번호를 누르면 설명</span></p><dl class="dq-g">${d.head.map(cell).join('')}</dl><table class="dq-l"><thead><tr>${d.cols.map(([n, l]) => `<th scope="col" data-n="${n}">${nb(n, l)}${l}</th>`).join('')}</tr>${d.cols.filter(([n]) => on(n)).map(([n]) => `<tr class="dq-tr"><td colspan="${d.cols.length}">${tip(n)}</td></tr>`).join('')}</thead><tbody><tr>${d.row.map((v, i) => `<td data-n="${d.cols[i][0]}">${br(v)}</td>`).join('')}</tr></tbody><tfoot><tr>${d.total.map((v) => `<td>${v}</td>`).join('')}</tr></tfoot></table><dl class="dq-g dq-e">${d.foot.map(cell).join('')}</dl></div>`;
+    const EQ = {ci: [1, 2, 3, 6, 8, 9, 10], pl: [1, 2, 3, 4, 5, 6, 7]}[k], eq = (n) => (EQ.includes(n) ? '<i class="dq-eq" lang="ko" title="두 서류가 똑같아야 하는 칸">같게<span class="sr">, 두 서류가 똑같아야 하는 칸</span></i>' : '');
+    const cell = ([n, l, v]) => `<div data-n="${n}"><dt>${nb(n, l)}${l}${eq(n)}</dt><dd>${br(v)}${on(n) ? tip(n) : ''}</dd></div>`;
+    const paper = `<div class="pnl dq-p" lang="en"><p class="dq-t"><b>${d.en}</b><span lang="ko">가상 예시 · 번호를 누르면 설명</span></p><dl class="dq-g">${d.head.map(cell).join('')}</dl><table class="dq-l"><thead><tr>${d.cols.map(([n, l]) => `<th scope="col" data-n="${n}">${nb(n, l)}${l}${eq(n)}</th>`).join('')}</tr>${d.cols.filter(([n]) => on(n)).map(([n]) => `<tr class="dq-tr"><td colspan="${d.cols.length}">${tip(n)}</td></tr>`).join('')}</thead><tbody><tr>${d.row.map((v, i) => `<td data-n="${d.cols[i][0]}">${br(v)}</td>`).join('')}</tr></tbody><tfoot><tr>${d.total.map((v) => `<td>${v}</td>`).join('')}</tr></tfoot></table><dl class="dq-g dq-e">${d.foot.map(cell).join('')}</dl></div>`;
     const tips = `<ol class="pnl dq-o">${d.tip.map(([t, s], i) => `<li data-n="${i + 1}">${no(i + 1)}<div><b>${t}</b><p>${s}${k === 'pl' && t === '부피' ? ' <a class="link" href="#/export/quote/calc">적재 계산에서 구하기</a>' : ''}</p></div></li>`).join('')}</ol>`;
-    return `<div class="dq-w"><div class="hg-side"><section aria-labelledby="dq-h">${secH('dq-h', d.l, `<div class="seg2" role="group" aria-label="서류 고르기">${['ci', 'pl'].map((v) => `<button type="button" id="ex-dc-${v}" data-act="ex-dc" data-k="${v}" aria-pressed="${v === k}">${DC[v].l}</button>`).join('')}</div>`)}${paper}</section><section aria-labelledby="dq-c">${secH('dq-c', '보내기 전 확인')}<div class="pnl pad"><ul class="dq-k"><li><b>두 서류가 같은 칸</b>송장 번호, 수출자·수하인, 배와 항구, 화인, 품명, 수량</li><li><b>미국으로 보낼 때</b>원산지는 꼭 적고, CIF면 운임과 보험료를 금액으로 나눠 적습니다</li><li><b>신용장 거래</b>품명·금액·날짜를 신용장 글자와 똑같이 맞춥니다</li></ul></div></section><section aria-labelledby="dq-x">${secH('dq-x', '같이 준비하는 서류')}<div class="pnl pad"><table class="dtb dq-d"><caption class="sr">그 밖의 수출 서류</caption><thead><tr><th scope="col">서류</th><th scope="col">필요할 때</th><th scope="col">받는 곳</th></tr></thead><tbody>${DC_OTHER.map(([a, b, c, u]) => `<tr><th scope="row">${a}</th><td>${b}</td><td>${u ? dcOut(u, c) : c}</td></tr>`).join('')}</tbody></table></div></section></div>
+    return `<div class="dq-w"><div class="hg-side"><section aria-labelledby="dq-h">${secH('dq-h', d.l, `<div class="seg2" role="group" aria-label="서류 고르기">${['ci', 'pl'].map((v) => `<button type="button" id="ex-dc-${v}" data-act="ex-dc" data-k="${v}" aria-pressed="${v === k}">${DC[v].l}</button>`).join('')}</div>`)}${paper}</section><section aria-labelledby="dq-c">${secH('dq-c', '보내기 전 확인')}<div class="pnl pad"><ul class="dq-k"><li><b>두 서류가 같은 칸 <i class="dq-eq">같게</i></b>예시에 이 표시가 있는 칸입니다. 송장 번호, 수출자·수하인, 배와 항구, 화인, 품명, 수량</li><li><b>미국으로 보낼 때</b>원산지는 꼭 적고, CIF면 운임과 보험료를 금액으로 나눠 적습니다</li><li><b>신용장 거래</b>품명·금액·날짜를 신용장 글자와 똑같이 맞춥니다</li></ul></div></section><section aria-labelledby="dq-x">${secH('dq-x', '같이 준비하는 서류')}<div class="pnl pad"><table class="dtb dq-d"><caption class="sr">그 밖의 수출 서류</caption><thead><tr><th scope="col">서류</th><th scope="col">필요할 때</th><th scope="col">받는 곳</th></tr></thead><tbody>${DC_OTHER.map(([a, b, c, u]) => `<tr><th scope="row">${a}</th><td>${b}</td><td>${u ? dcOut(u, c) : c}</td></tr>`).join('')}</tbody></table></div></section></div>
       <div class="hg-side"><section aria-labelledby="dq-i">${secH('dq-i', '칸별 작성법')}${tips}</section>
       <section aria-labelledby="dq-s">${secH('dq-s', '공식 서식과 근거')}<div class="pnl"><ul class="dq-u">${DC_SRC.map(([a, b, u]) => `<li>${dcOut(u, a)}<small>${b}</small></li>`).join('')}</ul></div></section></div></div>`;
   }
@@ -6905,7 +7030,10 @@
       return exLookup('decl', {no: n});
     }
     if (form.id === 'ex-cargo') {
-      if (x.form.mode === 'bl') { const bl = $('#ex-bl').value.trim(), yy = $('#ex-yy').value; Object.assign(x.form, {bl, yy}); if (bl.replace(/[^0-9A-Za-z]/g, '').length < 5) { x.found.cargo = null; x.cargoErr = bl ? 'B/L 번호가 너무 짧습니다. 빈칸 없이 모두 넣어 주세요.' : 'B/L 번호를 넣어 주세요.'; exDraw(); $('#ex-bl').focus(); return; } return exLookup('cargo', {bl, yy}); }
+      if (x.form.mode === 'bl') { const bl = $('#ex-bl').value.trim(), yy = $('#ex-yy').value; Object.assign(x.form, {bl, yy}); if (bl.replace(/[^0-9A-Za-z]/g, '').length < 5) { x.found.cargo = null; x.cargoErr = bl ? 'B/L 번호가 너무 짧습니다. 빈칸 없이 모두 넣어 주세요.' : 'B/L 번호를 넣어 주세요.'; exDraw(); $('#ex-bl').focus(); return; }
+        const n = bl.replace(/[^0-9A-Za-z]/g, '').toUpperCase(), own = (x.ships || []).find((s) => (s.kind === 'decl' ? s.data.bls.map((b) => b.bl) : [s.data.hbl, s.data.mbl]).some((b) => String(b || '').replace(/[^0-9A-Za-z]/g, '').toUpperCase() === n));
+        if (own && own.kind === 'decl') { x.cargoErr = ''; x.found.cargo = null; x.form.bl = ''; const i = $('#ex-bl'); i.value = ''; exJump(own.id); toast('목록에 있는 수출 건이라 그 건을 열었습니다'); return; }
+        return exLookup('cargo', {bl, yy}); }
       const mt = $('#ex-mt').value.trim(), n = mt.replace(/[^0-9A-Za-z]/g, ''); x.form.mt = mt;
       if (n.length < 15 || n.length > 19) { x.found.cargo = null; x.cargoErr = `화물관리번호는 15~19자리입니다. 지금 ${n.length}자리입니다.`; exDraw(); $('#ex-mt').focus(); return; }
       return exLookup('cargo', {mt: n});
@@ -6958,6 +7086,10 @@
       case 'ex-scsv': exShipCsv(); break;
       case 'ex-find': exFind(d.c); break;
       case 'ex-reg': exReg(d.c); break;
+      case 'ex-toprice': { // 품목 이름은 비어 있을 때만 채우고, 도착항은 그 나라의 첫 항구로. 쓰던 단가 값은 그대로 둡니다
+        const s = prState(), p = PR_PORT.find((v) => v[0].slice(0, 2) === d.c), r = s.rows[0]; s.port = p ? p[0] : ''; if (!s.rows.some((v) => v.n.trim() || v.usd.trim() || v.cost.trim())) r.n = exHsName(x.hs); prSave();
+        location.hash = '#/export/quote/price'; toast(p ? `도착항을 ${p[1]}(${p[2]})로 골랐습니다. 넣어 둔 다른 값은 그대로입니다${PR_M.some(([m]) => prFar(m)) ? '. 해상운임이 이 항구 것인지 확인해 주세요' : ''}` : `${koCountry(d.c)} 항구는 목록에 없습니다. 해상운임을 직접 넣어 주세요`); break;
+      }
       case 'ex-fsync': exFoodSync(!!d.fresh); break;
       case 'ex-retry': if (x.sub === 'info' && x.view === 'market') exLoadMarket(true); else if (x.sub === 'info' && x.view === 'cases') { exLoadCases(true); exDraw(); } else if (x.sub === 'info') exLoadTrade(true); else exLoadShips(true); break;
       case 'ex-q': exLoadQ(d.k, true); break;
@@ -6978,7 +7110,8 @@
       case 'ex-go': exJump(d.id); break;
       case 'ex-dn': x.dn = x.dn === d.n ? '' : d.n; exDraw(); break;
       case 'ex-mode': x.form.mode = d.m; x.cargoErr = ''; exDraw(); break;
-      case 'ex-pick': exLookup('cargo', {mt: d.mt}); break;
+      case 'ex-pick': { const f = x.found.cargo; exLookup('cargo', {mt: d.mt}).then(() => { if (x.found.cargo || x.cargoErr) { x.many = f && f.many ? f : x.many; if (x.many) { x.found.cargo = x.found.cargo ? Object.assign({}, x.found.cargo, {from: x.many}) : x.many; exDraw(); exFocus('ex-fdr'); } } }); break; }
+      case 'ex-many': x.found.cargo = x.many || null; x.cargoErr = ''; exDraw(); exFocus('ex-fdr'); break;
       case 'ex-x': x.found[x.sub === 'customs' ? 'decl' : 'cargo'] = null; exDraw(); { const i = $('#ex-no') || $('#ex-bl') || $('#ex-mt'); if (i) i.focus(); } break;
       case 'ex-del': exDel(d.id); break;
     }
@@ -8164,7 +8297,7 @@
   }
   const goHash = (h) => { if (history.state && history.state.dlg) { if (h === location.hash) $('#find').close(); else { location.replace(h); $('#find').close(); } } else { $('#find').close(); location.hash = h; } };
   // 찾기 창에서 고르면 닫고 이동. 바깥을 눌러도 닫힘
-  $('#find').addEventListener('click', (e) => { const a = e.target.closest('a.fd-r'); if (a) { if (S.page === 'home' || S.page === 'plist' || S.page === 'today') S.back = {hash: curHash(), y: window.scrollY}; else if (S.page !== 'buyer') S.back = null; if (!(e.ctrlKey || e.metaKey || e.shiftKey)) { e.preventDefault(); goHash(a.getAttribute('href')); } } else if (e.target === e.currentTarget) $('#find').close(); });
+  $('#find').addEventListener('click', (e) => { const a = e.target.closest('a.fd-r'); if (a) { if (a.dataset.no) { const x = exState(); x.form.no = a.dataset.no; if (location.hash === a.getAttribute('href')) exDraw(); } if (S.page === 'home' || S.page === 'plist' || S.page === 'today') S.back = {hash: curHash(), y: window.scrollY}; else if (S.page !== 'buyer') S.back = null; if (!(e.ctrlKey || e.metaKey || e.shiftKey)) { e.preventDefault(); goHash(a.getAttribute('href')); } } else if (e.target === e.currentTarget) $('#find').close(); });
   // 키보드 이동: G 를 누른 뒤 H 홈 · R 리포트 · P 파이프라인 · F 팔로우업 · D 발굴 · E 수출 · S SIAL · C 점검. G 없이 M 콜드메일 · R 새로고침
   let gAt = 0;
   // 팝오버(<details>: 더보기 · 표시 설명) — Esc, 바깥 클릭, 포커스가 떠나면 닫기
@@ -8586,7 +8719,7 @@
     try {
       S.data = await fetchData(S.creds.ep, S.creds.code, fresh); S.loadedAt = Date.now(); S.loadErr = null;
       keepFocus(document.body, renderAll, !quiet ? '#main h1' : S.page === 'buyer' ? '#h-next' : '');
-      if (!quiet) toast('시트와 Gmail을 새로 불러왔습니다');
+      if (!quiet) toast('시트와 Gmail을 새로 불러왔습니다' + (S.page === 'export' && exShipPage(exState().sub) ? '. 통관과 화물은 ‘지금 새로 조회’로 따로 받습니다' : ''));
     } catch (e) {
       S.loadErr = {msg: e.message || String(e), detail: e.detail || '', at: new Date().toTimeString().slice(0, 5), n: S.loadErr ? S.loadErr.n + 1 : 1};
       keepFocus(document.body, drawBanner, '#reload-btn');

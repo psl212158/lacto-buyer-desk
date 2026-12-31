@@ -2356,6 +2356,19 @@ dialog.dlg.dlg-ask{width:min(440px,calc(100vw - 32px))}
 .cb-ex{display:flex;gap:8px;margin-left:auto} .cb-f:has(.cb-ex){flex-wrap:wrap} .cb-pre{margin:-4px 0 12px;word-break:keep-all} .cb-mm:empty{display:none} .pq-es:has(.cb-mm:not(:empty)){display:grid} .cb-mm .pq-er{color:var(--warn)}
 button.dq-n{position:relative;border:0;font-family:inherit;cursor:pointer} button.dq-n::after{content:"";position:absolute;inset:-9px} button.dq-n[aria-expanded="true"]{color:var(--surface);background:var(--accent)} button.dq-n:focus-visible{outline:2px solid var(--accent);outline-offset:2px} .dq-in{display:block;margin-top:6px;padding:8px 10px;border-radius:8px;background:var(--accent-soft);font-size:13px;font-weight:400;line-height:1.55;color:var(--ink);word-break:keep-all;text-align:left} .dq-l .dq-tr td{padding:6px 8px;border-bottom:1px solid var(--line-2)} .dq-tr .dq-in{margin:0}
 @media (max-width:640px){ .xsm{padding:10px 14px} .xsm ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;flex:1 1 100%} .xsm li{flex-wrap:wrap;gap:0 6px} .xsm .btn{width:100%;min-height:44px} .cb-ex{margin-left:0;width:100%} .cb-ex .btn{flex:1} button.dq-n{min-width:24px;height:24px;font-size:12px} button.dq-n::after{inset:-10px} .dq-d .link{display:inline-flex;align-items:center;min-height:44px} .sh .chk:has(#cb-tip){min-height:44px} }
+.bdg.x-un{--bc:var(--warn);border-color:transparent;color:var(--warn);background:var(--warn-soft)} .xrt-p small{margin-left:4px;font-size:12px;font-weight:500;color:var(--ink-3)} .xgo{margin:0 20px 14px}
+.xh-w .xh-n small,.xh-w .xh-f,.xh-w.xh-f{color:var(--ink-2)}
+@media (max-width:360px){ .xg .pnl.pad{padding-inline:12px} .dtb.xqt .bar-c{display:none} .dtb.xqt tbody th{white-space:normal;word-break:keep-all} .dtb.xqt td.num,.dtb.xqt th.num{padding-left:8px} .dtb.xqt td.num .tb{min-width:0} }
+/* 수출 단가: 원가·이익률, 견적 보관, 문구 복사, 따라오는 단가 줄 */
+.pr-cs{grid-column:1/-1;font-size:13px;color:var(--ink-2)} .pr-cs summary{cursor:pointer;display:inline-flex;align-items:center;gap:8px;min-height:32px;font-weight:600;color:var(--accent)} .pr-cs summary .sub{font-weight:500} .pr-cf{display:grid;grid-template-columns:150px 150px minmax(0,1fr);gap:10px 14px;align-items:end;margin:6px 0} .pr-cm{margin:0;padding-bottom:8px;line-height:1.55;word-break:keep-all} .pr-cm b{color:var(--ink)} .pr-cm b.bad{color:var(--bad)} .pr-cs > .sub{margin:6px 0 2px;line-height:1.55;word-break:keep-all}
+.pq-cp{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;font-size:13px;color:var(--ink-2)} .pq-cp .btn svg{width:14px;height:14px} .pq-cp > span{margin-right:4px;font-weight:600}
+.pq-ga{display:inline-flex;flex-wrap:wrap;gap:4px 18px} .pq-kp{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;word-break:keep-all;margin:0 0 12px} .pq-kf{display:flex;gap:8px;max-width:520px} .pq-kf .hm-in{flex:1;min-width:0;height:36px} .pq-kf .btn{height:36px;white-space:nowrap} .pq-kf .btn svg{width:15px;height:15px} .pq-kl summary{cursor:pointer;min-height:32px;line-height:32px;font-size:13px;font-weight:600;color:var(--ink-2)} .pq-kl ul{list-style:none;margin:4px 0 0;padding:4px 14px;border:1px solid var(--line-2);border-radius:var(--r);background:var(--surface);max-width:640px} .pq-kl li{display:flex;align-items:center;gap:10px;padding:6px 0} .pq-kl li + li{border-top:1px solid var(--line-2)} .pq-kl li > span{flex:1;min-width:0;display:grid;font-size:13.5px;overflow-wrap:anywhere} .pq-kl small{font-size:12px;color:var(--ink-3)}
+.pq-cx{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:14px} .dtb.pq-c.one th:first-child{width:46%} .pq-s b{color:var(--warn)}
+.pq-bar{display:none} .pq-bar.on{position:fixed;top:66px;left:50%;transform:translateX(-50%);z-index:19;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 20px;width:max-content;max-width:calc(100vw - 32px);padding:9px 18px;border:1px solid var(--line);border-radius:var(--r);background:var(--raised);box-shadow:var(--sh-2);font-size:13px;color:var(--ink-2)} html:has(.pq-bar.on){scroll-padding-top:128px} .pq-bar strong{font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums} .pq-bar b{color:var(--ink);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .pq-bar small{color:var(--ink-2);font-size:12px}
+.dtb.pq-a tbody .pq-gp th{height:40px;padding-top:14px;font-size:14px;font-weight:700;color:var(--ink);text-align:left} .pq-a tbody th small{display:block;font-size:12px;font-weight:500;color:var(--ink-3);white-space:normal;word-break:keep-all}
+@media (max-width:640px){ .pr-cf{grid-template-columns:repeat(2,minmax(0,1fr))} .pr-cf .hm-in{height:44px} .pr-cm{grid-column:1/-1;padding:0} .pr-cs summary,.pq-kl summary{min-height:44px;line-height:44px} .pq-kf .hm-in,.pq-kf .btn,.pq-cp .btn,.pq-cx .btn,.pq-kl .btn{height:44px;min-height:44px} .pq-kl .cb-x{width:44px;height:44px} .pq-ga .link{min-height:44px} .pq-ga{gap:0 18px} .pq-cp > span{flex:1 0 100%} .pq-cp .btn{flex:1;padding-inline:6px} .pq-cx .btn{flex:1 1 100%;white-space:normal} .pq-bar.on{left:0;right:0;top:auto;bottom:0;transform:none;width:auto;max-width:none;border-radius:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px 8px;padding:8px 14px calc(8px + env(safe-area-inset-bottom,0px));border-width:1px 0 0;font-size:12px} .pq-bar b{grid-column:1/4;grid-row:1;max-width:none} .pq-bar small{grid-column:4;grid-row:1;text-align:right} html:has(.pq-bar.on) body{padding-bottom:64px} #ex-pr .pq-o .seg2{height:auto} #ex-pr .pq-o .seg2 button{min-height:44px} html:has(.pq-bar.on){scroll-padding-top:0;scroll-padding-bottom:84px} .dtb.pq-a tbody td,.dtb.pq-a tbody th{height:48px} .dtb.pq-c.one th:first-child{width:56%} }
+.dq-eq{display:inline-block;margin-left:6px;padding:0 6px;border-radius:99px;background:var(--surface-2);color:var(--ink-2);font-style:normal;font-size:12px;font-weight:600;line-height:18px;white-space:nowrap}
+@media (max-width:640px){ .dq-l th .dq-eq{display:table;margin:2px 0 0 auto} .dq-l th:first-child .dq-eq{margin-left:0} }
 </style>
 </head>
 <body>
@@ -2401,7 +2414,7 @@ button.dq-n{position:relative;border:0;font-family:inherit;cursor:pointer} butto
       <p class="sub">아직 접속 코드를 확인하지 못했습니다. 코드는 그대로 두고 다시 시도해 주세요. 계속 안 되면 ‘자세히’의 내용을 복사해 접속 코드를 알려 준 사람에게 보내 주세요.</p>
       <button class="btn btn-primary" type="button" id="lg-retry">다시 시도</button>
       <button class="btn" type="button" id="lg-other">다른 접속 코드 넣기</button>
-      <p class="sub lg-go">그동안 <a id="lg-sheet" target="_blank" rel="noopener noreferrer" hidden>구글 시트 열기 ↗</a><a href="https://mail.google.com/" target="_blank" rel="noopener noreferrer">Gmail 열기 ↗</a></p>
+      <p class="sub lg-go">그동안 <a id="lg-sheet" target="_blank" rel="noopener noreferrer" hidden>구글 시트 열기 ↗</a><a href="https://mail.google.com/" target="_blank" rel="noopener noreferrer">Gmail 열기 ↗</a><a href="https://unipass.customs.go.kr" target="_blank" rel="noopener noreferrer">유니패스 열기 ↗</a></p>
       <details id="lg-fail-x"><summary>자세히</summary>서버가 보낸 오류: <span id="lg-fail-d"></span> <button class="btn btn-sm" type="button" id="lg-copy" data-act="copy">내용 복사</button></details>
     </div>
     <div class="lg-v" id="lg-form">
@@ -2417,7 +2430,7 @@ button.dq-n{position:relative;border:0;font-family:inherit;cursor:pointer} butto
 </div>
 
 <script src="config.js?v=02c088b"></script>
-<script src="pipeline.js?v=88abfba"></script>
-<script src="app.js?v=cda7eb4"></script>
+<script src="pipeline.js?v=c0b289c"></script>
+<script src="app.js?v=dde1ff8"></script>
 </body>
 </html>

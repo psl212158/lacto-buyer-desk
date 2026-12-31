@@ -1469,6 +1469,11 @@
     return r >= 2 ? `${Math.round(r * 10) / 10}배입니다` : r <= 0.5 ? `${Math.round(10 / r) / 10}분의 1입니다` : `${Math.round(100 * Math.abs(r - 1))}% ${r > 1 ? '높습니다' : '낮습니다'}`;
   }
   const PRICE_HOME = ['thc', 'whf', 'psm', 'pfs', 'doc', 'seal', 'trk', 'hdl', 'clr', 'etc'];
+  // 원가(원/팩)와 이익률(파는 값에서 이익이 차지하는 비율, %)로 공급가격 US$/팩. 여기서는 반올림하지 않고 최종 단가에서만 올립니다
+  const supplyUsd = (won, fx, mg) => (won > 0 && fx > 0 && mg >= 0 && mg < 100 ? won / fx / (1 - mg / 100) : 0);
+  // 거꾸로: 공급가격에서 실제 이익률(%). 원가보다 낮으면 0보다 작습니다. 같은 이익을 원가에 붙이는 비율로 말하면 markup
+  const marginOf = (usd, fx, won) => (usd > 0 && fx > 0 ? 100 * (1 - won / (usd * fx)) : 0);
+  const markup = (mg) => (100 * mg) / (100 - mg);
   function priceQuote(p, c, o) {
     const packs = (p.per || 0) * (p.q || 0), fx = o.fx || 0;
     if (!(p.usd > 0 && packs > 0 && fx > 0)) return null;
@@ -2461,7 +2466,7 @@
   const api = {
     CUS, CUS_MAX, cusCols, cusCountry, cusClean, cusReader, cusTag, cusYm,
     NIP, nipCalc, nipOwn, nipFmt, npcBackup, nipLabel, labelSvg, labelPdf, GOV, GOV_F, govNums, govSteps, govText, govLabel, ORIGIN, originForms, originPct, originBar, originText, originLabel, originGov, ORIGIN_GOV, IF_G, IF_STD, IF_CAT, ifParse, ifCat, ifKo, ifYm, ifRows, ifMerge, ifPick, AU_FOOD, AU_RISK, AU_HSR, AU_CHAR, AU_AL, auKey, auIndex, auAdd, auParse, auFind, auRun, auText, auClaims, auReduce, auNpsc, auHsr, auHsrUp, auHand, auSig0, xlOpen, xlSave, xlParse, xlSheet, xlCalc, hsrBook, hsrRun, hsrFill, auChar, labelRev, labelState, labelAllergens, labelFda, labelFsa,
-    BOXES, PALLETS, PL_GAP, PL_TOP, PL_LCL, packFloor, loadOne, palStack, palMost, palOne, loadPlan, ceil4, PRICE_HOME, priceQuote, priceShare, comextPick, RT_HS, RT_MK, retailBack, retailUp, dutyRead, dutyKo, rateUse, tariffPick, rooPick, demandFill, moneyIn, priceMiss, fxGap,
+    BOXES, PALLETS, PL_GAP, PL_TOP, PL_LCL, packFloor, loadOne, palStack, palMost, palOne, loadPlan, ceil4, PRICE_HOME, supplyUsd, marginOf, markup, priceQuote, priceShare, comextPick, RT_HS, RT_MK, retailBack, retailUp, dutyRead, dutyKo, rateUse, tariffPick, rooPick, demandFill, moneyIn, priceMiss, fxGap,
     SALES, SALES_BY, PHASES, ACTIONS, ACTION_BY, PRODUCTS, PRODUCT_BY, TPLS, TPL_BY, tplOf, PERSON, MAIL, LI, MANAGED, MANUAL_CHECKS, COLD_MAIL, REPLY_SALES,
     PRIORITY, PRIORITY_BY, STAGES, isValid, isUnv, priorityOf, stagesOf, addrKey, applyGmail, fuPick,
     build, classify, followup, mapHeader, shortLabel, normalizeResponse, readMemo, productKeys, companyKey, linkedinKey,
