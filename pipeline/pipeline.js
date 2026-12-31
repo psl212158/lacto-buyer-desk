@@ -1446,10 +1446,12 @@
   }
 
   /* ---------- 수출 단가 (EXW·FOB·CFR·CIF) ----------
-     p: {usd: 공급가격 US$/팩 = FOB, per: 카톤당 팩, q: 카톤 수}
+     p: {usd: 공급가격 US$/팩, per: 카톤당 팩, q: 카톤 수}
      c: 그 선적 전체 비용. frt·hdl 은 US$, 나머지는 원. clr 가 비면 clrR(수출액의 %)로 셈해 1,000원 단위로 맞춥니다
      o: {fx, up: 해상운임에 더할 %, clrR, inc: 국내 비용이 공급가격에 이미 들어 있는지, step: 최종 단가 올림 단위 US$}
-     inc=false: CFR·CIF 에 국내 비용을 따로 더하고 EXW 는 내륙운송비만 뺌 / inc=true: CFR = FOB + 운임, EXW = FOB - 국내 비용 전부 */
+     inc=false(따로 더함): 공급가격 = 공장에서 내주는 값. EXW = 공급가격, FOB = 공급가격 + 국내 비용 전부
+     inc=true(공급가에 포함): 공급가격 = 부산항까지의 값. FOB = 공급가격, EXW = 공급가격 - 국내 비용 전부
+     둘 다 CFR = FOB + 해상운임, CIF = CFR + 적하보험료. %로 셈하는 통관 수수료의 기준 금액은 늘 공급가격 × 팩 수 */
   /* 금액 칸에 넣은 글자를 읽습니다 → {n, blank, bad, fix}. 읽지 못하는 값을 0으로 셈하면 단가가 낮게 나오므로 bad 로 알리고 셈하지 않습니다.
      쉼표는 천 단위(1,234.5)일 때만 받습니다. 2,5 처럼 소수점일 수도 있는 쉼표는 짐작하지 않고 fix(2.5)를 보여 주며 묻습니다 */
   function moneyIn(v) {
@@ -1475,11 +1477,24 @@
     const auto = c.clr == null && o.clrR > 0; if (auto) won.clr = Math.round(base * o.clrR / 100 / 1000) * 1000;
     won.frt = (c.frt || 0) * fx * (1 + (o.up || 0) / 100);
     const home = PRICE_HOME.reduce((t, k) => t + won[k], 0), step = o.step || 0.01;
-    const cfr = base + won.frt + (o.inc ? 0 : home), all = {exw: base - (o.inc ? home : won.trk), fob: base, cfr, cif: cfr + won.ins};
+    const cfr = base + won.frt + (o.inc ? 0 : home), all = {exw: base - (o.inc ? home : 0), fob: base + (o.inc ? 0 : home), cfr, cif: cfr + won.ins};
     const lack = {cfr: c.frt > 0 ? '' : 'frt'}; lack.cif = lack.cfr || (c.ins > 0 ? '' : 'ins');
     const terms = {};
     Object.keys(all).forEach((k) => { const raw = all[k] / fx / packs, usd = Math.round(Math.ceil(raw / step - 1e-6) * step * 1e4) / 1e4; terms[k] = {lack: lack[k] || (raw > 0 ? '' : 'minus'), raw, usd, won: all[k] / packs, ctn: usd * p.per, total: usd * packs}; });
     return {packs, base, won, home, clrAuto: auto, terms};
+  }
+
+  /* 여러 제품을 한 번에 실을 때: 선적 한 건의 비용을 제품끼리 나눕니다. 제품마다 나눈 몫을 넣어 priceQuote 로 셈하므로 단가 규칙은 따로 실을 때와 같습니다.
+     items: [{usd, per, q, m3: 카톤 하나의 부피 ㎥ 또는 0}] · 모두 그 선적에 싣는 제품. c·o 는 priceQuote 와 같습니다
+     해상운임·국내 비용: 모두 부피가 있으면 부피 비율, 하나라도 없으면 카톤 수 비율 / 적하보험·%로 셈하는 통관 수수료: 제품 금액 비율
+     %로 셈하는 통관 수수료는 전체 금액으로 한 번 셈하고 1,000원 단위로 맞춘 뒤 나눕니다. 반환은 items 순서대로 priceQuote 결과 + mix */
+  function priceShare(items, c, o) {
+    const by = items.every((p) => p.m3 > 0) ? 'cbm' : 'ctn', sz = (p) => p.q * (by === 'cbm' ? p.m3 : 1), amt = (p) => p.usd * o.fx * (p.per * p.q);
+    const S = items.reduce((t, p) => t + sz(p), 0), A = items.reduce((t, p) => t + amt(p), 0), auto = c.clr == null && o.clrR > 0, clr = auto ? Math.round(A * o.clrR / 100 / 1000) * 1000 : null;
+    return items.map((p) => {
+      const w = sz(p) / S, v = amt(p) / A, k = {}; Object.keys(c).forEach((n) => { k[n] = c[n] == null ? null : c[n] * (n === 'ins' ? v : w); }); if (auto) k.clr = clr * v;
+      const q = priceQuote(p, k, o); return q && Object.assign(q, {clrAuto: auto, mix: {by, w, v, clr}});
+    });
   }
 
   /* ---------- 소매가 역산 (현지 소비자가 → CIF → FOB) ----------
@@ -2446,7 +2461,7 @@
   const api = {
     CUS, CUS_MAX, cusCols, cusCountry, cusClean, cusReader, cusTag, cusYm,
     NIP, nipCalc, nipOwn, nipFmt, npcBackup, nipLabel, labelSvg, labelPdf, GOV, GOV_F, govNums, govSteps, govText, govLabel, ORIGIN, originForms, originPct, originBar, originText, originLabel, originGov, ORIGIN_GOV, IF_G, IF_STD, IF_CAT, ifParse, ifCat, ifKo, ifYm, ifRows, ifMerge, ifPick, AU_FOOD, AU_RISK, AU_HSR, AU_CHAR, AU_AL, auKey, auIndex, auAdd, auParse, auFind, auRun, auText, auClaims, auReduce, auNpsc, auHsr, auHsrUp, auHand, auSig0, xlOpen, xlSave, xlParse, xlSheet, xlCalc, hsrBook, hsrRun, hsrFill, auChar, labelRev, labelState, labelAllergens, labelFda, labelFsa,
-    BOXES, PALLETS, PL_GAP, PL_TOP, PL_LCL, packFloor, loadOne, palStack, palMost, palOne, loadPlan, ceil4, PRICE_HOME, priceQuote, comextPick, RT_HS, RT_MK, retailBack, retailUp, dutyRead, dutyKo, rateUse, tariffPick, rooPick, demandFill, moneyIn, priceMiss, fxGap,
+    BOXES, PALLETS, PL_GAP, PL_TOP, PL_LCL, packFloor, loadOne, palStack, palMost, palOne, loadPlan, ceil4, PRICE_HOME, priceQuote, priceShare, comextPick, RT_HS, RT_MK, retailBack, retailUp, dutyRead, dutyKo, rateUse, tariffPick, rooPick, demandFill, moneyIn, priceMiss, fxGap,
     SALES, SALES_BY, PHASES, ACTIONS, ACTION_BY, PRODUCTS, PRODUCT_BY, TPLS, TPL_BY, tplOf, PERSON, MAIL, LI, MANAGED, MANUAL_CHECKS, COLD_MAIL, REPLY_SALES,
     PRIORITY, PRIORITY_BY, STAGES, isValid, isUnv, priorityOf, stagesOf, addrKey, applyGmail, fuPick,
     build, classify, followup, mapHeader, shortLabel, normalizeResponse, readMemo, productKeys, companyKey, linkedinKey,

@@ -1805,8 +1805,10 @@ small.cur{font-size:13px;font-weight:600;color:var(--ink-3);letter-spacing:0;mar
 .dtb.pq-c{table-layout:fixed} .pq-c th:first-child{width:32%} .pq-c thead th:nth-child(2){width:44px} .dtb.pq-c tbody th,.dtb.pq-c tbody td{height:46px;vertical-align:middle} .pq-c tbody th small{margin-left:6px} .dtb.pq-c td:not(.pq-u){padding:4px 0 4px 8px} .pq-u{font-size:12px;color:var(--ink-3);white-space:nowrap}
 .pq-c .hm-in{width:100%;height:36px;text-align:right;font-variant-numeric:tabular-nums} .dtb.pq-c .hm-in{color:var(--ink)} .pq-m{display:none} .pq-c .hm-in[aria-invalid],.pq-o .hm-in[aria-invalid]{border-color:var(--bad)} .pq-c .hm-in::placeholder,.pq-o .hm-in::placeholder{color:var(--ink-3)} .pq-g th{height:auto!important;padding-top:16px!important;font-size:12px;font-weight:600;color:var(--ink-3)}
 .pq-s{display:block;margin:3px 2px 0 0;text-align:right;font-size:11.5px;color:var(--warn)} .pq-s:empty{display:none}
+.cb-r.pr-v{grid-template-columns:minmax(110px,1.5fr) repeat(6,minmax(0,1fr)) 78px 36px} .pq-hm{margin:12px 0 0;font-size:13px;line-height:1.55;color:var(--ink-2);word-break:keep-all} .pq-hm b{color:var(--ink)} .pq-ru{margin-bottom:18px} .pq-mx{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line-2)} .pq-mx > span{font-size:13px;font-weight:600;color:var(--ink-2)} .pq-mx p{flex:1 1 300px;margin:0;font-size:13px;line-height:1.55;color:var(--ink-2);word-break:keep-all}
 .pq-es{grid-column:1/-1;display:grid;gap:6px} .pq-es:not(:has(.pq-er:not(:empty))){display:none} .pq-w + .pq-es{margin-top:10px} .pq-ew{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px} .pq-ew:has(> .pq-er:empty){display:none} .pq-er{font-size:12.5px;line-height:1.45;color:var(--bad);word-break:keep-all} .pq-c .pq-ew{margin-top:4px;justify-content:flex-end;text-align:right} .pq-c .pq-er{font-size:12px}
-.pq-nt{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px} .pq-nt li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:10px 14px;border-radius:var(--r);background:var(--warn-soft);font-size:13px;line-height:1.55;color:var(--ink)} .pq-nt li.bad{background:var(--bad-soft)} .pq-nt li > b{flex:none} .pq-nt li > span{flex:1 1 280px;word-break:keep-all} .pq-of{margin:12px 0 0;font-size:13px;color:var(--bad)} .tb.pq-w1{background:var(--warn-soft);color:var(--ink)}
+.pq-nt{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px} .pq-nt li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:10px 14px;border-radius:var(--r);background:var(--warn-soft);font-size:13px;line-height:1.55;color:var(--ink)} .pq-nt li.bad{background:var(--bad-soft)} .pq-nt li.info{background:var(--surface-2)} .pq-nt li > b{flex:none} .pq-nt li > span{flex:1 1 280px;word-break:keep-all} .pq-of{margin:12px 0 0;font-size:13px;color:var(--bad)} .tb.pq-w1{background:var(--warn-soft);color:var(--ink)}
+@media (max-width:640px){ .cb-r.pr-v{grid-template-columns:repeat(3,minmax(0,1fr))} .pq-mx{align-items:stretch;flex-direction:column} .pq-mx p{flex:none} .pq-mx .seg2{display:grid;grid-template-columns:1fr 1fr} }
 @media (max-width:640px),(pointer:coarse){ .pq-nt .btn,.pq-ew .btn{min-height:44px} .pq-nt .link{display:inline-flex;align-items:center;min-height:44px} .pq-c .pq-ew .btn{padding:0 8px;white-space:normal} }
 .pq-p{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;font-size:13px;font-weight:600} .pq-p .hm-in{width:100%}
 .pq-r{list-style:none;margin:8px 0 0;padding:0} .pq-r li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 14px;align-items:center;min-height:56px;padding:8px 0;font-size:13.5px} .pq-r li + li{border-top:1px solid var(--line-2)} .pq-r li:last-child{padding-bottom:0} .pq-r b{font-weight:600} .pq-r div small{display:block;margin-top:1px;font-size:12px;color:var(--ink-3)} .pq-r .num{text-align:right;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap} .pq-e{display:grid;gap:2px} .pq-e small{margin-right:6px;font-weight:500;color:var(--ink-3)}
@@ -2394,8 +2396,8 @@ dialog.dlg.dlg-ask{width:min(440px,calc(100vw - 32px))}
   </form>
 </div>
 
-<script src="config.js?v=fc8e5df"></script>
-<script src="pipeline.js?v=8c4e0c0"></script>
-<script src="app.js?v=085d04f"></script>
+<script src="config.js?v=02c088b"></script>
+<script src="pipeline.js?v=88abfba"></script>
+<script src="app.js?v=3e9c956"></script>
 </body>
 </html>
