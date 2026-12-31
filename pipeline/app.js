@@ -1423,7 +1423,7 @@
       <dt>LinkedIn</dt><dd>${r.liKey ? `<span class="copyline"><a class="val" href="${esc(r.linkedin)}" target="_blank" rel="noopener noreferrer">${esc(r.liKey)}</a><button class="copy" data-act="copy" data-text="${esc(r.linkedin)}" aria-label="LinkedIn 주소 복사">복사</button></span>` : '<span class="muted">프로필 URL 없음</span>'}</dd>
       <dt>직책</dt><dd>${esc(r.title || '—')}</dd><dt>국가</dt><dd>${esc(ctKo(r) || '—')}</dd></dl></section>`;
     const company = `<section class="card"><h2>회사</h2><dl class="kv"><dt>회사</dt><dd>${esc(r.company)}</dd><dt>회사 소개</dt><dd>${esc(discIntro(r) || '—')}${discDate(r) ? `<div class="sub muted">${esc((DISC_SRC.find((x) => x[0] === discSrc(r)) || [0, '발굴'])[1])} · ${esc(discDate(r))} 저장</div>` : ''}</dd><dt>취급 품목</dt><dd>${esc(r.handles || '—')}</dd>
-      <dt>추천 제품</dt><dd><span class="tagrow">${prodTags(r)}</span></dd></dl>${krBox(r)}</section>`;
+      <dt>추천 제품</dt><dd><span class="tagrow">${prodTags(r)}</span>${r.fry ? `<div class="sub muted">${esc(P.PRODUCT_BY[r.fry.k].ko)}로 나눈 까닭: ${esc(r.fry.why)}. 시트에는 ${esc(r.recommend)}로 적혀 있습니다</div>` : ''}</dd></dl>${krBox(r)}</section>`;
     const memo = memoHits(r);
     const memoHtml = memo.length ? `<section class="card"><h2>메모 시트 기록 ${memo.length}건</h2><ul class="memo-l">${memo.slice(0, 6).map((e) => `<li><span><span class="due">${esc(e.date || '날짜 없음')}</span></span><span>${esc(e.text.length > 240 ? e.text.slice(0, 240) + '…' : e.text)}</span></li>`).join('')}</ul></section>` : '';
     return (String(r.name || '').trim() ? contact : '') + company + memoHtml;
@@ -5570,6 +5570,8 @@
     li: () => ['LinkedIn 1촌 신청', '<section><h3>순서</h3><ul class="hp-u"><li>‘프로필 열고 메시지 복사’를 누르면 LinkedIn이 열리고 메시지가 복사됩니다.</li><li>LinkedIn에서 연결, 메모 추가, 붙여넣기, 보내기를 차례로 누릅니다.</li><li>보냈으면 이 창에서 ‘신청함’을 누릅니다. 시트에 ‘신청 대기’로 적힙니다.</li></ul></section><section><h3>알아 둘 것</h3><ul class="hp-u"><li>무료 계정은 메모가 200자로 제한될 수 있습니다. 길면 창에서 줄이세요.</li><li>잘못 기록했으면 시트의 1촌 칸을 지웁니다.</li></ul></section>'],
     fit: () => ['적합성 평가 기준', `<section><h3>배점과 단계</h3>${P.FIT.map((f) => `<div class="ge-hp"><h4>${esc(f.ko)} <small>${f.max}점</small></h4><p>${esc(f.ask)}</p><ul>${f.lv.map(([p, l]) => `<li><b class="mono">${p}</b>${esc(l)}</li>`).join('')}</ul></div>`).join('')}</section>
         <section><h3>등급</h3><ul class="hp-u"><li>A 80~100점, B 60~79점, C 59점 이하. C는 보류로 옮겨집니다.</li><li>식품 회사가 아니거나 신선 농산물 중심이거나 추천 제품이 ‘보류’면 합계와 상관없이 C입니다.</li><li>80점·60점 앞뒤 2점은 ‘경계’로 표시합니다. 한 항목만 달라도 등급이 바뀌니 근거를 열어 보세요.</li><li>제품이나 유통 근거가 시트에 없으면 ‘정보 부족’으로 두고 점수를 매기지 않습니다. 회사 누리집을 보고 빈 항목을 고르면 등급이 나옵니다.</li></ul></section>
+        <section><h3>튀김가루와 치킨튀김가루</h3>${hpTb('튀김가루와 치킨튀김가루를 나누는 기준', ['추천 품목', '이런 바이어', '메일 배너'], [['치킨튀김가루', '치킨 전문점, 코팅 치킨 제조사, 닭고기 담당자, 메뉴가 정해진 레스토랑·호텔·급식·기내식', '3종: 덴푸라, 치킨, 매운 치킨'], ['튀김가루', '도매·유통·수입사, 슈퍼마켓, 핫도그나 부침 메뉴도 있는 곳', '5종: 3종 + 핫도그, 부침']])}
+          <ul class="hp-u"><li>담당 품목, 취급 품목과 메뉴, 업태 순서로 봅니다. 업태를 알 수 없으면 3종이 모두 들어 있는 튀김가루로 둡니다.</li><li>시트에 하나만 적혀 있으면 그대로 따릅니다. 둘 다 적혀 있을 때만 화면에서 한쪽으로 나누고, 시트는 고치지 않습니다.</li><li>같은 회사 사람은 회사 소개를 함께 보므로 같은 쪽으로 나뉩니다. 닭고기 담당자만 따로 봅니다.</li></ul></section>
         <section><h3>더하고 빼는 점수</h3><ul class="hp-u"><li>부침·튀김 믹스를 이미 취급하면 제품 +2, 상담일지 관련성 ‘높음’이면 +1.</li><li>큰 회사는 유통 +2·B2B +1, 직원 20명 미만은 −2·−1, 통관·수입 등록 기록이 있으면 유통 +1.</li><li>상담 관심도 S는 B2B +2, A는 +1.</li><li>신뢰도는 3점에서 시작해 LinkedIn +2, 재직 확인 +2, 수입 기록 +1, 공공·전시 자료 +1, 업무 메일 +1. 개인 메일은 막지 않는 대신 1점을 주지 않습니다.</li></ul></section>`],
     label: () => ['라벨링 규정', `<section><h3>변동을 확인하는 방법</h3><p>수출 통관 화면을 열면 각 나라 공식 자료에서 지금 판의 날짜를 받아, 아래 설명을 쓸 때의 판과 비교합니다. 받은 값은 6시간 동안 다시 묻지 않습니다. 새 판이 나오면 나라 이름과 ‘라벨링 규정’ 탭에 점이 붙습니다.</p>${hpTb('나라별 확인 방법', ['나라', '확인하는 곳', '방법'], [['미국', '연방규정집 eCFR 21 CFR 101', '바로 확인'], ['일본', 'e-Gov 법령 API', '바로 확인'], ['영국', 'GOV.UK 콘텐츠 API, 안내 문서 2개', '바로 확인'], ['호주·뉴질랜드', '호주 법령등록부 API, 표시 기준 8개', '바로 확인'], ['EU', 'EU 출판국 SPARQL', '서버가 확인'], ['대만', '전국법규자료고', '서버가 확인'], ['캐나다·홍콩·싱가포르·중국', '공개 API 없음', '식약처 소식']])}</section>
         <section><h3>실제 사례</h3><ul class="hp-u"><li>미국은 FDA 리콜 가운데 제품 설명에 Korea가 들어가고 라벨 때문에 걸린 식품입니다. I등급이 가장 위험합니다.</li><li>영국은 FSA가 낸 최근 알레르기 경보이고, 모든 나라 제품이 들어 있습니다.</li><li>통관 건수는 aT 통관문제 사례에서 라벨 표기만 센 값입니다.</li></ul></section>
@@ -6922,17 +6924,20 @@
     return j;
   }
 
-  // 템플릿(v41): 바이어마다 김치전믹스·튀김가루 메일 중 하나. 제품마다 제목·본문·첨부를 따로 들고(cm.T), 화면에 펼친 것(cm.k)이 cm.tpl·subject·text 입니다.
+  // 템플릿(v41): 바이어마다 김치전믹스·치킨튀김가루·튀김가루 메일 중 하나. 제품마다 제목·본문·첨부를 따로 들고(cm.T), 화면에 펼친 것(cm.k)이 cm.tpl·subject·text 입니다.
   // 서버가 41 버전 전이면(api.tpl 없음) 고르는 칸을 숨기고 예전처럼 메일 하나로 보냅니다
   const cmBox = (cm, k) => cm.T[k == null ? cm.k : k] || (cm.T[k == null ? cm.k : k] = {tpl: null, subject: '', text: '', err: ''});
   const cmInit = (cm, d) => {
     ['tpl', 'subject', 'text', 'err'].forEach((f) => Object.defineProperty(cm, f, {get() { return cmBox(this)[f]; }, set(v) { cmBox(this)[f] = v; }, enumerable: true}));
     cm.multi = cm.kind === 'cold' && !!(d.api && d.api.tpl); cm.T = {}; cm.kd = {}; cm.k = '';
   };
-  const cmKind = (cm, id) => (cm.multi ? cm.kd[id] || P.tplOf(S.data.byId[id].prod) : '');
+  // 서버가 아는 템플릿만 고를 수 있습니다. 41 버전 서버(tpl: true)에는 치킨튀김가루가 따로 없어 튀김가루로 보냅니다 (v42)
+  const cmTpls = () => { const t = S.data.api && S.data.api.tpl; return P.TPLS.filter((x) => (Array.isArray(t) ? t.includes(x.k) : x.k !== 'chicken')); };
+  const cmOwn = (r) => { const k = P.tplOf(r.prod); return cmTpls().some((x) => x.k === k) ? k : 'batter'; };
+  const cmKind = (cm, id) => (cm.multi ? cm.kd[id] || cmOwn(S.data.byId[id]) : '');
   const cmIds = (cm) => (cm.mode === 'one' ? cm.pool : cm.pool.filter((id) => cm.sel.has(id)));
   // 고른 사람에게 쓰는 템플릿들(정해 둔 순서). 아무도 안 골랐으면 명단 전체 기준
-  const cmUse = (cm, all) => { if (!cm.multi) return ['']; const l = cmIds(cm), s = new Set((all || !l.length ? cm.pool : l).map((id) => cmKind(cm, id))); return P.TPLS.map((x) => x.k).filter((k) => s.has(k)); };
+  const cmUse = (cm, all) => { if (!cm.multi) return ['']; const l = cmIds(cm), s = new Set((all || !l.length ? cm.pool : l).map((id) => cmKind(cm, id))); return cmTpls().map((x) => x.k).filter((k) => s.has(k)); };
   const cmN = (cm, k) => cmIds(cm).filter((id) => cmKind(cm, id) === k).length;
   const cmMix = (cm) => cmUse(cm).filter((k) => cmN(cm, k)).map((k) => `${P.TPL_BY[k].ko} ${fmt(cmN(cm, k))}명`).join(', ');
 
@@ -6950,7 +6955,7 @@
     S.cm = {mode, kind: fu ? 'fu' : 'cold', step: fu ? step : 0, pool: pool.map((r) => r.id), only: only ? [...only] : null, sel: new Set(one ? [one.id] : pool.length === 1 ? [pool[0].id] : only ? pool.map((r) => r.id) : []), ok: false, reok: false, view: one ? 'edit' : 'to', pi: 0, sendCode: '', sending: false, results: null, picked: (o && o.picked) || 0};
     cmInit(S.cm, d);
     const kept = S.cmKept[cmKey(S.cm)];
-    if (kept && S.cm.multi) Object.entries(kept.kd || {}).forEach(([x, k]) => { if (S.cm.pool.includes(x) && P.TPL_BY[k]) S.cm.kd[x] = k; });
+    if (kept && S.cm.multi) Object.entries(kept.kd || {}).forEach(([x, k]) => { if (S.cm.pool.includes(x) && cmTpls().some((t) => t.k === k)) S.cm.kd[x] = k; });
     if (kept) { S.cm.kept = true; if (!one && !only) kept.sel.forEach((x) => { if (S.cm.pool.includes(x)) S.cm.sel.add(x); }); }
     if (o && o.sel) S.cm.sel = new Set(o.sel.filter((x) => S.cm.pool.includes(x)));
     S.cm.k = cmUse(S.cm)[0];
@@ -7020,7 +7025,7 @@
   function cmSetKind(ids, k) {
     const cm = S.cm;
     if (!cm || !cm.multi || cm.results || cm.hold) return;
-    ids.forEach((id) => { const own = P.tplOf(S.data.byId[id].prod), to = k || own; if (to === own) delete cm.kd[id]; else cm.kd[id] = to; });
+    ids.forEach((id) => { const own = cmOwn(S.data.byId[id]), to = k || own; if (to === own) delete cm.kd[id]; else cm.kd[id] = to; });
     const use = cmUse(cm);
     if (cm.mode === 'one' || !use.includes(cm.k)) cm.k = ids.length === 1 && cm.mode === 'one' ? cmKind(cm, ids[0]) : use[0];
     cmKeepSoon(); cmTouch(); cm.seen = false;
@@ -7124,14 +7129,14 @@
 
   // 한 명에게 보낼 때: 템플릿 고르기. 추천 품목에 맞는 쪽이 먼저 골라져 있습니다
   function cmKindOne(cm, r) {
-    const own = P.tplOf(r.prod), now = cmKind(cm, r.id), prod = r.prod.map((x) => (P.PRODUCT_BY[x] ? P.PRODUCT_BY[x].ko : '')).filter(Boolean).join(', ');
-    return `<div class="cm-k1"><h4 id="cm-k1-t">보낼 메일</h4><div class="seg2" role="group" aria-labelledby="cm-k1-t">${P.TPLS.map((x) => `<button type="button" data-act="cm-kind" data-id="${esc(r.id)}" data-k="${x.k}" aria-pressed="${x.k === now}">${esc(x.of)}</button>`).join('')}</div><p class="sub">${prod ? `추천 품목 ${esc(prod)}` : '추천 품목이 아직 없음'}${now === own ? '에 맞춰 골랐습니다' : ` 기준으로는 ${esc(P.TPL_BY[own].ko)} 메일입니다`}</p></div>`;
+    const own = cmOwn(r), now = cmKind(cm, r.id), prod = r.prod.map((x) => (P.PRODUCT_BY[x] ? P.PRODUCT_BY[x].ko : '')).filter(Boolean).join(', ');
+    return `<div class="cm-k1"><h4 id="cm-k1-t">보낼 메일</h4><div class="seg2" role="group" aria-labelledby="cm-k1-t">${cmTpls().map((x) => `<button type="button" data-act="cm-kind" data-id="${esc(r.id)}" data-k="${x.k}" aria-pressed="${x.k === now}">${esc(x.ko)}<small> ${x.n}종</small></button>`).join('')}</div><p class="sub">${prod ? `추천 품목 ${esc(prod)}` : '추천 품목이 아직 없음'}${now === own ? '에 맞춰 골랐습니다' : ` 기준으로는 ${esc(P.TPL_BY[own].ko)} 메일입니다`}${r.fry && now === own ? ` · ${esc(r.fry.why)}` : ''}<br>배너: ${esc(P.TPL_BY[now].inc)}</p></div>`;
   }
   const cmKaSay = (ch) => `메일은 추천 품목에 맞춰 골라 두었습니다${ch ? ` · ${fmt(ch)}명 바꿈` : ''}`;
   // 여러 명일 때: 고른 사람의 템플릿을 한꺼번에
   function cmKindAll(cm) {
     const n = cm.sel.size, ch = Object.keys(cm.kd).length;
-    return `<div class="cm-ka"><span class="sub" id="cm-ka-l">${cmKaSay(ch)}</span><div class="cm-kb" role="group" aria-label="고른 사람의 메일 한꺼번에 바꾸기">${P.TPLS.map((x) => `<button class="btn btn-sm" type="button" data-act="cm-kind-all" data-k="${x.k}"${n ? '' : ' disabled'}>모두 ${esc(x.ko)}</button>`).join('')}<button class="btn btn-sm" type="button" data-act="cm-kind-all" data-k=""${ch ? '' : ' disabled'}>추천대로</button></div></div>`;
+    return `<div class="cm-ka"><span class="sub" id="cm-ka-l">${cmKaSay(ch)}</span><div class="cm-kb" role="group" aria-label="고른 사람의 메일 한꺼번에 바꾸기">${cmTpls().map((x) => `<button class="btn btn-sm" type="button" data-act="cm-kind-all" data-k="${x.k}"${n ? '' : ' disabled'}>모두 ${esc(x.ko)}</button>`).join('')}<button class="btn btn-sm" type="button" data-act="cm-kind-all" data-k=""${ch ? '' : ' disabled'}>추천대로</button></div></div>`;
   }
 
   function renderCompose() {
@@ -7168,7 +7173,7 @@
     const toHtml = one
       ? `<div class="cm-one">${tierChip(rows[0].prio)}<div><b translate="no">${esc(rows[0].name)}</b><span class="sub">${esc(rows[0].title || '')} · ${esc(rows[0].company)} · ${esc(coKo(isoOf(rows[0])) || rows[0].country)}</span><span class="mono">${esc(rows[0].email)}</span><span class="tagrow">${warn(rows[0], null)}</span></div></div>${cm.multi ? cmKindOne(cm, rows[0]) : ''}`
       : `<div class="cm-quick" role="group" aria-label="묶어서 고르기">${cmGroups(cm).map(([k, l, ids]) => `<button class="chipb" type="button" data-act="cm-pick" data-k="${k}">${l} <b>${fmt(ids.length)}</b></button>`).join('')}${cmGroups(cm).length ? '' : '<span class="sub">묶어서 고를 사람이 없습니다. 초안이 있거나 이메일이 확인 안 된 사람이라 한 명씩 확인하고 고르세요.</span>'}<button class="btn btn-sm" type="button" data-act="cm-pick" data-k="none">모두 해제</button></div>${fu ? '' : '<p class="sub cm-dr" id="cm-dr" hidden></p>'}${cm.multi ? cmKindAll(cm) : ''}
-        ${rows.length > 5 ? `<div class="cm-fl"><select id="cm-show" aria-label="명단에서 볼 사람">${[['', `전체 ${fmt(rows.length)}명`], ['sel', '고른 사람만']].concat(fu ? [] : [['unv', `이메일 확인 안 됨 ${fmt(rows.filter((r) => r.unv).length)}명`], ['draft', `써 둔 초안 있음 ${fmt(rows.filter((r) => r.draft).length)}명`]]).concat(cm.multi ? P.TPLS.map((x) => ['t:' + x.k, `${x.ko} 메일 ${fmt(rows.filter((r) => cmKind(cm, r.id) === x.k).length)}명`]) : []).map(([k, l]) => `<option value="${k}"${k === (cm.show || '') ? ' selected' : ''}>${l}</option>`).join('')}</select><input type="search" id="cm-q" class="cm-q" value="${esc(cm.q || '')}" aria-label="받는 사람 찾기" placeholder="이름, 회사, 나라, 품목" autocomplete="off"></div>` : ''}<ul class="cm-list">${rows.map((r) => `<li data-id="${esc(r.id)}" data-q="${esc([r.name, r.company, r.country, coKo(isoOf(r)), r.email].concat(r.prod.map((x) => (P.PRODUCT_BY[x] ? P.PRODUCT_BY[x].ko : ''))).join(' ').toLowerCase())}"><label><input type="checkbox" data-cm="pick" value="${esc(r.id)}"${cm.sel.has(r.id) ? ' checked' : ''}>${tierChip(r.prio)}<span class="cm-who"><b translate="no">${esc(r.name)}</b><span class="sub">${esc(r.company)} · ${esc(coKo(isoOf(r)) || r.country)}</span><span class="mono sub">${esc(r.email)}</span><span class="sub">${r.grade ? `${esc(r.grade)}등급 ${r.score != null ? r.score + '점' : ''}` : ''}${r.prod.length ? ' · ' + r.prod.map((x) => esc(P.PRODUCT_BY[x] ? P.PRODUCT_BY[x].ko : '')).filter(Boolean).join(', ') : ''}</span></span><span class="tagrow" data-warn="${esc(r.id)}">${warn(r, cm.sel)}</span></label>${cm.multi ? `<select class="cm-ks" data-cm="kind" data-id="${esc(r.id)}" aria-label="${esc(r.name)}에게 보낼 메일">${P.TPLS.map((x) => `<option value="${x.k}"${cmKind(cm, r.id) === x.k ? ' selected' : ''}>${esc(x.of)}${P.tplOf(r.prod) === x.k ? ' (추천)' : ''}</option>`).join('')}</select>` : ''}<a class="cm-d" href="${buyerHref(r.id)}" target="_blank" aria-label="${esc(r.name)} 상세를 새 탭에서 열기">상세</a></li>`).join('')}</ul><p class="nil" id="cm-nil" role="status" hidden>맞는 사람이 없습니다.</p>`;
+        ${rows.length > 5 ? `<div class="cm-fl"><select id="cm-show" aria-label="명단에서 볼 사람">${[['', `전체 ${fmt(rows.length)}명`], ['sel', '고른 사람만']].concat(fu ? [] : [['unv', `이메일 확인 안 됨 ${fmt(rows.filter((r) => r.unv).length)}명`], ['draft', `써 둔 초안 있음 ${fmt(rows.filter((r) => r.draft).length)}명`]]).concat(cm.multi ? cmTpls().map((x) => ['t:' + x.k, `${x.ko} 메일 ${fmt(rows.filter((r) => cmKind(cm, r.id) === x.k).length)}명`]) : []).map(([k, l]) => `<option value="${k}"${k === (cm.show || '') ? ' selected' : ''}>${l}</option>`).join('')}</select><input type="search" id="cm-q" class="cm-q" value="${esc(cm.q || '')}" aria-label="받는 사람 찾기" placeholder="이름, 회사, 나라, 품목" autocomplete="off"></div>` : ''}<ul class="cm-list">${rows.map((r) => `<li data-id="${esc(r.id)}" data-q="${esc([r.name, r.company, r.country, coKo(isoOf(r)), r.email].concat(r.prod.map((x) => (P.PRODUCT_BY[x] ? P.PRODUCT_BY[x].ko : ''))).join(' ').toLowerCase())}"><label><input type="checkbox" data-cm="pick" value="${esc(r.id)}"${cm.sel.has(r.id) ? ' checked' : ''}>${tierChip(r.prio)}<span class="cm-who"><b translate="no">${esc(r.name)}</b><span class="sub">${esc(r.company)} · ${esc(coKo(isoOf(r)) || r.country)}</span><span class="mono sub">${esc(r.email)}</span><span class="sub">${r.grade ? `${esc(r.grade)}등급 ${r.score != null ? r.score + '점' : ''}` : ''}${r.prod.length ? ' · ' + r.prod.map((x) => esc(P.PRODUCT_BY[x] ? P.PRODUCT_BY[x].ko : '')).filter(Boolean).join(', ') : ''}</span></span><span class="tagrow" data-warn="${esc(r.id)}">${warn(r, cm.sel)}</span></label>${cm.multi ? `<select class="cm-ks" data-cm="kind" data-id="${esc(r.id)}" aria-label="${esc(r.name)}에게 보낼 메일">${cmTpls().map((x) => `<option value="${x.k}"${cmKind(cm, r.id) === x.k ? ' selected' : ''}>${esc(x.of)}${P.tplOf(r.prod) === x.k ? ' (추천)' : ''}</option>`).join('')}</select>` : ''}<a class="cm-d" href="${buyerHref(r.id)}" target="_blank" aria-label="${esc(r.name)} 상세를 새 탭에서 열기">상세</a></li>`).join('')}</ul><p class="nil" id="cm-nil" role="status" hidden>맞는 사람이 없습니다.</p>`;
 
     const t = cm.tpl, tools = `<div class="cm-tools" role="group" aria-label="본문에 넣기"><button class="btn btn-sm" type="button" data-act="cm-ins" data-k="이름">이름 넣기</button><button class="btn btn-sm" type="button" data-act="cm-ins" data-k="회사명">회사명 넣기</button>${fu ? '' : '<button class="btn btn-sm" type="button" data-act="cm-bold">굵게</button>'}<span class="spacer"></span><button class="btn btn-sm" type="button" data-act="cm-reset">원문으로 되돌리기</button></div>`;
     const bodyFld = `<div class="fld"><label for="cm-text">본문</label>${tools}<textarea id="cm-text" rows="14" aria-describedby="cm-text-bad cm-hint">${esc(tokShow(cm.text))}</textarea><div class="cm-bad" id="cm-text-bad" role="alert"></div></div>
@@ -7839,7 +7844,7 @@
         <span class="ge-w">${esc(e.why[f.k] || '시트에서 근거를 찾지 못했습니다')}</span></div>`;
     }).join('');
     return `<div class="ge-ed">${rows}
-      <div class="ge-e"><div><b class="ge-lab">추천 제품</b><span class="sub">${blankRec ? '시트 빈 칸에 적습니다' : '시트에 적힌 값을 그대로 둡니다'}</span></div><div class="ge-p">${blankRec ? (e.gate ? `<span class="reqc">${esc(e.rec)}</span>` : P.PRODUCTS.map((p) => `<button type="button" class="ge-c" data-act="ge-rec" data-id="${id}" data-k="${p.k}" aria-pressed="${rk.includes(p.k)}">${esc(p.ko)}</button>`).join('')) : prodTags(r)}</div></div>
+      <div class="ge-e"><div><b class="ge-lab">추천 제품</b><span class="sub">${blankRec ? '시트 빈 칸에 적습니다' : '시트에 적힌 값을 그대로 둡니다'}</span></div><div class="ge-p">${blankRec ? (e.gate ? `<span class="reqc">${esc(e.rec)}</span>` : P.PRODUCTS.map((p) => `<button type="button" class="ge-c" data-act="ge-rec" data-id="${id}" data-k="${p.k}" aria-pressed="${rk.includes(p.k)}">${esc(p.ko)}</button>`).join('')) : prodTags(r)}${blankRec && e.recWhy && !(S.ge.ed[r.id] && S.ge.ed[r.id].rec != null) ? `<span class="sub">${esc(e.recWhy)}</span>` : ''}</div></div>
       <dl class="kv ge-kv"><dt>회사 소개</dt><dd>${esc(geCut(discIntro(r) || r.intro || '—', 420))}</dd><dt>취급 품목</dt><dd>${esc(geCut(r.handles || '—', 160))}</dd>${peers.length ? `<dt>같은 회사 등급</dt><dd>${peers.slice(0, 6).map((x) => `${esc(adPlain(x.name))} <b>${esc(x.grade)}${x.score != null ? ' ' + x.score : ''}</b>`).join(' · ')}${peers.length > 6 ? ` 외 ${peers.length - 6}명` : ''}</dd>` : ''}${e.gate ? `<dt>탈락 사유</dt><dd>${esc(e.gate)} — 합계와 상관없이 C등급, 59점까지</dd>` : ''}</dl></div>`;
   }
   function geFoot() {

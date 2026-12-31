@@ -84,10 +84,16 @@
   ];
   const PRODUCT_BY = Object.fromEntries(PRODUCTS.map((p) => [p.k, p]));
   // 콜드메일 템플릿 (v41). k 와 ko 는 Code.gs TPL_KIND 와 같아야 합니다
-  const TPLS = [{k: 'kimchi', ko: '김치전믹스', of: '김치전믹스'}, {k: 'batter', ko: '튀김가루', of: '튀김가루·치킨튀김가루'}];
+  const TPLS = [{k: 'kimchi', ko: '김치전믹스', of: '김치전믹스', n: 2, inc: '순한맛·매운맛'}, {k: 'chicken', ko: '치킨튀김가루', of: '치킨튀김가루 3종', n: 3, inc: '덴푸라·치킨·매운 치킨'},
+    {k: 'batter', ko: '튀김가루', of: '튀김가루 5종', n: 5, inc: '핫도그·덴푸라·치킨·매운 치킨·부침'}];
   const TPL_BY = Object.fromEntries(TPLS.map((x) => [x.k, x]));
-  // 추천 품목에서 먼저 적힌 것으로. 김치전믹스·튀김가루·치킨튀김가루가 없으면(부침가루, 미정) 지금까지처럼 김치전믹스
-  const tplOf = (prod) => { const k = (prod || []).find((x) => /^(kimchi|tempura|chicken)$/.test(x)); return k && k !== 'kimchi' ? 'batter' : 'kimchi'; };
+  // 추천 품목 → 템플릿 (v42). 김치전믹스가 튀김가루·치킨튀김가루보다 먼저 적혀 있으면 김치전믹스.
+  // 그 밖에는 추천 품목을 모두 보여 줄 수 있는 쪽: 치킨튀김가루만이면 3종, 튀김가루나 부침가루가 있으면 5종. 품목이 없으면 김치전믹스
+  const tplOf = (prod) => {
+    const l = prod || [], k = l.find((x) => /^(kimchi|tempura|chicken)$/.test(x));
+    if (k === 'kimchi') return 'kimchi';
+    return l.includes('tempura') || l.includes('pancake') ? 'batter' : k ? 'chicken' : 'kimchi';
+  };
 
   const PERSON = {
     verified: {ko: 'Verified', tone: 'ok'}, pending: {ko: 'Pending', tone: 'warn'}, pending_more: {ko: 'Pending(추가확인)', tone: 'warn'},
@@ -813,6 +819,8 @@
       const mates = byCo.get(r.ckey).filter((x) => x !== r);
       r.mates = mates.map((x) => x.id);
       r.coSent = mates.filter((x) => x.c.sent).length;
+      // 시트에 튀김가루와 치킨튀김가루가 함께 적힌 사람은 한쪽으로 (v42). 시트 값(r.recommend)은 그대로 둡니다
+      if (r.prod.includes('tempura') && r.prod.includes('chicken')) { r.fry = fryLine(r, mates); r.prod = r.prod.filter((p) => p !== (r.fry.k === 'chicken' ? 'tempura' : 'chicken')); }
     }
     const data = {
       today, fetchedAt: norm.fetchedAt, spreadsheet: norm.spreadsheet, sheets: buyerSheets, otherSheets, candidates, candSheets, sialSheets, memoName,
@@ -1039,6 +1047,37 @@
   }
   const rawCell = (r, re) => { const x = (r.raw || []).find(([h]) => re.test(h.replace(/\s/g, ''))); return x ? x[1] : ''; };
 
+  /* ---------- 튀김가루와 치킨튀김가루 나누기 (v42) ----------
+     치킨튀김가루 군: 덴푸라·치킨·매운 치킨(배너 3종). 튀기는 메뉴가 정해진 곳.
+     튀김가루 군: 거기에 핫도그·부침까지(배너 5종). 여러 품목을 되파는 곳, 핫도그·부침 메뉴도 있는 곳.
+     보는 순서: ① 담당 품목 ② 취급 품목·메뉴 ③ 업태(회사명·소개 → SIAL 에 스스로 고른 업종) ④ 근거가 없으면 3종을 다 담은 5종.
+     같은 회사는 결과가 같도록 그 회사 줄들의 소개를 모아서 봅니다. 우리가 적은 제안·제품 이름은 근거로 세지 않습니다 */
+  const FRY = {
+    chick: /치킨|닭|너겟|가라아게|chicken|poultry|nugget|karaage|\bwings?\b/i,
+    main: /치킨\s*(?:전문|프랜차이즈|체인|레스토랑|매장|조리|외식|제조|운영|브랜드)|(?:한국식|프라이드|코팅|냉동)\s*치킨|치킨\s*\S{0,6}\s*(?:제조|가공)/,
+    wide: /핫\s*도그|콘\s*도그|분식|길거리\s*음식|부침|파전|해물전|pancake|corn\s*-?dogs?|hot\s*-?dogs?|street\s*food/i,
+    fixed: /가맹점\s*공동구매|(?:정해진|고정)\s*메뉴/,
+    sell: /도매|유통|수입|무역|공급|납품|조달|공동구매|캐시앤캐리|슈퍼마켓(?!\s*안)|하이퍼마켓|마트|리테일러|리테일\s*체인|대형\s*(?:소매|리테일)|온라인|cash\s*(?:&|and)?\s*(?:and\s*)?carry|wholesal|distribut|import|export|supermarket|hypermarket/i,
+    cook: /레스토랑|식당|외식\s*(?:그룹|브랜드|프랜차이즈|체인|기업|법인)|프랜차이즈|패스트\s*(?:캐주얼|푸드)|피자|버거|스테이크|바비큐|이자카야|야키토리|스시|호텔|리조트|크루즈|기내식|케이터링|급식|restaurant|caf[eé]|catering|hotel|cruise|\bbbq\b|\bqsr\b/i,
+    nameSell: /cash\s*(?:&|and)?\s*(?:and\s*)?carry|wholesal|distribut|food\s*service|\bimports?\b|trading/i, nameCook: /restaurant|burger|pizza|steak|\bbbq\b|hotel|cruise/i
+  };
+  const fryRole = (t) => (FRY.fixed.test(t) ? 'cook' : FRY.sell.test(t) ? 'sell' : FRY.cook.test(t) ? 'cook' : '');
+  function fryLine(r, mates) {
+    if (r.prod.includes('pancake')) return {k: 'tempura', why: '부침가루도 함께 추천'};
+    if (/poultry|chicken|가금|닭/i.test(r.title)) return {k: 'chicken', why: '닭고기 담당'};
+    const own = [r].concat(mates || []), name = own.map((x) => x.company).join(' · ');
+    // 소개: SIAL 표시 앞은 사람이 확인해 적은 글, 뒤는 바이어가 등록할 때 고른 업종. 통관 기록(HMRC … 수입)과 관심 분야는 업태가 아니라 뺌
+    const cut = own.map((x) => fitText({intro: x.intro}).replace(/테마 관심사:[^·/]*(?:\/\s*Foodservice[^·/]*)?/g, ' ').replace(/HMRC\s*[\d.·\s]+(?:\d+개월)?\s*수입/g, ' ').replace(/(?:치킨\s*)?(?:튀김|부침)\s*가루|김치전\s*믹스/g, ' ').split(/SIAL\s*Paris\s*2026/));
+    const head = cut.map((c) => c[0]).join(' · '), tail = cut.map((c) => c.slice(1).join(' ')).join(' · ');
+    const goods = own.map((x) => str(x.handles).replace(/상담 품목:.*/, '')).filter(Boolean), said = [name, head].concat(goods).join(' · ');
+    const role = (FRY.nameSell.test(name) ? 'sell' : '') || fryRole(head + ' · ' + goods.join(' · ')) || (FRY.nameCook.test(name) ? 'cook' : '') || fryRole(tail);
+    if (FRY.wide.test(said)) return {k: 'tempura', why: '핫도그·부침 메뉴도 취급'};
+    if (FRY.chick.test(said) && (role !== 'sell' || FRY.chick.test(name) || FRY.main.test(head) || goods.some((g) => FRY.chick.test(g) && g.split(/[·,/、]/).length <= 2))) return {k: 'chicken', why: '치킨 메뉴가 중심'};
+    if (role === 'sell') return {k: 'tempura', why: '여러 품목을 되파는 곳'};
+    if (role === 'cook') return {k: 'chicken', why: '정해진 메뉴를 직접 조리하는 곳'};
+    return {k: 'tempura', why: '업태를 알 수 없어 품목이 더 많은 쪽', guess: true};
+  }
+
   // 한 사람 평가 제안. peers: 같은 회사 다른 줄(소개가 비었을 때 근거로, 추천 제품·기존 등급 비교에)
   // → {parts:{prod,chan,b2b,who,src} (근거가 없으면 null), why:{…}, gate:탈락 사유, ready, score, grade, edge, rec}
   function fitEval(r, peers) {
@@ -1108,7 +1147,7 @@
     if (r.emailOk && !r.freeMail) { parts.src += 1; seen.push('업무 메일'); }
     parts.src = Math.min(10, parts.src); why.src = seen.join(' · ') || '확인된 근거 없음';
 
-    return Object.assign({parts, why, gate, rec: r.prod.length ? '' : fitRec(why, gate, mates)}, fitTotal(parts, gate));
+    return Object.assign({parts, why, gate}, r.prod.length ? {rec: '', recWhy: ''} : fitRec(why, gate, mates, r), fitTotal(parts, gate));
   }
   // 점수·등급. 탈락 사유가 있으면 합계가 높아도 59점(C)에서 멈춥니다. 빈 항목이 있으면 등급을 내지 않습니다
   function fitTotal(parts, gate) {
@@ -1116,18 +1155,18 @@
     const sum = FIT.reduce((a, f) => a + parts[f.k], 0), score = gate ? Math.min(59, sum) : sum;
     return {ready: true, score, grade: fitBand(score), edge: !gate && [80, 60].some((c) => score >= c - FIT_EDGE && score < c + FIT_EDGE)};
   }
-  // 추천 제품 제안: 같은 회사에 이미 적힌 것 → 업태·취급 품목 (기존 시트에서 많이 쓴 짝)
-  function fitRec(why, gate, mates) {
-    if (gate) return '보류(' + gate + ')';
+  // 추천 제품 제안: 같은 회사에 이미 적힌 것 → 업태·취급 품목 (기존 시트에서 많이 쓴 짝).
+  // 튀김가루와 치킨튀김가루는 함께 적지 않고 fryLine 이 고른 한쪽만 적습니다 (v42)
+  function fitRec(why, gate, mates, r) {
+    if (gate) return {rec: '보류(' + gate + ')', recWhy: ''};
     const m = mates.find((x) => x.prod.some((p) => p !== 'hold'));
-    if (m) return m.recommend;
-    const p = why.prod || '', c = why.chan || '', kr = /한국 식품/.test(p);
-    if (/치킨/.test(p)) return '치킨튀김가루';
-    if (/외식 도매/.test(c)) return '튀김가루·치킨튀김가루';
-    if (/외식 체인|단독 식당/.test(c)) return kr ? '부침가루·김치전믹스' : '튀김가루';
-    if (/도매/.test(c)) return kr ? '김치전믹스·부침가루' : '김치전믹스·튀김가루';
-    if (/리테일 체인/.test(c)) return kr ? '김치전믹스·부침가루' : '김치전믹스·튀김가루';
-    return p ? '김치전믹스' : '';
+    if (m) return {rec: m.fry ? m.prod.map((x) => PRODUCT_BY[x].ko).join('·') : m.recommend, recWhy: '같은 회사에 적힌 품목'};
+    const p = why.prod || '', c = why.chan || '', kr = /한국 식품/.test(p), one = (rec) => ({rec, recWhy: ''});
+    const fry = () => { const f = fryLine(r, mates); return {rec: PRODUCT_BY[f.k].ko, recWhy: f.why}; };
+    if (/치킨/.test(p) || /외식 도매/.test(c)) return fry();
+    if (/외식 체인|단독 식당/.test(c)) return kr ? one('부침가루·김치전믹스') : fry();
+    if (/도매|리테일 체인/.test(c)) return one(kr ? '김치전믹스·부침가루' : '김치전믹스·튀김가루');
+    return one(p ? '김치전믹스' : '');
   }
   // 평가 대상: 담당자가 있는데 등급이 비어 있고, 중복·퇴사·반송으로 멈춘 줄이 아닌 사람. 재직 확인 전이라도 됩니다
   const fitWhyNot = (r) => (!str(r.name) ? '담당자 찾기 전' : /중복/.test(r.process) ? '중복 줄' : r.c && (r.c.pk === 'left' || r.c.pk === 'mismatch') ? '퇴사·업무 불일치' : r.c && ['bounced', 'dnc', 'not_interested'].includes(r.c.sales) ? '반송·거절' : '');
@@ -2411,7 +2450,7 @@
     SALES, SALES_BY, PHASES, ACTIONS, ACTION_BY, PRODUCTS, PRODUCT_BY, TPLS, TPL_BY, tplOf, PERSON, MAIL, LI, MANAGED, MANUAL_CHECKS, COLD_MAIL, REPLY_SALES,
     PRIORITY, PRIORITY_BY, STAGES, isValid, isUnv, priorityOf, stagesOf, addrKey, applyGmail, fuPick,
     build, classify, followup, mapHeader, shortLabel, normalizeResponse, readMemo, productKeys, companyKey, linkedinKey,
-    personKey, mailKey, FIT, fitEval, fitTotal, fitBand, fitWhyNot, needFit, checklist, leftTokens, wordsOf, prodsIn, markSent, sentDates, alreadySent, linkedinNote, category, domainMatches, lawHint,
+    personKey, mailKey, FIT, fryLine, fitEval, fitTotal, fitBand, fitWhyNot, needFit, checklist, leftTokens, wordsOf, prodsIn, markSent, sentDates, alreadySent, linkedinNote, category, domainMatches, lawHint,
     search, parseQuery, applyOrigin,
     todayKST, addBiz, bizDays, dayDiff, md2, isEmail, ktClean, ktNameWhy, ktCountry, ktHs, ktFood
   };
