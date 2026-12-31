@@ -1438,6 +1438,76 @@
     return {packs, base, won, home, clrAuto: auto, terms};
   }
 
+  /* ---------- 소매가 역산 (현지 소비자가 → CIF → FOB) ----------
+     호주 Austrade 'Demand based pricing template'(소비자가에서 거꾸로 내려오는 엑셀)의 순서를 따르되 아래 네 곳을 고쳤습니다(2026-12-31 받은 파일로 확인).
+       1) 원본 D33 =SUM(D30:D32) 은 비용 합계에 CIF 자신을 더해, D34 가 늘 -(운임+보험)이 됩니다 → 운임·보험만 더합니다
+       2) 원본은 CIF 에서 운임·보험을 뺀 값을 CIP, 거기서 수출국 내륙운송·서류비까지 뺀 값을 FOB 라고 부릅니다. 같은 기관의 Cost plus 템플릿대로면 앞의 것이 FOB 입니다
+       3) 원본은 관세를 손으로 셈해 넣습니다(CIF 를 알아야 관세를 알 수 있음) → 세율로 풀어 셈합니다
+       4) 원본에는 수입사 마진 칸이 없습니다
+     마진은 '파는 값'에 대한 비율입니다(원가에 붙이는 마크업이 아님).
+     base: 관세를 매기는 값. 영국·EU 는 CIF, 호주는 FOB(국제 운임·보험을 뺀 Customs value)
+     세율 pre 는 한국산 협정세율, mfn 은 기본세율. hs 에 없는 pre 는 협정세율이 없는 품목 */
+  const RT_HS = [['1901200000', '1901.20', '제과용 믹스'], ['1901909990', '1901.90', '그 밖의 가루 조제품']];
+  const RT_MK = {
+    AU: {ko: '호주', cur: 'AUD', tax: 'GST', vat: 0, base: 'fob', api: null, fta: '한·호주 FTA', duty: {1901200000: {mfn: 5, pre: 0}, 1901909990: {mfn: 5, pre: 0}}},
+    GB: {ko: '영국', cur: 'GBP', tax: 'VAT', vat: 0, base: 'cif', api: '', fta: '한·영 FTA'},
+    NL: {ko: '네덜란드', cur: 'EUR', tax: 'BTW', vat: 9, base: 'cif', api: 'xi/', fta: '한·EU FTA'}
+  };
+  // o: {p 소비자가(세금 포함), vat, rm 소매점 마진, im 수입사 마진 (%), cc 통관비, il 현지 운송비 (현지 통화/팩), fi 운임·보험(US$/팩), fx 현지 통화 1 = US$, kg 팩 순중량, base, duty {pct, kg100 현지 통화/100kg}}
+  function retailBack(o) {
+    const d = o.duty, v = (k) => (o[k] || 0) / 100; if (!(o.p > 0 && o.fx > 0 && d && v('rm') < 1 && v('im') < 1) || (d.kg100 > 0 && !(o.kg > 0))) return null;
+    const net = o.p / (1 + v('vat')), rm = net * v('rm'), sell = net - rm, im = sell * v('im'), land = sell - im, loc = (o.cc || 0) + (o.il || 0), fi = (o.fi || 0) / o.fx, spec = d.kg100 > 0 ? (d.kg100 * o.kg) / 100 : 0, t = d.pct / 100;
+    const cif = o.base === 'fob' ? (land - loc - spec - fi) / (1 + t) + fi : (land - loc - spec) / (1 + t), fob = cif - fi, duty = land - loc - cif;
+    return {net, tax: o.p - net, rm, sell, im, land, loc, duty, cif, fi, fob, usd: {cif: cif * o.fx, fob: fob * o.fx}, minus: !(fob > 0)};
+  }
+  // 거꾸로: FOB(US$/팩)로 팔면 현지 소비자가(세금 포함)가 얼마가 되는지
+  function retailUp(fobUsd, o) {
+    const d = o.duty, v = (k) => (o[k] || 0) / 100; if (!(fobUsd > 0 && o.fx > 0 && d && v('rm') < 1 && v('im') < 1) || (d.kg100 > 0 && !(o.kg > 0))) return null;
+    const fob = fobUsd / o.fx, fi = (o.fi || 0) / o.fx, cif = fob + fi, duty = ((o.base === 'fob' ? fob : cif) * d.pct) / 100 + (d.kg100 > 0 ? (d.kg100 * o.kg) / 100 : 0);
+    return ((cif + duty + (o.cc || 0) + (o.il || 0)) / (1 - v('im')) / (1 - v('rm'))) * (1 + v('vat'));
+  }
+  // 세율 글자 → {pct, kg100, txt}. '7.60 % + 27.25 EUR / 100 kg' 까지만 읽고, 모르는 모양(MAX, EA 그대로 등)은 null (짐작하지 않음)
+  function dutyRead(s) {
+    const txt = String(s == null ? '' : s).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), m = /^(\d+(?:\.\d+)?) ?%(?: ?\+ ?(\d+(?:\.\d+)?) ?(?:EUR|GBP) ?\/ ?100 ?kg)?$/.exec(txt);
+    return m ? {pct: Number(m[1]), kg100: Number(m[2] || 0), txt} : null;
+  }
+  const dutyKo = (d) => `${d.pct}%${d.kg100 > 0 ? ` + €${d.kg100}/100kg` : ''}`;
+  // 어느 세율로 셈할지: 밀가루까지 역내산이어야 하는 규정이면 역내산(k)이라고 고른 때만 협정세율. 모르면(q) 기본세율
+  const rateUse = (pre, mfn, flour, w) => (pre && (!flour || w === 'k') ? 'pre' : mfn ? 'mfn' : '');
+  // 영국 정부 Trade Tariff API(v2 commodities) 응답 → {mfn, pre, vat, ea, end}. day 에 살아 있는 줄만. xi/ 주소는 북아일랜드용이라 EU 세율(TARIC)과 같음
+  function tariffPick(j, day, c) {
+    const inc = {}; (j.included || []).forEach((x) => { inc[x.type + ':' + x.id] = x; });
+    const of = (x, k) => { const r = (x.relationships || {})[k], q = r && r.data; return (q && inc[q.type + ':' + q.id]) || (q ? {id: q.id, attributes: {}} : null); }, out = {mfn: null, pre: null, vat: null, ea: false, code: String(((j.data || {}).attributes || {}).goods_nomenclature_item_id || '')}, vats = new Set();
+    (j.included || []).filter((x) => x.type === 'measure' && x.attributes.import).forEach((x) => {
+      const a = x.attributes, s = ymd10(a.effective_start_date), e = ymd10(a.effective_end_date), ty = (of(x, 'measure_type') || {}).id, ar = (of(x, 'geographical_area') || {}).id, raw = ((of(x, 'duty_expression') || {}).attributes || {}).base;
+      if ((s && s > day) || (e && e < day)) return;
+      const d = dutyRead(a.resolved_duty_expression || raw), put = (k) => { if (out[k] && out[k].pct != null) return; out[k] = d || {pct: null, kg100: 0, txt: String(raw || '').replace(/<[^>]+>/g, '')}; };
+      if (ty === '103' && ar === '1011') { put('mfn'); out.ea = /\bEA\b/.test(raw || ''); } else if (ty === '142' && ar === (c || 'KR')) put('pre'); else if (ty === '305' && raw) vats.add(raw.replace(/<[^>]+>/g, ''));
+    });
+    if (vats.size === 1) { const d = dutyRead([...vats][0]); out.vat = d ? d.pct : null; }
+    return out.mfn ? out : null;
+  }
+  // 원산지 규정 응답 → {txt 원문, flour: 밀가루(11류)까지 역내산이어야 하는지}. 규정이 바뀌면 flour 가 false 로 바뀝니다
+  function rooPick(j) {
+    const r = (j.included || []).filter((x) => x.type === 'rules_of_origin_rule').map((x) => String(x.attributes.rule || '').replace(/\{\{[^}]*\}\}/g, '').replace(/<[^>]+>/g, ' ').replace(/arewholly/g, 'are wholly').replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean);
+    return r.length ? {txt: r.join(' / '), flour: r.some((t) => /Chapter 11\b[^,]*wholly obtained/i.test(t))} : null;
+  }
+  /* Austrade 공식 엑셀(받은 그대로)에 값을 채우고 틀린 수식·이름을 바로잡은 파일. 파일이 우리가 확인한 모양과 다르면(이미 고쳐졌거나 판이 바뀜) 만들지 않습니다
+     r: retailBack 결과, o: 넣은 값 */
+  async function demandFill(buf, o, r) {
+    const b = await xlOpen(buf), path = 'xl/worksheets/sheet1.xml', no = () => { throw new Error('Austrade 엑셀의 모양이 확인한 판과 다릅니다'); };
+    let xml = await b.get(path); const wb = await b.get('xl/workbook.xml'), f = (ref) => { const m = new RegExp(`<c r="${ref}"[^>]*>\\s*<f>([^<]*)</f>`).exec(xml); return m ? m[1] : ''; };
+    if (f('D33') !== 'SUM(D30:D32)' || f('D34') !== 'D30-D33' || f('D24') !== 'D19-D23' || f('D41') !== 'D37-D40' || f('D23') !== 'SUM(D20:D22)') no();
+    const n = (x) => Math.round(x * 1e4) / 1e4, put = {C5: `Filled ${o.day}. ${o.name || 'Product'}, ${o.mk}, per pack. D33 formula and FOB/EXW labels corrected.`, C9: `Retail price incl. tax (${o.cur})`, D9: n(o.p), D10: n(r.tax), C15: `Retailer margin ${o.rm || 0}% + importer margin ${o.im || 0}%`, D15: n(r.rm + r.im), D20: n(o.cc || 0), C21: `Import duty (${o.duty.txt || o.duty.pct + ' %'}, on ${o.base.toUpperCase()} value)`, D21: n(r.duty), D22: n(o.il || 0),
+      C26: 'CIF converted to US dollars', C27: `CIF named place in USD (1 ${o.cur} = ${n(o.fx)} USD)`, D27: {f: `D24*${n(o.fx)}`}, C29: 'Free on Board (FOB) in USD', C30: 'CIF named place in USD', C31: 'Freight and insurance', D31: n(o.fi || 0), D32: 0, D33: {f: 'SUM(D31:D32)'}, C34: 'FOB named place in USD', C36: 'Ex Works (EXW) in USD', C37: 'FOB named place in USD', C38: 'Freight to port and export costs', D38: n(o.home || 0), D39: 0, C41: 'EXW named place in USD', C43: 'EXW after duty drawback in USD', C44: 'EXW named place in USD', C46: 'EXW after duty drawback in USD'};
+    Object.entries(put).forEach(([ref, v]) => {
+      const re = new RegExp(`<c r="${ref}"([^>]*?)(?:/>|>[\\s\\S]*?</c>)`); if (!re.test(xml)) no();
+      xml = xml.replace(re, (a, at) => { const s = (/\bs="\d+"/.exec(at) || [''])[0], h = `<c r="${ref}"${s ? ' ' + s : ''}`; return typeof v === 'number' ? `${h}><v>${v}</v></c>` : v.f ? `${h}><f>${v.f}</f></c>` : `${h} t="inlineStr"><is><t xml:space="preserve">${xlEsc(v)}</t></is></c>`; });
+    });
+    xml = xml.replace(/(<c\b[^>]*>\s*<f>[^<]*<\/f>)<v>[^<]*<\/v>/g, '$1');
+    return xlSave(b, {[path]: xml, 'xl/workbook.xml': /<calcPr\b/.test(wb) ? wb.replace(/<calcPr\b/, '<calcPr fullCalcOnLoad="1"') : wb.replace('</workbook>', '<calcPr fullCalcOnLoad="1"/></workbook>')});
+  }
+
   /* ---------- 라벨링 규정 변동: 기관마다 다른 응답에서 '지금 판의 날짜'와 '앞으로 시행될 판'만 꺼냅니다 ----------
      반환 {d: 지금 판, next: 다음 시행일 또는 '', note} · 읽지 못하면 null(화면은 마지막으로 받은 값을 그대로 둡니다) */
   const isYmd = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
@@ -2321,7 +2391,7 @@
   const api = {
     CUS, CUS_MAX, cusCols, cusCountry, cusClean, cusReader, cusTag, cusYm,
     NIP, nipCalc, nipOwn, nipFmt, npcBackup, nipLabel, labelSvg, labelPdf, GOV, GOV_F, govNums, govSteps, govText, govLabel, ORIGIN, originForms, originPct, originBar, originText, originLabel, originGov, ORIGIN_GOV, IF_G, IF_STD, IF_CAT, ifParse, ifCat, ifKo, ifYm, ifRows, ifMerge, ifPick, AU_FOOD, AU_RISK, AU_HSR, AU_CHAR, AU_AL, auKey, auIndex, auAdd, auParse, auFind, auRun, auText, auClaims, auReduce, auNpsc, auHsr, auHsrUp, auHand, auSig0, xlOpen, xlSave, xlParse, xlSheet, xlCalc, hsrBook, hsrRun, hsrFill, auChar, labelRev, labelState, labelAllergens, labelFda, labelFsa,
-    BOXES, PALLETS, PL_GAP, PL_TOP, PL_LCL, packFloor, loadOne, palStack, palMost, palOne, loadPlan, ceil4, PRICE_HOME, priceQuote, moneyIn, priceMiss, fxGap,
+    BOXES, PALLETS, PL_GAP, PL_TOP, PL_LCL, packFloor, loadOne, palStack, palMost, palOne, loadPlan, ceil4, PRICE_HOME, priceQuote, RT_HS, RT_MK, retailBack, retailUp, dutyRead, dutyKo, rateUse, tariffPick, rooPick, demandFill, moneyIn, priceMiss, fxGap,
     SALES, SALES_BY, PHASES, ACTIONS, ACTION_BY, PRODUCTS, PRODUCT_BY, PERSON, MAIL, LI, MANAGED, MANUAL_CHECKS, COLD_MAIL, REPLY_SALES,
     PRIORITY, PRIORITY_BY, STAGES, isValid, isUnv, priorityOf, stagesOf, addrKey, applyGmail, fuPick,
     build, classify, followup, mapHeader, shortLabel, normalizeResponse, readMemo, productKeys, companyKey, linkedinKey,

@@ -4292,7 +4292,7 @@
   const exSubs = () => EX_SUBS.filter(([k]) => k !== 'quote' || exMeta().quote); // 서버가 v35 이상일 때만
   // 수출 정보 안의 세 화면. 나라별 수입·통관 문제는 서버가 v30 이상일 때만
   const EX_VIEWS = [['', '한국 수출', 'chart'], ['market', '나라별 수입', 'globe'], ['cases', '통관 문제', 'alert']];
-  const EX_LEDE = {au: '제품 하나를 원재료부터 수입검사까지 호주 법령 원문과 맞춰 봅니다.', auing: '한글 원재료명을 붙여 넣으면 호주에서 쓸 수 있는지 보고, 라벨에 적을 영어 문구로 바꿉니다.', auclaim: '저지방, 단백질 함유처럼 포장에 내세우는 말을 써도 되는지 봅니다.', auhsr: '호주 식품 앞면에 붙는 별점을 정부 공식 계산기와 같은 계산식으로 셉니다.', aupack: '포장 크기를 넣으면 내용량 글자를 몇 mm로 적어야 하는지 나옵니다.', aucheck: '호주 통관에서 무엇을 얼마나 검사하고, 한국산이 왜 떨어졌는지 봅니다.', origin: '호주에서 팔 제품의 원산지 라벨을 고르면 호주 정부 도구가 만든 원본 파일을 받습니다.', nip: '배합비를 넣으면 호주·뉴질랜드 정부 계산기와 같은 영양정보표가 나옵니다.', price: '원가와 운임을 넣어 EXW·FOB·CFR·CIF 단가를 정합니다.', docs: '상업송장과 포장명세서를 예시를 보며 작성합니다.', label: '나라별 라벨에 무엇을 적는지 공식 예시로 보고, 규정이 바뀌면 알려 줍니다.', info: '품목마다 어느 나라에 시장이 있는지 보고, 그 나라의 바이어를 찾습니다.', quote: '견적에 쓸 환율과 부산발 컨테이너 운임을 확인합니다.', customs: '수출신고번호로 수리·선적·출항을 확인하고, 적재 기한을 놓치지 않게 챙깁니다.', cargo: '저장한 수출 건과 화물의 위치·통관 단계를 한 화면에서 봅니다.', calc: '박스 크기와 수량으로 CBM과 컨테이너 적재량을 계산합니다.'};
+  const EX_LEDE = {au: '제품 하나를 원재료부터 수입검사까지 호주 법령 원문과 맞춰 봅니다.', auing: '한글 원재료명을 붙여 넣으면 호주에서 쓸 수 있는지 보고, 라벨에 적을 영어 문구로 바꿉니다.', auclaim: '저지방, 단백질 함유처럼 포장에 내세우는 말을 써도 되는지 봅니다.', auhsr: '호주 식품 앞면에 붙는 별점을 정부 공식 계산기와 같은 계산식으로 셉니다.', aupack: '포장 크기를 넣으면 내용량 글자를 몇 mm로 적어야 하는지 나옵니다.', aucheck: '호주 통관에서 무엇을 얼마나 검사하고, 한국산이 왜 떨어졌는지 봅니다.', origin: '호주에서 팔 제품의 원산지 라벨을 고르면 호주 정부 도구가 만든 원본 파일을 받습니다.', nip: '배합비를 넣으면 호주·뉴질랜드 정부 계산기와 같은 영양정보표가 나옵니다.', price: '원가와 운임을 넣어 EXW·FOB·CFR·CIF 단가를 정합니다.', retail: '현지 소비자가에서 세금, 마진, 관세, 운임을 빼서 목표 FOB를 구합니다.', docs: '상업송장과 포장명세서를 예시를 보며 작성합니다.', label: '나라별 라벨에 무엇을 적는지 공식 예시로 보고, 규정이 바뀌면 알려 줍니다.', info: '품목마다 어느 나라에 시장이 있는지 보고, 그 나라의 바이어를 찾습니다.', quote: '견적에 쓸 환율과 부산발 컨테이너 운임을 확인합니다.', customs: '수출신고번호로 수리·선적·출항을 확인하고, 적재 기한을 놓치지 않게 챙깁니다.', cargo: '저장한 수출 건과 화물의 위치·통관 단계를 한 화면에서 봅니다.', calc: '박스 크기와 수량으로 CBM과 컨테이너 적재량을 계산합니다.'};
   const EX_HELP = `<section><h3>수출 업무</h3><dl class="hp-d">
           <div><dt>HS 코드</dt><dd>관세청 품목 번호. 6자리까지는 전 세계가 같고, 10자리는 한국 기준입니다.</dd></div>
           <div><dt>수출신고 수리</dt><dd>세관이 수출을 허락한 때. 이 날부터 30일이 적재의무기한입니다.</dd></div>
@@ -4482,9 +4482,9 @@
     const view = sub === 'info' && exMeta().market && EX_VIEWS.some(([k]) => k && k === parts[2]) ? parts[2] : '';
     if (x.view !== view) { x.view = view; x.sort = 'u'; x.dir = 'desc'; x.all = false; }
     if (parts[0] === 'hs' && /^\d{4}$|^\d{6}$|^\d{10}$/.test(parts[1] || '')) { if (x.hs !== parts[1]) { x.sel = ''; x.all = false; x.krMore = false; } x.hs = parts[1]; store.set('lkp-ex-hs', x.hs); exSeen(x.hs); }
-    x.calc = parts[0] === 'cargo' && parts[1] === 'calc'; x.price = sub === 'quote' && parts[1] === 'price'; x.docs = sub === 'customs' && parts[1] === 'docs'; x.label = sub === 'customs' && parts[1] === 'label'; x.au = sub === 'au' && AU_TAB.some(([k]) => k === parts[1]) ? parts[1] : ''; x.nip = x.au === 'nip'; x.origin = x.au === 'origin'; x.laCmp = x.label && parts[2] === 'all'; x.tools = x.label && parts[2] === 'tools'; if (x.tools) { const k = String(parts[3] || '').toUpperCase(); x.tl = LA_TL.some((q) => q.k === k) ? k : x.tl || 'HK'; }
+    x.calc = parts[0] === 'cargo' && parts[1] === 'calc'; x.price = sub === 'quote' && parts[1] === 'price'; x.retail = sub === 'quote' && parts[1] === 'retail'; x.docs = sub === 'customs' && parts[1] === 'docs'; x.label = sub === 'customs' && parts[1] === 'label'; x.au = sub === 'au' && AU_TAB.some(([k]) => k === parts[1]) ? parts[1] : ''; x.nip = x.au === 'nip'; x.origin = x.au === 'origin'; x.laCmp = x.label && parts[2] === 'all'; x.tools = x.label && parts[2] === 'tools'; if (x.tools) { const k = String(parts[3] || '').toUpperCase(); x.tl = LA_TL.some((q) => q.k === k) ? k : x.tl || 'HK'; }
     if (x.label) { const s = laState(), c = laOf(String(parts[2] || '').toUpperCase()); if (c && c !== s.c) { s.c = c; x.laAll = false; laKeep(); } }
-    x.scr = x.calc ? 'calc' : x.price ? 'price' : x.docs ? 'docs' : x.label ? 'label' : x.nip ? 'nip' : x.origin ? 'origin' : x.au ? 'au' + x.au : '';
+    x.scr = x.calc ? 'calc' : x.price ? 'price' : x.retail ? 'retail' : x.docs ? 'docs' : x.label ? 'label' : x.nip ? 'nip' : x.origin ? 'origin' : x.au ? 'au' + x.au : '';
     if (parts[0] === 'cargo' && parts[1] && !x.calc) x.open = decodeURIComponent(parts[1]);
     if (x.sub !== sub) { x.keyOpen = ''; if (!parts[1]) x.open = ''; }
     x.sub = sub;
@@ -4500,17 +4500,17 @@
   function exGo() {
     const x = exState();
     if (!exOn()) return;
-    if (x.sub === 'info') { if (x.view === 'market') { exLoadMarket(); exLoadFrom(); } else if (!x.view) exLoadTrade(); if (exMeta().market) exLoadCases(); if (x.view !== 'cases') { exLoadQ('fta'); exLoadQ('risk'); } if (!x.view) exLoadQ('req:' + x.hs); if (!EX_HS.some(([c]) => c === x.hs)) exLoadHs(); exDraw(); } else if (x.sub === 'quote') { ['kcci', 'ncfi', 'fx', 'sea'].forEach((k) => exLoadQ(k)); exDraw(); } else if (x.sub === 'au') { npLoad(); auLoad(); if (x.origin) ogLoad(); if (!x.au || x.au === 'hsr') hxLoad(); if (!x.au || x.au === 'check') ifLoad(); exDraw(); } else if (x.label) { if (exMeta().market) exLoadCases(); laLoad(); laCase(); if (x.tools) { npLoad(); gnLoad(); } exDraw(); } else if (x.calc || x.docs) { if (!x.calc) laLoad(); exDraw(); } else { exLoadShips(); if (x.sub === 'customs') laLoad(); exDraw(); }
+    if (x.sub === 'info') { if (x.view === 'market') { exLoadMarket(); exLoadFrom(); } else if (!x.view) exLoadTrade(); if (exMeta().market) exLoadCases(); if (x.view !== 'cases') { exLoadQ('fta'); exLoadQ('risk'); } if (!x.view) exLoadQ('req:' + x.hs); if (!EX_HS.some(([c]) => c === x.hs)) exLoadHs(); exDraw(); } else if (x.sub === 'quote') { ['kcci', 'ncfi', 'fx', 'sea'].forEach((k) => exLoadQ(k)); exDraw(); if (x.retail) rtLoad(); } else if (x.sub === 'au') { npLoad(); auLoad(); if (x.origin) ogLoad(); if (!x.au || x.au === 'hsr') hxLoad(); if (!x.au || x.au === 'check') ifLoad(); exDraw(); } else if (x.label) { if (exMeta().market) exLoadCases(); laLoad(); laCase(); if (x.tools) { npLoad(); gnLoad(); } exDraw(); } else if (x.calc || x.docs) { if (!x.calc) laLoad(); exDraw(); } else { exLoadShips(); if (x.sub === 'customs') laLoad(); exDraw(); }
   }
   function exDraw() {
     if (S.page !== 'export') return;
     const x = exState(), sub = x.sub, act = document.activeElement, keep = act && act.id && $('#main').contains(act) ? {id: act.id, s: act.selectionStart, v: act.value} : null;
     // 적재 계산·수출 단가 칸은 상태에서 다시 그리므로 되살리지 않음(되살리면 단추로 넣은 값이 옛 글자에 덮임)
-    const vals = {}; $$('#main input[id]').forEach((i) => { if (i.value !== i.defaultValue && !/^(cb|pl|pr|pc|po|np|og|au)-/.test(i.id)) vals[i.id] = i.value; });
+    const vals = {}; $$('#main input[id]').forEach((i) => { if (i.value !== i.defaultValue && !/^(cb|pl|pr|pc|po|np|og|au|rt)-/.test(i.id)) vals[i.id] = i.value; });
     const live = x.ships ? x.ships.filter((s) => !s.end).length : 0;
     const nav = `<nav class="segsm dsub" aria-label="수출 업무">${exSubs().map(([k, h, l, ic]) => `<a href="#/export${h}"${k === sub ? ' aria-current="page"' : ''}>${icon(ic)}${l}${k === 'customs' && live ? '' : ''}</a>`).join('')}</nav>`;
     const off = exOn() ? '' : '<div class="banner b-warn" role="status"><b>수출 업무 꺼짐</b><span>지금 연결된 Apps Script는 이 기능이 없는 예전 버전입니다. Code.gs·Dashboard·HsData를 새로 붙여 넣고 다시 배포하면 켜집니다.</span></div>';
-    const body = !exOn() ? '' : sub === 'info' ? exInfoHtml() : sub === 'quote' ? qNav() + (x.price ? prHtml() : exQuoteHtml()) : sub === 'customs' ? cuNav() + (x.docs ? dcHtml() : x.label ? (x.laCmp ? laCmpHtml() : x.tools ? laToolsHtml() : laHtml()) : exCustomsHtml()) : sub === 'au' ? auNav() + (x.nip ? npHtml() : x.origin ? ogHtml() : auHtml()) : cbNav() + (x.calc ? cbHtml() : exCargoHtml());
+    const body = !exOn() ? '' : sub === 'info' ? exInfoHtml() : sub === 'quote' ? qNav() + (x.price ? prHtml() : x.retail ? rtHtml() : exQuoteHtml()) : sub === 'customs' ? cuNav() + (x.docs ? dcHtml() : x.label ? (x.laCmp ? laCmpHtml() : x.tools ? laToolsHtml() : laHtml()) : exCustomsHtml()) : sub === 'au' ? auNav() + (x.nip ? npHtml() : x.origin ? ogHtml() : auHtml()) : cbNav() + (x.calc ? cbHtml() : exCargoHtml());
     $('#main').innerHTML = `<div class="page-head"><div><h1>수출 업무</h1><p class="lede">${EX_LEDE[x.scr || sub]}</p></div></div>${nav}${off}${body}`;
     Object.keys(vals).forEach((k) => { const i = document.getElementById(k); if (i) i.value = vals[k]; });
     $$('#main .xm').forEach((f) => { const d = x.draft && x.draft[f.dataset.exsave]; if (d) ['buyer', 'memo'].forEach((k) => { if (d[k] != null) f[k].value = d[k]; }); exDirty(f); });
@@ -5205,7 +5205,7 @@
   }
 
   /* ---------- 수출 단가 설정 (#/export/quote/price): 원가분석표처럼 LCL·20ft·40ft 를 나란히 놓고 EXW·FOB·CFR·CIF 를 셈(pipeline.js priceQuote). 넣은 값은 이 브라우저(lkp-price)에만 저장 ---------- */
-  const qNav = () => `<nav class="xv xv2" aria-label="운임·환율 화면">${[['', '운임·환율', 'coins'], ['/price', '수출 단가 설정', 'tag']].map(([h, l, ic]) => `<a href="#/export/quote${h}"${!!h === exState().price ? ' aria-current="page"' : ''}>${icon(ic)}${l}</a>`).join('')}</nav>`;
+  const qNav = () => `<nav class="xv xv2 xv3" aria-label="운임·환율 화면">${[['', '운임·환율', 'coins'], ['/price', '수출 단가 설정', 'tag'], ['/retail', '소매가 역산', 'repeat']].map(([h, l, ic]) => `<a href="#/export/quote${h}"${h === (exState().price ? '/price' : exState().retail ? '/retail' : '') ? ' aria-current="page"' : ''}>${icon(ic)}${l}</a>`).join('')}</nav>`;
   const PR_T = [['exw', 'EXW', '공장 인도'], ['fob', 'FOB', '본선 인도'], ['cfr', 'CFR', 'CNF'], ['cif', 'CIF', '운임·보험 포함']];
   const PR_M = [['lcl', 'LCL'], ['c20', '20ft'], ['c40', '40ft']];
   const PR_F = [['usd', '공급가격', 'US$/팩'], ['per', '입수', '팩/카톤'], ['lcl', 'LCL', '카톤'], ['c20', '20ft', '카톤'], ['c40', '40ft', '카톤']];
@@ -5381,11 +5381,132 @@
   }
 
   /* ---------- 칸마다 붙는 도움말: 원리, 지금 넣은 값으로 푼 예, 자료 ---------- */
+  /* ---------- 소매가 역산 (#/export/quote/retail): 현지 소비자가에서 세금·마진·관세·운임을 빼서 목표 FOB 를 셈(pipeline.js retailBack). 넣은 값은 이 브라우저(lkp-retail)에만 저장
+     세율: 영국·EU 는 영국 정부 Trade Tariff API(키 없음, 브라우저에서 바로. 품목 코드와 도착 예정일만 보냄), 호주는 공개 API 가 없어 pipeline.js RT_MK 의 표(2026-12-31 확인)
+     세율은 오늘이 아니라 도착 예정일로 묻습니다: 해마다 12-31 에 끝나고 1-1 에 이어지는 줄이 있어 연말에 '없음'으로 보임(EU 1901.20 한국산 0%) ---------- */
+  const RT_API = 'https://www.trade-tariff.service.gov.uk/', RT_PG = 'https://export.business.gov.au/pricing-costs-and-finance/set-your-export-pricing', RT_XL = 'https://assets-au-01.kc-usercontent.com/574f6e99-bc42-02ba-ba0e-887a9ca3e669/0323d75f-7208-4e59-ab49-8d1334151da7/Demand%20based%20pricing%20template.xlsx';
+  const RT_SRC = {
+    AU: () => [['호주 관세율표 19류', 'https://www.abf.gov.au/importing-exporting-and-manufacturing/tariff-classification/current-tariff/schedule-3/section-iv/chapter-19'], ['한·호주 FTA 협정세율', 'https://www.dfat.gov.au/trade/agreements/in-force/kafta/official-documents/schedule-of-tariff-commitments-australia'], ['원산지 규정', 'https://www.dfat.gov.au/trade/agreements/in-force/kafta/official-documents/Pages/kafta-schedule-product-specific-rules-04']],
+    GB: (s) => [['UK Trade Tariff', `${RT_API}commodities/${s.hs}?country=KR`], ['영국 VAT 안내 701/14', 'https://www.gov.uk/guidance/food-products-and-vat-notice-70114']],
+    NL: (s) => [['EU TARIC', `https://ec.europa.eu/taxation_customs/dds2/taric/measures.jsp?Lang=en&SimDate=${s.day.replace(/-/g, '')}&Area=KR&Taric=${s.hs}&LangDescr=en`], ['네덜란드 식품 BTW', 'https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/tarieven_en_vrijstellingen/goederen_9_btw/voedingsmiddelen/voedingsmiddelen']]
+  };
+  const RT_BY = ['p', 'vat', 'rm', 'im', 'cc', 'il', 'fx', 'mfn'], RT_ALL = ['kg', 'fi'], RT_ST = [['0', '5% 미만'], ['1', '5~25%'], ['2', '25~50%'], ['3', '50~75%'], ['4', '75% 이상']];
+  const RT_N = {p: '소비자가', vat: '세율', rm: '소매점 마진', im: '수입사 마진', cc: '통관비', il: '현지 운송비', fx: '환율', mfn: '기본세율', kg: '순중량', fi: '운임·보험'};
+  const rtDay = (n) => new Date(Date.now() + 9 * 36e5 + n * 864e5).toISOString().slice(0, 10);
+  function rtState() {
+    const x = exState(); if (x.rt) return x.rt;
+    let d = null; try { d = JSON.parse(store.get('lkp-retail')); } catch (e) { d = null; } d = d && typeof d === 'object' ? d : {};
+    const t = (v) => String(v == null ? '' : v).slice(0, 12), pick = (v, l, z) => (l.includes(v) ? v : z), by = {};
+    Object.keys(P.RT_MK).forEach((m) => { by[m] = {}; RT_BY.forEach((k) => { by[m][k] = t(((d.by || {})[m] || {})[k]); }); });
+    const s = {mk: pick(d.mk, Object.keys(P.RT_MK), 'AU'), hs: pick(d.hs, P.RT_HS.map(([c]) => c), P.RT_HS[0][0]), w: pick(d.w, ['q', 'i', 'k'], 'q'), st: pick(d.st, RT_ST.map(([k]) => k), '3'), sg: pick(d.sg, ['0', '5'], '0'), day: /^\d{4}-\d{2}-\d{2}$/.test(d.day || '') && d.day >= rtDay(0) ? d.day : rtDay(45), by}; RT_ALL.forEach((k) => { s[k] = t(d[k]); });
+    return (x.rt = s);
+  }
+  const rtSave = () => { const s = rtState(); store.set('lkp-retail', JSON.stringify({mk: s.mk, hs: s.hs, w: s.w, st: s.st, sg: s.sg, day: s.day, kg: s.kg, fi: s.fi, by: s.by})); };
+  const rtRaw = (k) => { const s = rtState(); return RT_ALL.includes(k) ? s[k] : s.by[s.mk][k]; };
+  const rtWhy = (k) => { const v = rtRaw(k), p = P.moneyIn(v); return p.bad ? PR_BAD[p.bad] : p.blank ? '' : (k === 'rm' || k === 'im') && p.n >= 100 ? '100보다 작아야 합니다' : (k === 'fx' || k === 'kg' || k === 'p') && !p.n ? '0보다 커야 합니다' : ''; };
+  const rtGov = (c) => { const d = exState().q.fx && exState().q.fx.data, r = (k) => { const v = d && d.rows.find((q) => q.c === k); return v ? v.b / (v.per || 1) : 0; }; return r('USD') && r(c) ? r(c) / r('USD') : 0; };
+  // 수출 단가 설정에서 고른 제품·방식의 팩당 값: 운임·보험(= CIF - FOB), 국내 비용(= FOB - EXW), 공급가격
+  function rtLink() { const r = prPick(), m = prState().m, q = prCalc(r, m), ml = PR_M.find(([k]) => k === m)[1]; if (!q) return null; const t = q.terms; return {name: prName(r), ml, usd: t.fob.raw, fi: t.cif.lack ? null : t.cif.raw - t.fob.raw, home: prLess('exw', prMiss(m)) || t.exw.lack ? null : t.fob.raw - t.exw.raw, miss: prLess('cif', prMiss(m))}; }
+  const rtKey = () => { const s = rtState(); return [s.mk, s.hs, s.day, s.mk === 'NL' ? s.st + s.sg : ''].join(':'); };
+  const rtGot = () => (exState().rtq || {})[rtKey()] || null;
+  async function rtLoad(force) {
+    const s = rtState(), m = P.RT_MK[s.mk], x = exState(), k = rtKey(), c = x.rtq || (x.rtq = {}); if (m.api == null || (c[k] && !(force && c[k].err))) return;
+    c[k] = {loading: true}; rtOut(); const {hs, day} = s, get = async (u) => { const r = await fetch(RT_API + m.api + 'api/v2/' + u, {signal: AbortSignal.timeout(25000)}); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); };
+    const mu = s.mk === 'NL' ? '&filter[meursing_additional_code_id]=' + String(Number(s.st) + Number(s.sg)).padStart(3, '0') : '';
+    try { const [t, o] = await Promise.all([get(`commodities/${hs}?as_of=${day}${mu}`), get(`rules_of_origin_schemes/${hs}/KR`).catch(() => null)]), v = P.tariffPick(t, day); if (!v) throw new Error('세율 줄을 찾지 못했습니다'); c[k] = Object.assign(v, {roo: o && P.rooPick(o)}); } catch (e) { c[k] = {err: '정부 관세 자료를 받지 못했습니다'}; }
+    if (S.page === 'export' && x.retail) rtOut();
+  }
+  // 지금 나라·품목의 세율. 손으로 넣은 기본세율이 먼저
+  function rtDuty() {
+    const s = rtState(), m = P.RT_MK[s.mk], g = m.api == null ? null : rtGot(), f = (n) => (n == null ? null : {pct: n, kg100: 0, txt: n + ' %'}), own = P.moneyIn(rtRaw('mfn')), t = m.api == null ? {mfn: f(m.duty[s.hs].mfn), pre: f(m.duty[s.hs].pre), vat: m.vat} : g && g.mfn ? {mfn: g.mfn.pct == null ? null : g.mfn, pre: g.pre && g.pre.pct != null ? g.pre : null, vat: g.vat == null ? m.vat : g.vat, roo: g.roo} : {mfn: null, pre: null, vat: m.vat};
+    return Object.assign(t, {auto: t.mfn, mfn: !own.blank && !own.bad ? f(own.n) : t.mfn, wait: !!(g && g.loading) || (m.api != null && !g), err: g && g.err, raw: g && g.mfn && g.mfn.pct == null ? g.mfn.txt : '', flour: m.api == null ? false : !(t.roo && !t.roo.flour)});
+  }
+  function rtCalc() {
+    const s = rtState(), m = P.RT_MK[s.mk], d = rtDuty(), link = rtLink(), n = (k) => P.moneyIn(rtRaw(k)), bads = [...RT_BY, ...RT_ALL].map((k) => [k, rtWhy(k)]).filter((q) => q[1]), fi = !n('fi').blank ? n('fi').n : link && link.fi != null ? link.fi : null, fx = n('fx').n || rtGov(m.cur), kgNeed = d.mfn && d.mfn.kg100 > 0 && !(n('kg').n > 0);
+    const miss = [['p', n('p').blank], ['rm', n('rm').blank], ['im', n('im').blank], ['fi', fi == null], ['fx', !fx], ['kg', kgNeed]].filter((q) => q[1]).map((q) => q[0]);
+    const o = {p: n('p').n, vat: n('vat').blank ? d.vat : n('vat').n, rm: n('rm').n, im: n('im').n, cc: n('cc').n, il: n('il').n, fi: fi || 0, fx, kg: n('kg').n, base: m.base}, run = (t) => (t && !bads.length && !miss.filter((k) => k !== 'kg').length ? P.retailBack(Object.assign({duty: t}, o)) : null);
+    const pre = run(d.pre), mfn = run(d.mfn), use = P.rateUse(!!pre, !!mfn, d.flour, s.w);
+    return {s, m, d, o, link, bads, miss, pre, mfn, use, r: use === 'pre' ? pre : use ? mfn : null, duty: use === 'pre' ? d.pre : use ? d.mfn : null};
+  }
+  function rtTop() {
+    const q = rtCalc(), {m, r, d, o, link, duty} = q, dash = '<span class="muted">—</span>', us = (v) => `<small class="cur">US$</small>${usd2(v)}`, why = q.bads.length ? '잘못 넣은 칸을 고치면 나옵니다' : q.miss.length ? '넣을 칸: ' + q.miss.map((k) => RT_N[k]).join(', ') : d.wait ? '세율을 받는 중입니다' : '기본세율을 넣어 주세요', ok = r && !r.minus;
+    const up = ok && link ? P.retailUp(link.usd, Object.assign({duty}, o)) : null, gap = ok && link ? link.usd - r.usd.fob : 0, nm = q.use === 'pre' ? '협정세율' : '기본세율';
+    const nt = [q.bads.length ? `<li class="bad"><b>고칠 칸 ${q.bads.length}개</b><span>${q.bads.map(([k, w]) => `<button type="button" class="link" data-act="rt-go" data-k="${k}">${RT_N[k]}</button> ${w}`).join('<br>')}</span></li>` : '',
+      d.err ? `<li><b>세율 확인 필요</b><span>${d.err}. 다시 받거나 기본세율을 직접 넣어 주세요.</span><button type="button" class="btn btn-sm" data-act="rt-again">다시 받기</button></li>` : '',
+      d.raw ? `<li><b>세율 확인 필요</b><span>이 품목의 세율은 ‘${esc(d.raw)}’라서 저절로 셈하지 않습니다. 기본세율을 직접 넣어 주세요.</span></li>` : '',
+      r && r.minus ? '<li class="bad"><b>목표 FOB가 0 이하</b><span>마진과 비용의 합이 소비자가보다 큽니다. 소비자가와 마진을 확인해 주세요.</span></li>' : '',
+      q.pre && q.mfn && d.flour && q.s.w === 'q' ? `<li><b>기본세율로 셈함</b><span>밀가루의 밀이 역내산이면 협정세율 ${P.dutyKo(d.pre)}로 셈해 목표 FOB가 US$${usd2(q.pre.usd.fob)}로 올라갑니다. 아래 ‘밀가루의 밀’을 골라 주세요.</span></li>` : '',
+      ok && P.moneyIn(rtRaw('cc')).blank && P.moneyIn(rtRaw('il')).blank ? '<li><b>현지 비용 빠짐</b><span>통관비와 현지 운송비가 비어 있어 0으로 셈했습니다. 실제 목표 FOB는 이보다 낮습니다.</span></li>' : '',
+      ok && link && P.moneyIn(rtRaw('fi')).blank && link.miss ? '<li><b>국내 비용 빠짐</b><span>수출 단가 설정의 국내 비용에 빈칸이 있어 운임·보험이 실제보다 작을 수 있습니다.</span></li>' : ''].filter(Boolean).join('');
+    return `<div class="pq-h"><h2 id="rt-t">${m.ko} 목표 단가 <span class="sub">US$/팩</span></h2>${ok ? `<span class="sub">${nm} ${P.dutyKo(duty)} 기준</span>` : ''}</div>
+      ${scHtml('목표 단가', [
+        {l: '<span class="pq-k">목표 FOB<small>본선 인도</small></span>', v: ok ? us(r.usd.fob) : dash, f: ok ? '이 값 이하로 공급해야 소비자가를 맞춤' : why},
+        {l: '<span class="pq-k">목표 CIF<small>운임·보험 포함</small></span>', v: ok ? us(r.usd.cif) : dash, f: ok ? `${m.cur} ${usd2(r.cif)}` : '—'},
+        {l: '<span class="pq-k">공급가격과 차이</span>', badge: ok && link ? `<span class="tb ${gap > 0.005 ? 'down' : 'up'}">${gap > 0.005 ? '초과' : '여유'}</span>` : '', v: ok && link ? us(Math.abs(gap)) : dash, f: link ? `${esc(link.name)} 공급가격 US$${usd2(link.usd)}` : '수출 단가 설정에 공급가격을 넣어 주세요'},
+        {l: '<span class="pq-k">그 공급가격의 소비자가</span>', v: up ? `<small class="cur">${m.cur}</small>${usd2(up)}` : dash, f: up ? `목표 소비자가 ${m.cur} ${usd2(o.p)}` : '—'}])}${nt ? `<ul class="pq-nt">${nt}</ul>` : ''}`;
+  }
+  function rtSteps() {
+    const {m, pre, mfn, d, o, use} = rtCalc(), cs = [pre && ['협정세율', d.pre, pre, 'pre'], mfn && ['기본세율', d.mfn, mfn, 'mfn']].filter(Boolean); if (!cs.length) return '<p class="nil">소비자가와 마진을 넣으면 단계별 금액이 나옵니다.</p>';
+    const row = (l, sub, f, st, us) => `<tr${st ? ' class="rt-s"' : ''}><th scope="row">${l}${sub ? `<small>${sub}</small>` : ''}</th>${cs.map((c) => `<td class="num${c[3] === use ? ' on' : ''}">${st || f(c[2]) < 0.005 ? '' : '−'}${usd2(f(c[2]))}${us ? `<small>US$${usd2(us(c[2]))}</small>` : ''}</td>`).join('')}</tr>`;
+    const duty = () => row('관세', m.base === 'fob' ? 'FOB에 매김' : 'CIF에 매김', (r) => r.duty), fob = m.base === 'fob';
+    return `<table class="dtb rt-tb"><caption class="sr">${m.ko} 소비자가에서 FOB까지 단계별 금액</caption><thead><tr><th scope="col">${m.cur}/팩</th>${cs.map((c) => `<th scope="col" class="num">${c[0]}<small>${P.dutyKo(c[1])}</small></th>`).join('')}</tr></thead><tbody>
+      ${row('소비자가', '세금 포함', () => o.p, 1)}${row('세금', `${m.tax} ${o.vat}%`, (r) => r.tax)}${row('소매점 마진', `${o.rm}%`, (r) => r.rm)}${row('수입사 판매가', '소매점이 사는 값', (r) => r.sell, 1)}${row('수입사 마진', `${o.im}%`, (r) => r.im)}${row('통관비·현지 운송비', '', (r) => r.loc)}${duty()}${row('CIF', '도착항까지', (r) => r.cif, 1, (r) => r.usd.cif)}${row('운임·보험', fob ? '관세 대상 아님' : '', (r) => r.fi)}${row('FOB', '부산항 배에 싣는 데까지', (r) => r.fob, 1, (r) => r.usd.fob)}</tbody></table>`;
+  }
+  function rtRule() {
+    const {s, m, d} = rtCalc(), hs = P.RT_HS.find(([c]) => c === s.hs), li = (l, v, sub) => `<div><dt>${l}</dt><dd><b>${v}</b>${sub ? `<small>${sub}</small>` : ''}</dd></div>`, w = d.wait ? '<span class="spin"></span> 받는 중' : '확인하지 못함', no = !d.wait && !d.err && !d.pre;
+    const rule = no ? `${m.fta}에서 이 품목은 특혜 대상이 아니라 한국산도 기본세율을 냅니다.` : s.mk === 'AU' ? '밀가루는 수입 밀로 만들어도 됩니다. 유제품(4류), 쌀·쌀가루, 빵가루 같은 19류 재료는 역내산이어야 합니다.' : d.err || d.wait ? '' : !d.roo ? '원산지 규정을 받지 못했습니다.' : d.roo.flour ? '밀가루·전분(11류), 유제품(4류), 쌀은 모두 역내산이어야 하고, 당류(17류)는 공장도가격의 30% 이하여야 합니다. 조건에 맞지 않는 재료는 합쳐서 공장도가격의 10%까지만 쓸 수 있어, 수입 밀 밀가루가 주원료면 협정세율을 받지 못합니다. 재료를 단순히 섞기만 한 제품도 인정되지 않습니다.' : '규정이 바뀌었습니다. 아래 원문을 확인해 주세요.';
+    return `<dl class="rt-d">${li('기본세율', d.mfn ? P.dutyKo(d.mfn) : w, d.mfn && !P.moneyIn(rtRaw('mfn')).blank ? '직접 넣은 값' : m.base === 'fob' ? 'FOB 값에 매김' : 'CIF 값에 매김')}${li('한국산 협정세율', d.pre ? P.dutyKo(d.pre) : no ? '없음' : w, m.fta)}${li(m.tax, `${d.vat}%`, s.mk === 'NL' ? '식품 세율' : '식품 믹스')}</dl>
+      ${rule ? `<h3 class="rt-h">원산지 조건 <span class="sub">${hs[1]}</span></h3><p class="rt-p">${rule}</p>` : ''}${d.roo && !no ? `<details class="quiet"><summary>규정 원문</summary><p class="rt-p" lang="en">${esc(d.roo.txt)}</p></details>` : ''}
+      <p class="rt-l">${RT_SRC[s.mk](s).map(([l, u]) => HA(u, l)).join('')}</p><p class="sub">${m.api == null ? '호주는 세율 API가 없어 2026-12-31에 확인한 값을 씁니다.' : `도착 예정일 ${esc(s.day)} 기준으로 정부 자료에서 받은 값입니다.`} 품목 코드는 수입국 세관이 정하므로, 튀김가루가 1901.90으로 분류되면 세율이 달라집니다.</p>`;
+  }
+  const rtEr = () => ['p', 'vat', 'rm', 'im', 'cc', 'il', 'fx', 'mfn', 'kg', 'fi'].map((k) => { const w = rtWhy(k); return `<span class="pq-ew"><span class="pq-er" id="er-rt-${k}">${w ? RT_N[k] + ': ' + w : ''}</span></span>`; }).join('');
+  const rtPh = () => { const {m, d, link} = rtCalc(), g = rtGov(m.cur); return {vat: String(d.vat), fx: g ? g.toFixed(4) : '', mfn: d.auto ? P.dutyKo(d.auto).replace(/%$/, '') : '', fi: link && link.fi != null ? usd2(link.fi, 3) : ''}; };
+  function rtHtml() {
+    const s = rtState(), m = P.RT_MK[s.mk], ph = rtPh(), link = rtLink(), F = exState().q.fx || {}, seg = (act, list, on, lab) => `<div class="seg2" role="group" aria-label="${lab}">${list.map(([k, l]) => `<button type="button" id="${act}-${k}" data-act="${act}" data-k="${k}" aria-pressed="${k === on}">${l}</button>`).join('')}</div>`;
+    const inp = (k, u, p) => `<label class="pq-o"><span>${k === 'vat' ? m.tax : RT_N[k]} <small>${u}</small></span><input type="text" inputmode="decimal" id="rt-${k}" data-rt="${k}" class="hm-in num" maxlength="12" autocomplete="off" placeholder="${esc(ph[k] || p || '')}" value="${esc(rtRaw(k))}" aria-describedby="er-rt-${k}"${rtWhy(k) ? ' aria-invalid="true"' : ''}></label>`;
+    return `<section id="rt-top" aria-labelledby="rt-t">${rtTop()}</section>
+      <section aria-labelledby="rt-g">${secT('rt-g', '조건', 'retail')}<div class="pnl pad" id="ex-rt"><div class="rt-c"><div class="pq-o"><span>나라</span>${seg('rt-mk', Object.entries(P.RT_MK).map(([k, v]) => [k, v.ko]), s.mk, '나라')}</div><div class="pq-o"><span>품목 코드</span>${seg('rt-hs', P.RT_HS.map(([c, l, n]) => [c, `${l} ${n}`]), s.hs, '품목 코드')}</div><label class="pq-o"><span>도착 예정일</span><input type="date" id="rt-day" class="hm-in" min="${rtDay(0)}" value="${esc(s.day)}"></label></div>
+        <div class="rt-f">${inp('p', `${m.cur}/팩, 세금 포함`)}${inp('vat', '%')}${inp('rm', '판매가의 %')}${inp('im', '판매가의 %')}${inp('cc', `${m.cur}/팩`)}${inp('il', `${m.cur}/팩`)}${inp('fi', 'US$/팩')}${inp('fx', `US$/${m.cur}`)}${inp('mfn', '%, 비우면 자동')}${inp('kg', 'kg/팩')}</div>
+        ${s.mk === 'AU' ? '' : `<div class="rt-c rt-c2"><div class="pq-o"><span>밀가루의 밀</span>${seg('rt-w', [['q', '모름'], ['i', '수입 밀'], ['k', '역내산']], s.w, '밀가루의 밀')}</div>${s.mk === 'NL' ? `<label class="pq-o"><span>전분·포도당 <small>EU 농산물 가산세</small></span><select id="rt-st" class="hm-in">${RT_ST.map(([k, l]) => `<option value="${k}"${k === s.st ? ' selected' : ''}>${l}</option>`).join('')}</select></label><div class="pq-o"><span>설탕</span>${seg('rt-sg', [['0', '5% 미만'], ['5', '5~30%']], s.sg, '설탕 함량')}</div>` : ''}</div>`}
+        <div class="pq-es" id="rt-er">${rtEr()}</div><p class="sub rt-n">${link && link.fi != null ? `운임·보험을 비우면 수출 단가 설정의 ${esc(link.name)} ${link.ml} 값을 씁니다.` : '<a class="link" href="#/export/quote/price">수출 단가 설정</a>에 운임과 보험료를 넣어 두면 운임·보험이 저절로 채워집니다.'}</p></div></section>
+      <div class="hg pq-2"><div class="hg-side"><section aria-labelledby="rt-sh">${secH('rt-sh', '소비자가에서 FOB까지')}<div class="pnl pad" id="rt-tb">${rtSteps()}</div></section></div>
+      <div class="hg-side"><section aria-labelledby="rt-rh">${secH('rt-rh', '관세와 원산지')}<div class="pnl pad" id="rt-ru">${rtRule()}</div></section>
+        <section aria-labelledby="rt-xh">${secH('rt-xh', 'Austrade 엑셀')}<div class="pnl pad"><p class="rt-p">호주 무역투자진흥청의 역산 엑셀을 공식 주소에서 받아 지금 값을 채웁니다. 틀린 수식 한 곳과 FOB 이름을 바로잡습니다.</p><div class="cb-f"><button type="button" class="btn btn-sm" id="rt-xl" data-act="rt-xl">${icon('download')}값을 채운 엑셀 받기</button>${HA(RT_PG, '공식 안내')}</div></div></section></div></div>
+      <p class="sr" role="status" id="rt-st-s"></p>${exSrc([...(exMeta().fx ? [['fx', '한국수출입은행 환율', '영업일 11시쯤 바뀝니다', F]] : []), ['file', 'UK Trade Tariff API', '영국·EU 세율과 원산지 규정'], ['file', 'Austrade', '수요 기반 가격 템플릿']])}`;
+  }
+  // 글자를 치는 동안에는 칸을 두고 결과만 바꿉니다
+  function rtOut() {
+    if (!$('#rt-top')) return; const ph = rtPh(), top = rtTop(); if ($('#rt-top').innerHTML !== top) $('#rt-top').innerHTML = top; $('#rt-tb').innerHTML = rtSteps(); const op = $('#rt-ru details') && $('#rt-ru details').open; $('#rt-ru').innerHTML = rtRule(); if (op && $('#rt-ru details')) $('#rt-ru details').open = true; $('#rt-er').innerHTML = rtEr();
+    [...RT_BY, ...RT_ALL].forEach((k) => { const i = document.getElementById('rt-' + k); if (!i) return; if (ph[k] != null) i.placeholder = ph[k]; if (rtWhy(k)) i.setAttribute('aria-invalid', 'true'); else i.removeAttribute('aria-invalid'); });
+    const x = exState(); clearTimeout(x.rtSay); x.rtSay = setTimeout(() => { const q = rtCalc(), el = $('#rt-st-s'), t = q.r && !q.r.minus ? `목표 FOB ${usd2(q.r.usd.fob)}달러` : ''; if (el && el.textContent !== t) el.textContent = t; }, 900);
+  }
+  document.addEventListener('input', (e) => { const k = (e.target.dataset || {}).rt; if (!k) return; const s = rtState(); if (RT_ALL.includes(k)) s[k] = e.target.value; else s.by[s.mk][k] = e.target.value; rtSave(); rtOut(); });
+  document.addEventListener('change', (e) => { const id = e.target.id; if (id !== 'rt-day' && id !== 'rt-st') return; const s = rtState(), v = e.target.value; if (id === 'rt-day') { if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || v < rtDay(0)) { e.target.value = s.day; return; } s.day = v; } else s.st = v; rtSave(); rtOut(); rtLoad(); });
+  function rtAct(k, d) {
+    const s = rtState();
+    if (k === 'rt-go') { const i = document.getElementById('rt-' + d.k); if (i) { i.scrollIntoView({block: 'center'}); i.focus({preventScroll: true}); i.select(); } return; }
+    if (k === 'rt-again') { rtLoad(true); return; }
+    if (k === 'rt-xl') { rtXl(); return; }
+    const f = {'rt-mk': 'mk', 'rt-hs': 'hs', 'rt-w': 'w', 'rt-sg': 'sg'}[k]; if (!f) return; s[f] = d.k; rtSave(); exDraw(); rtLoad(); const b = document.getElementById(`${k}-${d.k}`); if (b) b.focus({preventScroll: true});
+  }
+  async function rtXl() {
+    const {s, m, o, r, duty, link, use} = rtCalc(), b = $('#rt-xl'); if (!r || r.minus) { toast('목표 FOB가 나온 뒤에 받을 수 있습니다', true); return; } if (b) b.disabled = true;
+    try {
+      const res = await fetch(RT_XL, {signal: AbortSignal.timeout(25000)}); if (!res.ok) throw new Error('공식 엑셀을 받지 못했습니다');
+      const out = await P.demandFill(await res.arrayBuffer(), Object.assign({day: P.todayKST(), mk: {AU: 'Australia', GB: 'United Kingdom', NL: 'Netherlands'}[s.mk], cur: m.cur, duty, home: link && link.home > 0 ? link.home : 0, name: `HS ${P.RT_HS.find(([c]) => c === s.hs)[1]}${use === 'pre' ? ', FTA rate' : ', general rate'}`}, o), r);
+      lbSave(new Blob([out], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), `Austrade_Demand_Pricing_${s.mk}_${P.todayKST()}.xlsx`); toast('값을 채운 엑셀을 저장했습니다');
+    } catch (e) { toast(/Austrade|공식/.test(e.message) ? e.message : '공식 엑셀을 받지 못했습니다', true); }
+    if ($('#rt-xl')) $('#rt-xl').disabled = false;
+  }
   const HA = (u, l) => `<a class="link" href="${u}" target="_blank" rel="noopener noreferrer">${l} ↗<span class="sr">, 새 탭에서 열림</span></a>`;
   const hpTb = (cap, head, rows) => `<div class="hp-s"><table class="dtb hp-tb"><caption class="sr">${cap}</caption><thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(([h, ...c]) => `<tr><th scope="row">${h}</th>${c.map((v) => `<td>${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   const hpOl = (list) => `<ol class="hp-o">${list.map(([h, f, ex]) => `<li><b>${h}</b><span>${f}</span>${ex ? `<em>${ex}</em>` : ''}</li>`).join('')}</ol>`;
   const DSV_U = 'https://www.dsv.com/en/our-solutions/modes-of-transport/sea-freight/shipping-container-dimensions/';
   const HELP_T = {
+    retail: () => { const q = rtCalc(), r = q.r; return ['소매가 역산', `<section><h3>셈하는 순서</h3><ol class="hp-u"><li>소비자가 ÷ (1 + 세율) = 세금 뺀 값</li><li>× (1 − 소매점 마진) = 수입사 판매가</li><li>× (1 − 수입사 마진) − 통관비 − 현지 운송비 = 관세까지 낸 원가</li><li>영국·EU는 ÷ (1 + 관세율) = CIF. 호주는 운임·보험을 먼저 빼고 ÷ (1 + 관세율) = FOB</li><li>CIF − 운임·보험 = FOB</li></ol>${r && !r.minus ? `<p class="hp-e">지금 값: ${q.m.cur} ${usd2(q.o.p)} → CIF ${usd2(r.cif)} → FOB ${usd2(r.fob)} (US$${usd2(r.usd.fob)})</p>` : ''}</section>
+        <section><h3>마진과 마크업</h3><p>마진은 파는 값에 대한 비율, 마크업은 사 온 값에 붙이는 비율입니다. 여기에는 마진을 넣습니다. 마크업 50%는 마진 33.3%입니다.</p></section>
+        <section><h3>Austrade 엑셀에서 고친 곳</h3>${hpTb('Austrade 엑셀에서 고친 곳', ['칸', '원본', '고친 값'], [['D33', '비용 합계에 CIF까지 더함', '운임과 보험만 더함'], ['D34', '이름이 CIP', 'FOB'], ['D41', '이름이 FOB', 'EXW'], ['D15', '소매점 마진만', '수입사 마진도 더함'], ['D21', '관세를 손으로 넣음', '세율로 셈해 넣음']])}<p>D33 때문에 원본은 어떤 값을 넣어도 FOB가 0보다 작게 나옵니다.</p></section>
+        <section><h3>EU 농산물 가산세</h3><p>EU는 7.6%에 전분·설탕 함량에 따른 금액(100kg당 유로)을 더합니다. 유지방 1.5%, 유단백 2.5% 미만인 제품으로 셈합니다.</p></section>`]; },
     vf: () => ['재직 확인', '<section><h3>순서</h3><ul class="hp-u"><li>‘프로필 열기’를 누르면 LinkedIn이 새 탭에서 열립니다.</li><li>‘경력’의 맨 위에서 지금 회사와 직책을 봅니다.</li><li>시트와 같으면 ‘재직 확인’, 회사를 옮겼으면 ‘퇴사’, 회사는 같지만 구매와 상관없는 일이면 ‘업무 불일치’를 누릅니다.</li></ul></section><section><h3>확인할 수 없을 때</h3><ul class="hp-u"><li>프로필이 비공개이거나 없으면 아무것도 누르지 말고 창을 닫습니다. 할 일에 그대로 남습니다.</li></ul></section><section><h3>잘못 눌렀을 때</h3><ul class="hp-u"><li>기록한 뒤 나오는 알림의 ‘되돌리기’를 누릅니다. 알림이 사라졌으면 시트의 ‘담당자 상태’ 칸을 고칩니다.</li></ul></section>'],
     li: () => ['LinkedIn 1촌 신청', '<section><h3>순서</h3><ul class="hp-u"><li>‘프로필 열고 메시지 복사’를 누르면 LinkedIn이 열리고 메시지가 복사됩니다.</li><li>LinkedIn에서 연결, 메모 추가, 붙여넣기, 보내기를 차례로 누릅니다.</li><li>보냈으면 이 창에서 ‘신청함’을 누릅니다. 시트에 ‘신청 대기’로 적힙니다.</li></ul></section><section><h3>알아 둘 것</h3><ul class="hp-u"><li>무료 계정은 메모가 200자로 제한될 수 있습니다. 길면 창에서 줄이세요.</li><li>잘못 기록했으면 시트의 1촌 칸을 지웁니다.</li></ul></section>'],
     fit: () => ['적합성 평가 기준', `<section><h3>배점과 단계</h3>${P.FIT.map((f) => `<div class="ge-hp"><h4>${esc(f.ko)} <small>${f.max}점</small></h4><p>${esc(f.ask)}</p><ul>${f.lv.map(([p, l]) => `<li><b class="mono">${p}</b>${esc(l)}</li>`).join('')}</ul></div>`).join('')}</section>
@@ -7850,6 +7971,7 @@
     if (/^og-/.test(act) && S.page === 'export') { ogAct(act, el.dataset); return; } // 원산지 라벨
     if (/^np-/.test(act) && S.page === 'export') { npAct(act, el.dataset); return; } // 영양정보표
     if (/^pr-/.test(act) && S.page === 'export') { prAct(act, el.dataset); return; } // 수출 단가
+    if (/^rt-/.test(act) && S.page === 'export') { rtAct(act, el.dataset); return; } // 소매가 역산
     if (/^(ex|cb)-/.test(act)) { exAct(act, el); return; } // 수출 업무(ex-)와 적재 계산(cb-)
     switch (act) {
       case 'ph-import': { const ta = $('#ph-paste'); phImport(ta ? ta.value : ''); break; }
