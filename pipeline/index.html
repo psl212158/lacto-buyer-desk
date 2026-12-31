@@ -31,7 +31,7 @@
   --sh-1:0 1px 2px rgba(16,24,40,.05);
   --sh-2:0 1px 2px rgba(16,24,40,.04),0 8px 20px -6px rgba(16,24,40,.10);
   --sh-3:0 16px 40px -8px rgba(16,24,40,.24);
-  --logo-plate:transparent;
+  --logo-plate:transparent; --logo-pull:-11px;
   --font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",sans-serif;
   --r-xs:6px; --r-sm:8px; --r:12px; --r-lg:16px; --r-xl:20px;
   --ring:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent);
@@ -46,7 +46,7 @@
     --up:#85ACFF; --up-soft:#152447; --down:#FF8A8F; --down-soft:#3A161A; --flat:#A6ADBB; --flat-soft:#1F232C;
     --g-A:#E4E7EC; --g-A-ink:#101828; --g-B:#98A2B3; --g-B-ink:#101828; --g-C:#4A5263; --g-C-ink:#ECEEF2;
     --sh-1:0 1px 2px rgba(0,0,0,.35); --sh-2:0 1px 2px rgba(0,0,0,.3),0 10px 24px -8px rgba(0,0,0,.55); --sh-3:0 16px 40px -8px rgba(0,0,0,.65);
-    --logo-plate:#F4F6F8; color-scheme:dark;
+    --logo-plate:#F4F6F8; --logo-pull:0; color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
@@ -57,7 +57,7 @@
   --up:#85ACFF; --up-soft:#152447; --down:#FF8A8F; --down-soft:#3A161A; --flat:#A6ADBB; --flat-soft:#1F232C;
   --g-A:#E4E7EC; --g-A-ink:#101828; --g-B:#98A2B3; --g-B-ink:#101828; --g-C:#4A5263; --g-C-ink:#ECEEF2;
   --sh-1:0 1px 2px rgba(0,0,0,.35); --sh-2:0 1px 2px rgba(0,0,0,.3),0 10px 24px -8px rgba(0,0,0,.55); --sh-3:0 16px 40px -8px rgba(0,0,0,.65);
-  --logo-plate:#F4F6F8; color-scheme:dark;
+  --logo-plate:#F4F6F8; --logo-pull:0; color-scheme:dark;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -695,9 +695,10 @@ details.quiet[open] summary{margin-bottom:10px}
 
 /* 로그인·바닥글·알림 */
 .tip{position:fixed;z-index:90;pointer-events:none;background:var(--ink);color:var(--surface);border-radius:var(--r-sm);padding:7px 10px;font-size:12px;line-height:1.45;max-width:300px;box-shadow:var(--sh-3)}
-.login{position:fixed;inset:0;z-index:80;background:var(--bg);display:grid;place-items:center;overflow:auto;padding:24px 16px}
+/* 카드 위쪽을 고정해, 넣기·불러오는 중·실패로 바뀌어도 로고와 제목이 움직이지 않습니다 */
+.login{position:fixed;inset:0;z-index:80;background:var(--bg);display:grid;justify-items:center;align-items:start;overflow:auto;padding:clamp(20px,15vh,150px) 16px 24px}
 .login-card{width:min(420px,100%);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-xl);padding:32px;display:grid;gap:16px;box-shadow:var(--sh-2)}
-.login-logo{height:54px;width:auto;justify-self:start;padding:6px 9px;border-radius:10px;background:var(--logo-plate)}
+.login-logo{height:54px;width:auto;justify-self:start;margin-left:var(--logo-pull);padding:6px 9px;border-radius:10px;background:var(--logo-plate)}
 .login-card h1{font-size:24px;font-weight:750;letter-spacing:-.03em}
 .eyebrow{font-size:11px;font-weight:650;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);margin-bottom:6px}
 .fld{display:grid;gap:6px}
@@ -706,11 +707,16 @@ details.quiet[open] summary{margin-bottom:10px}
 .fld input:focus{outline:none;border-color:var(--accent);box-shadow:var(--ring)}
 .chk{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-2)}
 .chk input{accent-color:var(--accent);width:16px;height:16px}
-.login-card .err{color:var(--bad);font-size:13px} .login-card .err:empty{display:none}
+.login-card .err{color:var(--bad);font-size:14px;font-weight:600} .login-card .err:empty,.lg-hint:empty{display:none}
+.login-card .sub,.login-card .fld label{font-size:14px} .login-card .fld label{color:var(--ink)} .login-card .fld input{border-color:var(--ink-3)}
+.lg-in{position:relative} .lg-in input{padding-right:76px} .login-card .lg-in input{font-size:16px} .lg-eye{position:absolute;right:0;top:0;height:44px;min-width:64px;padding:0 12px;border:0;border-radius:10px;background:none;color:var(--accent);font-size:14px;font-weight:600;cursor:pointer} .lg-eye:focus-visible{outline-offset:-3px}
+.lg-hint{color:var(--warn);font-size:14px} .lg-rm{display:grid} .login-card .fld input:focus:not([aria-invalid="true"]){border-color:var(--accent)} .login-card .fld input:focus{outline:2px solid var(--accent);outline-offset:1px} #lg-copy{margin-left:8px} .lg-v summary:focus-visible{outline-offset:-2px;border-radius:8px} .lg-hint.plain{color:var(--ink-2)} .login-card .chk input{margin:0} .login-card .lg-rm .sub{margin-left:26px;margin-top:-6px;font-size:13px} .lg-v details p{font-size:14px;line-height:1.6} .login-card .lg-v details{font-size:14px} .login-card .fld input[aria-invalid="true"],.login-card .fld input[aria-invalid="true"]:focus{border-color:var(--bad)}
 .login-card [aria-invalid="true"]{border-color:var(--bad)}
 .lg-v{display:grid;gap:14px;word-break:keep-all} .lg-v h2{font-size:17px} .lg-v details{font-size:12px;color:var(--ink-2)} .lg-v summary{cursor:pointer;line-height:44px;font-weight:600}
-.lg-v .btn{min-height:44px} .lg-go a{display:inline-flex;align-items:center;min-height:44px;margin-left:10px;font-weight:600} #lg-wait .spin{margin-right:6px} .login-card .chk{min-height:44px} .login-card .fld input{height:44px}
-.login-card .btn-primary{height:42px;font-size:14px}
+.lg-v .btn{min-height:44px} .lg-go a{display:inline-flex;align-items:center;min-height:44px;margin-left:10px;font-weight:600} #lg-wait .spin{margin-right:6px} .login-card .chk{min-height:44px;font-size:14px;color:var(--ink)} .login-card .chk input{width:18px;height:18px} .login-card .fld input{height:44px}
+.login-card .btn-primary{height:46px;font-size:15px}
+@media (max-height:600px){ .login{padding-top:20px} }
+@media (max-width:640px){ .login{padding-top:max(20px,env(safe-area-inset-top,0px))} .login-card{padding:24px 20px} .lg-v .btn{font-size:14px} }
 .app-foot{display:flex;gap:8px 16px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding-block:4px 36px;color:var(--ink-3);font-size:12px}
 .app-foot .foot-act > button{background:none;border:0;color:var(--ink-2);cursor:pointer;padding:0;font-size:12px;font-weight:600} .app-foot .foot-act{align-items:center}
 .app-foot .foot-act > button:hover{color:var(--accent)}
@@ -2007,6 +2013,9 @@ tr.on .xb,tr.on .fn-bar{background:color-mix(in srgb,var(--accent) 16%,transpare
 .xm label{flex:1 1 180px;display:grid;gap:4px;font-size:12px;font-weight:600;color:var(--ink-2)} .xm label + label{flex:2 1 240px}
 .xm .hm-in{flex:none;width:100%;font-weight:400} .xm .btn{height:36px}
 .btn.xdel{color:var(--bad)} .btn.xdel:hover{background:var(--bad-soft);border-color:transparent}
+.xtd{padding:12px 16px;border-radius:var(--r);background:var(--surface-2);font-size:13px;line-height:1.6;color:var(--ink)} .xtd.warn{background:var(--warn-soft)} .xtd.bad{background:var(--bad-soft)} .xtd > b{font-size:14px} .xtd p{margin:4px 0 0;color:var(--ink);word-break:keep-all} .xtd .link{white-space:nowrap;margin-right:10px} .xtd-l{display:block;margin-top:2px} .xtd .nw,.xtd .xd{white-space:nowrap} .xcd-t{padding:12px 20px 4px} .xcd .xkv .xd{margin-left:6px;white-space:nowrap} .xwn{margin:0 0 12px} .xmi-d2{font-size:12.5px;font-weight:600;color:var(--ink-2);font-variant-numeric:tabular-nums} .xmi-d2.bad{color:var(--bad)} .xmi-d2.warn{color:var(--warn)}
+@media (min-width:641px){ .ht.xcl thead th:first-child{width:214px} .ht.xcl thead th:last-child{width:48px} .xcl .xo .mono{overflow:visible;text-overflow:clip;white-space:nowrap} }
+@media (max-width:640px){ .xcd-t{padding:14px 0 0} .xtd .link{display:inline-flex;align-items:center;min-height:44px} .xnote .link{display:inline-flex;align-items:center;min-height:44px} }
 .xnote{font-size:12.5px;color:var(--ink-3);line-height:1.6;word-break:keep-all}
 
 /* 수출 통관 목록 */
@@ -2337,6 +2346,16 @@ dialog.dlg.dlg-ask{width:min(440px,calc(100vw - 32px))}
   .hm-res td .sub,.ct-steps li,.ch-keyrow{min-width:0;overflow-wrap:anywhere} .ch-keyrow{flex-wrap:wrap} .empty summary,.ask summary,.adr summary,.hm-form summary,.hm-how summary,.hm-detail summary,.ch-key summary{min-height:44px;align-content:center} .ks-filter .hm-in,.disc-f .hm-in,.hm-form .hm-in,.ch-keyrow .hm-in{font-size:16px}
   .crumb .btn,.ask-save select{min-height:44px} .hu-lede .link{display:inline-flex;align-items:center;min-height:44px}
 }
+/* 서류 예시: 휴대폰에서 포장명세서의 오른쪽 끝(CBM)이 잘리지 않게. 그래도 넘치면 밀어서 봅니다 */
+@media (max-width:640px){ .pnl.dq-p{overflow-x:auto} .dq-p .dq-l th,.dq-p .dq-l td{padding:9px 5px;overflow-wrap:normal;white-space:normal} .dq-p .dq-l th .dq-n{display:grid;width:max-content;margin:0 0 3px auto} .dq-p .dq-l th:first-child .dq-n{margin-left:0} }
+/* 통관·물류: 카드 대신 한 줄 요약, 고른 화물은 넓은 화면에서 따라옴 */
+.xsm{display:flex;align-items:center;gap:10px 24px;flex-wrap:wrap;padding:12px 16px;border:1px solid var(--line-2);border-radius:var(--r);background:var(--surface)} .xsm ul{display:flex;flex-wrap:wrap;gap:8px 28px;list-style:none;margin:0;padding:0;flex:1 1 auto} .xsm li{display:flex;align-items:baseline;gap:7px;font-size:13px;color:var(--ink-2)} .xsm b{font-size:16px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums} .xsm small{font-size:12.5px;color:var(--ink-3);font-variant-numeric:tabular-nums} .xsm li.bad b,.xsm li.bad small{color:var(--bad)} .xsm li.warn small{color:var(--warn);font-weight:600}
+.xo,.xmi{scroll-margin-top:96px} .xfd:focus,#ex-cl:focus,#ex-sl:focus{outline:none} .xdu{display:inline-flex;align-items:center;gap:2px;white-space:nowrap} .xdu .hq{margin:-12px -8px -12px 0}
+@media (min-width:861px){ .xmr{position:sticky;top:84px;max-height:calc(100dvh - 100px);overflow:auto;border-radius:var(--r)} }
+.xrt-l s{position:absolute;top:50%;width:7px;height:7px;transform:translate(-50%,-50%);border-radius:50%;background:var(--line);box-shadow:0 0 0 2px var(--surface)} .xcd-r .sub{margin:20px 0 0;font-size:12.5px;text-align:center;word-break:keep-all}
+.cb-ex{display:flex;gap:8px;margin-left:auto} .cb-f:has(.cb-ex){flex-wrap:wrap} .cb-pre{margin:-4px 0 12px;word-break:keep-all} .cb-mm:empty{display:none} .pq-es:has(.cb-mm:not(:empty)){display:grid} .cb-mm .pq-er{color:var(--warn)}
+button.dq-n{position:relative;border:0;font-family:inherit;cursor:pointer} button.dq-n::after{content:"";position:absolute;inset:-9px} button.dq-n[aria-expanded="true"]{color:var(--surface);background:var(--accent)} button.dq-n:focus-visible{outline:2px solid var(--accent);outline-offset:2px} .dq-in{display:block;margin-top:6px;padding:8px 10px;border-radius:8px;background:var(--accent-soft);font-size:13px;font-weight:400;line-height:1.55;color:var(--ink);word-break:keep-all;text-align:left} .dq-l .dq-tr td{padding:6px 8px;border-bottom:1px solid var(--line-2)} .dq-tr .dq-in{margin:0}
+@media (max-width:640px){ .xsm{padding:10px 14px} .xsm ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;flex:1 1 100%} .xsm li{flex-wrap:wrap;gap:0 6px} .xsm .btn{width:100%;min-height:44px} .cb-ex{margin-left:0;width:100%} .cb-ex .btn{flex:1} button.dq-n{min-width:24px;height:24px;font-size:12px} button.dq-n::after{inset:-10px} .dq-d .link{display:inline-flex;align-items:center;min-height:44px} .sh .chk:has(#cb-tip){min-height:44px} }
 </style>
 </head>
 <body>
@@ -2375,29 +2394,30 @@ dialog.dlg.dlg-ask{width:min(440px,calc(100vw - 32px))}
   <form class="login-card" id="login-form" novalidate>
     <img src="assets/logo.png" alt="LACTO KOREA" class="login-logo" width="135" height="58">
     <h1>바이어 파이프라인</h1>
-    <div class="lg-v" id="lg-wait" role="status" hidden><p><span class="spin"></span> 시트와 Gmail을 불러오는 중입니다</p></div>
+    <div class="lg-v" id="lg-wait" role="status" hidden><p><span class="spin" aria-hidden="true"></span> 접속 코드를 확인하고 자료를 불러오는 중입니다</p><p class="sub" id="lg-slow"></p><button class="btn" type="button" id="lg-stop" hidden>멈추고 접속 코드 화면으로</button></div>
     <div class="lg-v" id="lg-fail" role="alert" hidden>
       <h2>자료를 불러오지 못했습니다</h2>
       <p id="lg-fail-t"></p>
-      <p class="sub">접속 코드 문제가 아니니 다시 넣지 않아도 됩니다. 계속 안 되면 ‘자세히’의 내용을 복사해 접속 코드를 알려 준 사람에게 보내 주세요.</p>
+      <p class="sub">아직 접속 코드를 확인하지 못했습니다. 코드는 그대로 두고 다시 시도해 주세요. 계속 안 되면 ‘자세히’의 내용을 복사해 접속 코드를 알려 준 사람에게 보내 주세요.</p>
       <button class="btn btn-primary" type="button" id="lg-retry">다시 시도</button>
       <button class="btn" type="button" id="lg-other">다른 접속 코드 넣기</button>
       <p class="sub lg-go">그동안 <a id="lg-sheet" target="_blank" rel="noopener noreferrer" hidden>구글 시트 열기 ↗</a><a href="https://mail.google.com/" target="_blank" rel="noopener noreferrer">Gmail 열기 ↗</a></p>
-      <details id="lg-fail-x"><summary>자세히</summary><span id="lg-fail-d"></span> <button class="btn btn-sm" type="button" id="lg-copy" data-act="copy">내용 복사</button></details>
+      <details id="lg-fail-x"><summary>자세히</summary>서버가 보낸 오류: <span id="lg-fail-d"></span> <button class="btn btn-sm" type="button" id="lg-copy" data-act="copy">내용 복사</button></details>
     </div>
     <div class="lg-v" id="lg-form">
-    <p class="sub">구글 시트와 Gmail을 읽어 오늘 연락할 바이어를 보여 줍니다.</p>
-    <div class="fld" id="lg-ep-wrap"><label for="lg-ep">데이터 주소 (Apps Script 웹 앱 URL)</label><input id="lg-ep" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></div>
-    <div class="fld"><label for="lg-code">접속 코드</label><input id="lg-code" type="password" autocomplete="current-password" aria-describedby="lg-err"><p class="err" id="lg-err" role="alert"></p></div>
-    <label class="chk"><input type="checkbox" id="lg-remember" checked> 이 브라우저에 기억하기</label>
+    <p class="sub">시트와 Gmail을 읽어 오늘 연락할 바이어를 보여 줍니다.</p>
+    <div class="fld" id="lg-ep-wrap"><label for="lg-ep">데이터 주소 (Apps Script 웹 앱 URL)</label><input id="lg-ep" type="url" autocomplete="off" aria-describedby="lg-err" placeholder="https://script.google.com/macros/s/…/exec"></div>
+    <div class="fld"><label for="lg-code">접속 코드</label><div class="lg-in"><input id="lg-code" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="lg-err lg-hint"><button type="button" class="lg-eye" id="lg-eye" aria-controls="lg-code">보기</button></div><p class="err" id="lg-err" role="alert"></p><p class="lg-hint" id="lg-hint" role="status"></p></div>
+    <div class="lg-rm"><label class="chk"><input type="checkbox" id="lg-remember" checked aria-describedby="lg-rm-t"> 이 브라우저에 기억하기</label><p class="sub" id="lg-rm-t">여럿이 쓰는 컴퓨터에서는 꺼 주세요. 끄면 새로고침할 때마다 다시 넣습니다.</p></div>
     <button class="btn btn-primary" type="submit" id="lg-go">입장</button>
-    <button class="btn" type="button" id="lg-back" hidden>저장한 코드로 다시 시도</button>
+    <button class="btn" type="button" id="lg-back" hidden>앞서 쓴 코드로 다시 시도</button>
+    <details id="lg-help"><summary>접속 코드를 모르나요?</summary><p>코드를 알려 준 사람에게 물어보세요. 바이어 시트를 열 수 있으면 시트 위쪽 메뉴에서 ‘바이어 파이프라인’ &gt; ‘설정·접속 코드 보기’를 눌러 볼 수 있습니다. <a class="link" id="lg-sheet2" target="_blank" rel="noopener noreferrer" hidden>구글 시트 열기 ↗</a><span id="lg-sheet-no">시트는 구글 드라이브에서 찾을 수 있습니다.</span></p></details>
     </div>
   </form>
 </div>
 
 <script src="config.js?v=02c088b"></script>
 <script src="pipeline.js?v=88abfba"></script>
-<script src="app.js?v=3e9c956"></script>
+<script src="app.js?v=cda7eb4"></script>
 </body>
 </html>

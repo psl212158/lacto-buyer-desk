@@ -4351,7 +4351,7 @@
   const exSubs = () => EX_SUBS.filter(([k]) => k !== 'quote' || exMeta().quote); // 서버가 v35 이상일 때만
   // 수출 정보 안의 세 화면. 나라별 수입·통관 문제는 서버가 v30 이상일 때만
   const EX_VIEWS = [['', '한국 수출', 'chart'], ['market', '나라별 수입', 'globe'], ['cases', '통관 문제', 'alert']];
-  const EX_LEDE = {au: '제품 하나를 원재료부터 수입검사까지 호주 법령 원문과 맞춰 봅니다.', auing: '한글 원재료명을 붙여 넣으면 호주에서 쓸 수 있는지 보고, 라벨에 적을 영어 문구로 바꿉니다.', auclaim: '저지방, 단백질 함유처럼 포장에 내세우는 말을 써도 되는지 봅니다.', auhsr: '호주 식품 앞면에 붙는 별점을 정부 공식 계산기와 같은 계산식으로 셉니다.', aupack: '포장 크기를 넣으면 내용량 글자를 몇 mm로 적어야 하는지 나옵니다.', aucheck: '호주 통관에서 무엇을 얼마나 검사하고, 한국산이 왜 떨어졌는지 봅니다.', origin: '호주에서 팔 제품의 원산지 라벨을 고르면 호주 정부 도구가 만든 원본 파일을 받습니다.', nip: '배합비를 넣으면 호주·뉴질랜드 정부 계산기와 같은 영양정보표가 나옵니다.', price: '원가와 운임을 넣어 EXW·FOB·CFR·CIF 단가를 정합니다.', retail: '현지 소비자가에서 세금, 마진, 관세, 운임을 빼서 목표 FOB를 구합니다.', docs: '상업송장과 포장명세서를 예시를 보며 작성합니다.', label: '나라별 라벨에 무엇을 적는지 공식 예시로 보고, 규정이 바뀌면 알려 줍니다.', info: '품목마다 어느 나라에 시장이 있는지 보고, 그 나라의 바이어를 찾습니다.', quote: '견적에 쓸 환율과 부산발 컨테이너 운임을 확인합니다.', customs: '수출신고번호로 수리·선적·출항을 확인하고, 적재 기한을 놓치지 않게 챙깁니다.', cargo: '저장한 수출 건과 화물의 위치·통관 단계를 한 화면에서 봅니다.', calc: '박스 크기와 수량으로 CBM과 컨테이너 적재량을 계산합니다.'};
+  const EX_LEDE = {au: '제품 하나를 원재료부터 수입검사까지 호주 법령 원문과 맞춰 봅니다.', auing: '한글 원재료명을 붙여 넣으면 호주에서 쓸 수 있는지 보고, 라벨에 적을 영어 문구로 바꿉니다.', auclaim: '저지방, 단백질 함유처럼 포장에 내세우는 말을 써도 되는지 봅니다.', auhsr: '호주 식품 앞면에 붙는 별점을 정부 공식 계산기와 같은 계산식으로 셉니다.', aupack: '포장 크기를 넣으면 내용량 글자를 몇 mm로 적어야 하는지 나옵니다.', aucheck: '호주 통관에서 무엇을 얼마나 검사하고, 한국산이 왜 떨어졌는지 봅니다.', origin: '호주에서 팔 제품의 원산지 라벨을 고르면 호주 정부 도구가 만든 원본 파일을 받습니다.', nip: '배합비를 넣으면 호주·뉴질랜드 정부 계산기와 같은 영양정보표가 나옵니다.', price: '원가와 운임을 넣어 EXW·FOB·CFR·CIF 단가를 정합니다.', retail: '현지 소비자가에서 세금, 마진, 관세, 운임을 빼서 목표 FOB를 구합니다.', docs: '상업송장과 포장명세서의 칸마다 무엇을 적는지 예시로 봅니다. 빈 서식은 아래 공식 링크에서 받습니다.', label: '나라별 라벨에 무엇을 적는지 공식 예시로 보고, 규정이 바뀌면 알려 줍니다.', info: '품목마다 어느 나라에 시장이 있는지 보고, 그 나라의 바이어를 찾습니다.', quote: '견적에 쓸 환율과 부산발 컨테이너 운임을 확인합니다.', customs: '수출신고번호로 수리·선적·출항을 확인하고, 적재 기한을 놓치지 않게 챙깁니다.', cargo: '저장한 수출 건과 화물의 위치·통관 단계를 한 화면에서 봅니다.', calc: '박스 크기와 수량으로 CBM과 컨테이너 적재량을 계산합니다.'};
   const EX_HELP = `<section><h3>수출 업무</h3><dl class="hp-d">
           <div><dt>HS 코드</dt><dd>관세청 품목 번호. 6자리까지는 전 세계가 같고, 10자리는 한국 기준입니다.</dd></div>
           <div><dt>수출신고 수리</dt><dd>세관이 수출을 허락한 때. 이 날부터 30일이 적재의무기한입니다.</dd></div>
@@ -4537,29 +4537,45 @@
   function renderExport(arg) {
     const from = setPage('export'), x = exState(), parts = String(arg || '').split('/');
     if (parts[0] === 'customs' && /^(nip|origin)$/.test(parts[1] || '')) { parts[0] = 'au'; history.replaceState(null, '', '#/export/au/' + parts[1]); } // 예전 주소
+    if (parts[0] === 'cargo' && parts[1] === 'calc' && exSubs().some(([k]) => k === 'quote')) { parts[0] = 'quote'; history.replaceState(history.state, '', '#/export/quote/calc'); } // 예전 주소
     const sub = exSubs().some(([k]) => k === parts[0]) ? parts[0] : 'info';
     const view = sub === 'info' && exMeta().market && EX_VIEWS.some(([k]) => k && k === parts[2]) ? parts[2] : '';
     if (x.view !== view) { x.view = view; x.sort = 'u'; x.dir = 'desc'; x.all = false; }
     if (parts[0] === 'hs' && /^\d{4}$|^\d{6}$|^\d{10}$/.test(parts[1] || '')) { if (x.hs !== parts[1]) { x.sel = ''; x.all = false; x.krMore = false; } x.hs = parts[1]; store.set('lkp-ex-hs', x.hs); exSeen(x.hs); }
-    x.calc = parts[0] === 'cargo' && parts[1] === 'calc'; x.price = sub === 'quote' && parts[1] === 'price'; x.retail = sub === 'quote' && parts[1] === 'retail'; x.docs = sub === 'customs' && parts[1] === 'docs'; x.label = sub === 'customs' && parts[1] === 'label'; x.au = sub === 'au' && AU_TAB.some(([k]) => k === parts[1]) ? parts[1] : ''; x.nip = x.au === 'nip'; x.origin = x.au === 'origin'; x.laCmp = x.label && parts[2] === 'all'; x.tools = x.label && parts[2] === 'tools'; if (x.tools) { const k = String(parts[3] || '').toUpperCase(); x.tl = LA_TL.some((q) => q.k === k) ? k : x.tl || 'HK'; }
+    x.calc = (sub === 'quote' || sub === 'cargo') && parts[1] === 'calc'; x.price = sub === 'quote' && parts[1] === 'price'; x.retail = sub === 'quote' && parts[1] === 'retail'; x.docs = sub === 'customs' && parts[1] === 'docs'; x.label = sub === 'customs' && parts[1] === 'label'; x.au = sub === 'au' && AU_TAB.some(([k]) => k === parts[1]) ? parts[1] : ''; x.nip = x.au === 'nip'; x.origin = x.au === 'origin'; x.laCmp = x.label && parts[2] === 'all'; x.tools = x.label && parts[2] === 'tools'; if (x.tools) { const k = String(parts[3] || '').toUpperCase(); x.tl = LA_TL.some((q) => q.k === k) ? k : x.tl || 'HK'; }
     if (x.label) { const s = laState(), c = laOf(String(parts[2] || '').toUpperCase()); if (c && c !== s.c) { s.c = c; x.laAll = false; laKeep(); } }
     x.scr = x.calc ? 'calc' : x.price ? 'price' : x.retail ? 'retail' : x.docs ? 'docs' : x.label ? 'label' : x.nip ? 'nip' : x.origin ? 'origin' : x.au ? 'au' + x.au : '';
-    if (parts[0] === 'cargo' && parts[1] && !x.calc) x.open = decodeURIComponent(parts[1]);
-    if (x.sub !== sub) { x.keyOpen = ''; if (!parts[1]) x.open = ''; }
+    // 고른 건을 주소에 남깁니다(exAddr). 다른 화면에서 그 주소로 오면 그 줄로 데려가고, 뒤로 온 것이면 보던 자리로 돌아갑니다
+    const here = curHash();
+    if (exShipPage(sub)) { x.open = parts[1] ? decodeURIComponent(parts[1]) : ''; if (x.open && x.at !== here && !S.trav) x.jump = x.open; }
+    x.at = here;
+    if (x.sub !== sub) x.keyOpen = '';
     x.sub = sub;
     // 품목을 주소에 남겨 뒤로 가기로 앞 품목에 돌아가게
     if (sub === 'info' && parts[0] !== 'hs' && exOn()) history.replaceState(null, '', '#/export/hs/' + x.hs);
     exDraw();
     const at = sub + '/' + x.scr;
-    if (from !== 'export' || x.lastSub !== at) window.scrollTo(0, 0);
+    if (from !== 'export' || x.lastSub !== at) window.scrollTo(0, (S.trav && S.ys[here]) || 0);
     x.lastSub = at;
-    exGo();
+    exGo(); exLand();
   }
+  const exShipPage = (sub) => { const x = exState(); return (sub === 'customs' && !x.docs && !x.label) || (sub === 'cargo' && !x.calc); };
+  function exAddr() { const x = exState(); if (S.page !== 'export' || !exShipPage(x.sub)) return; history.replaceState(history.state, '', `#/export/${x.sub}${x.open ? '/' + encodeURIComponent(x.open) : ''}`); x.at = curHash(); }
+  // 저장한 건 하나로 데려가기: 그 건이 보이는 탭으로 바꾸고, 줄을 화면 위쪽에 두고, 초점을 옮깁니다
+  function exJump(id) { const x = exState(); x.jump = id; x.open = id; exAddr(); exDraw(); exLand(); }
+  function exLand() {
+    const x = exState(), id = x.jump, s = id && (x.ships || []).find((o) => o.id === id); if (!id || !x.ships) return;
+    x.jump = ''; if (!s) return;
+    const tab = x.sub === 'customs' ? 'all' : exWhere(s) === 'done' ? 'done' : 'live'; if (!document.getElementById('ex-o-' + id)) { x.tab[x.sub] = tab; exDraw(); }
+    setTimeout(() => { const el = document.getElementById('ex-o-' + id); if (el && S.page === 'export') { el.focus({preventScroll: true}); el.scrollIntoView({block: 'start'}); } }, 0);
+  }
+  // 화면을 다시 그린 뒤 초점이 사라졌을 때만 옮깁니다
+  const exFocus = (...ids) => { const a = document.activeElement; if (a && a !== document.body) return; const el = ids.map((i) => document.getElementById(i)).find((e) => e && !e.disabled); if (el) el.focus({preventScroll: true}); };
   // 화면에 필요한 자료를 부르고 다시 그립니다
   function exGo() {
     const x = exState();
     if (!exOn()) return;
-    if (x.sub === 'info') { if (x.view === 'market') { exLoadMarket(); exLoadFrom(); } else if (!x.view) exLoadTrade(); if (exMeta().market) exLoadCases(); if (x.view !== 'cases') { exLoadQ('fta'); exLoadQ('risk'); } if (!x.view) exLoadQ('req:' + x.hs); if (!EX_HS.some(([c]) => c === x.hs)) exLoadHs(); exDraw(); } else if (x.sub === 'quote') { ['kcci', 'ncfi', 'fx', 'sea'].forEach((k) => exLoadQ(k)); exDraw(); if (x.retail) rtLoad(); } else if (x.sub === 'au') { npLoad(); auLoad(); if (x.origin) ogLoad(); if (!x.au || x.au === 'hsr') hxLoad(); if (!x.au || x.au === 'check') ifLoad(); exDraw(); } else if (x.label) { if (exMeta().market) exLoadCases(); laLoad(); laCase(); if (x.tools) { npLoad(); gnLoad(); } exDraw(); } else if (x.calc || x.docs) { if (!x.calc) laLoad(); exDraw(); } else { exLoadShips(); if (x.sub === 'customs') laLoad(); exDraw(); }
+    if (x.sub === 'info') { if (x.view === 'market') { exLoadMarket(); exLoadFrom(); } else if (!x.view) exLoadTrade(); if (exMeta().market) exLoadCases(); if (x.view !== 'cases') { exLoadQ('fta'); exLoadQ('risk'); } if (!x.view) exLoadQ('req:' + x.hs); if (!EX_HS.some(([c]) => c === x.hs)) exLoadHs(); exDraw(); } else if (x.sub === 'quote' && !x.calc) { ['kcci', 'ncfi', 'fx', 'sea'].forEach((k) => exLoadQ(k)); exDraw(); if (x.retail) rtLoad(); } else if (x.sub === 'au') { npLoad(); auLoad(); if (x.origin) ogLoad(); if (!x.au || x.au === 'hsr') hxLoad(); if (!x.au || x.au === 'check') ifLoad(); exDraw(); } else if (x.label) { if (exMeta().market) exLoadCases(); laLoad(); laCase(); if (x.tools) { npLoad(); gnLoad(); } exDraw(); } else if (x.calc || x.docs) { if (!x.calc) laLoad(); exDraw(); } else { exLoadShips(); if (x.sub === 'customs') laLoad(); exDraw(); }
   }
   function exDraw() {
     if (S.page !== 'export') return;
@@ -4569,7 +4585,7 @@
     const live = x.ships ? x.ships.filter((s) => !s.end).length : 0;
     const nav = `<nav class="segsm dsub" aria-label="수출 업무">${exSubs().map(([k, h, l, ic]) => `<a href="#/export${h}"${k === sub ? ' aria-current="page"' : ''}>${icon(ic)}${l}${k === 'customs' && live ? '' : ''}</a>`).join('')}</nav>`;
     const off = exOn() ? '' : '<div class="banner b-warn" role="status"><b>수출 업무 꺼짐</b><span>지금 연결된 Apps Script는 이 기능이 없는 예전 버전입니다. Code.gs·Dashboard·HsData를 새로 붙여 넣고 다시 배포하면 켜집니다.</span></div>';
-    const body = !exOn() ? '' : sub === 'info' ? exInfoHtml() : sub === 'quote' ? qNav() + (x.price ? prHtml() : x.retail ? rtHtml() : exQuoteHtml()) : sub === 'customs' ? cuNav() + (x.docs ? dcHtml() : x.label ? (x.laCmp ? laCmpHtml() : x.tools ? laToolsHtml() : laHtml()) : exCustomsHtml()) : sub === 'au' ? auNav() + (x.nip ? npHtml() : x.origin ? ogHtml() : auHtml()) : cbNav() + (x.calc ? cbHtml() : exCargoHtml());
+    const body = !exOn() ? '' : sub === 'info' ? exInfoHtml() : sub === 'quote' ? qNav() + (x.calc ? cbHtml() : x.price ? prHtml() : x.retail ? rtHtml() : exQuoteHtml()) : sub === 'customs' ? cuNav() + (x.docs ? dcHtml() : x.label ? (x.laCmp ? laCmpHtml() : x.tools ? laToolsHtml() : laHtml()) : exCustomsHtml()) : sub === 'au' ? auNav() + (x.nip ? npHtml() : x.origin ? ogHtml() : auHtml()) : x.calc ? cbHtml() : exCargoHtml();
     $('#main').innerHTML = `<div class="page-head"><div><h1>수출 업무</h1><p class="lede">${EX_LEDE[x.scr || sub]}</p></div></div>${nav}${off}${body}`;
     Object.keys(vals).forEach((k) => { const i = document.getElementById(k); if (i) i.value = vals[k]; });
     $$('#main .xm').forEach((f) => { const d = x.draft && x.draft[f.dataset.exsave]; if (d) ['buyer', 'memo'].forEach((k) => { if (d[k] != null) f[k].value = d[k]; }); exDirty(f); });
@@ -4958,7 +4974,7 @@
     if (x.shipBusy || (x.ships && !force)) return;
     x.shipBusy = true; x.shipErr = '';
     try { x.ships = (await apiGet({action: 'ships'})).list; } catch (e) { x.shipErr = e.message || String(e); }
-    x.shipBusy = false; exDraw();
+    x.shipBusy = false; exDraw(); exLand();
     const old = (x.ships || []).filter((s) => !s.end && exAge(s.at) > EX_STALE && exMeta()[s.kind]);
     if (old.length) exRefresh(true);
   }
@@ -4968,20 +4984,40 @@
   async function exRefresh(quiet, ids) {
     const x = exState();
     if (x.refreshing) return;
-    x.refreshing = true; exDraw();
+    const had = !quiet && document.activeElement && document.activeElement.id === 'ex-refresh';
+    x.refreshing = true; x.shipWarn = ''; exDraw();
     try {
       const r = await apiPost(Object.assign({action: 'shipRefresh'}, ids ? {ids} : {}), '잠시 뒤 다시 눌러 주세요.');
       x.ships = r.list; r.changed.forEach((i) => x.fresh.add(i));
       if (r.changed.length) toast(`${fmt(r.changed.length)}건에 새 소식이 있습니다`); else if (!quiet) toast(r.checked ? `${fmt(r.checked)}건을 확인했습니다. 바뀐 건은 없습니다` : '새로 확인할 건이 없습니다');
+      if (r.failed) x.shipWarn = `${fmt(r.failed)}건의 답을 받지 못했습니다.`;
       if (r.failed && !quiet) toast(`${fmt(r.failed)}건은 조회하지 못했습니다. 잠시 뒤 다시 눌러 주세요`, true);
-    } catch (e) { if (!quiet) toast(e.message || String(e), true); else x.shipWarn = e.message || String(e); }
-    x.refreshing = false; exDraw();
+    } catch (e) { x.shipWarn = plainErr(e); if (!quiet) toast(plainErr(e), true); }
+    x.refreshing = false; exDraw(); if (had) exFocus('ex-refresh');
   }
-  const exLast = (list) => list.reduce((a, s) => (!a || s.at > a ? s.at : a), '');
-  const exRefBtn = (list, csv) => { const x = exState(), n = list.filter((s) => !s.end).length; return `<div class="xt-a"><span class="sub" role="status">${x.refreshing ? '새로 조회하는 중…' : list.length ? `마지막 조회 ${exAgo(exLast(list))}` : ''}</span><button type="button" class="btn btn-sm" data-act="ex-refresh" id="ex-refresh"${x.refreshing || !n ? ' disabled' : ''}${n ? '' : ' title="진행 중인 건이 없습니다"'}>${x.refreshing ? '<span class="spin"></span>' : icon('cycle')}지금 새로 조회</button>${csv ? `<button type="button" class="btn btn-sm" data-act="ex-scsv">${icon('download')}CSV</button>` : ''}</div>`; };
+  // 목록의 조회 시각은 가장 오래된 것으로 말합니다(한 건만 새로 조회해도 모두 방금 받은 것처럼 보이지 않게). 끝난 건은 더 조회하지 않으므로 뺍니다
+  const exLast = (list) => { const l = list.filter((s) => !s.end); return (l.length ? l : list).reduce((a, s) => (!a || s.at < a ? s.at : a), ''); };
+  const exMixed = (list) => { const l = list.filter((s) => !s.end).map((s) => exTs(s.at)); return l.length > 1 && Math.max(...l) - Math.min(...l) > 6e4; };
+  const exWarnHtml = (list) => { const x = exState(), at = exLast(list); return x.shipWarn && !x.refreshing && list.length ? `<p class="adr-stale xwn" role="alert"><span><b>새로 조회하지 못했습니다.</b> ${esc(x.shipWarn)} 지금 보이는 값은 ${at ? mdT(at) + '에 받은 것이 섞여 있을 수 있습니다.' : '예전에 받은 것입니다.'} 기한과 선적은 유니패스에서도 확인해 주세요.</span></p>` : ''; };
+  const exRefBtn = (list, csv) => { const x = exState(), n = list.filter((s) => !s.end).length; return `<div class="xt-a"><span class="sub" role="status">${x.refreshing ? '새로 조회하는 중…' : list.length ? `${exMixed(list) ? '가장 오래된 조회' : '마지막 조회'} ${exAgo(exLast(list))}` : ''}</span><button type="button" class="btn btn-sm" data-act="ex-refresh" id="ex-refresh"${x.refreshing || !n ? ' disabled' : ''}${n ? '' : ' title="진행 중인 건이 없습니다"'}>${x.refreshing ? '<span class="spin"></span>' : icon('cycle')}지금 새로 조회</button>${csv ? `<button type="button" class="btn btn-sm" data-act="ex-scsv">${icon('download')}CSV</button>` : ''}</div>`; };
 
   // 수출 건: 적재의무기한 D-day
   const exDue = (d) => { if (d.done) return {k: 'ok', l: '선적 완료', n: null}; if (!d.due) return {k: '', l: '—', n: null}; const n = P.dayDiff(S.data.today, d.due); return n < 0 ? {k: 'bad', l: `${-n}일 지남`, n} : n <= 7 ? {k: 'warn', l: n ? `D-${n}` : '오늘까지', n} : {k: '', l: `D-${n}`, n}; };
+  // 일부만 실린 건인지, 얼마나 남았는지. 포장 수가 없으면 중량으로 말합니다
+  const exPart = (d) => !d.done && !!(d.sPkg || d.sWt || d.bls.length);
+  const exLeft = (d) => { const p = (d.pkg || 0) - (d.sPkg || 0), w = (d.wt || 0) - (d.sWt || 0); return d.done ? '' : d.pkg && p > 0 ? `${fmt(p)}${un(d.unit)} 남음` : w > 0 ? `${wt(w)} 남음` : ''; };
+  const exDueTx = (d) => { const u = exDue(d); return u.n == null ? '' : `기한 ${u.l}`; };
+  // 할 일은 법령에 적힌 것만 씁니다(2026-12-31 국가법령정보센터에서 확인). 거기에 없는 것은 관세사나 세관에 묻게 합니다
+  const LAW = (t, p) => `<a class="link" href="https://www.law.go.kr/법령/${t}/${p}" target="_blank" rel="noopener noreferrer">${t === '관세법' ? '관세법' : t.replace('관세법', '')} ${p} ↗<span class="sr">, 새 탭에서 열림</span></a>`;
+  function exTodo(d) {
+    if (d.done) return '';
+    const u = exDue(d), part = exPart(d), left = exLeft(d), late = u.n != null && u.n < 0;
+    const head = [part ? '일부 선적' : '아직 싣지 않음', left, d.due ? `<span class="nw">적재의무기한 ${esc(d.due)}</span>` : '', u.n == null ? '' : `<span class="xd ${u.k}">${u.l}</span>`].filter(Boolean).join(' · ');
+    const body = !d.due ? '적재의무기한을 받지 못했습니다. 수출신고필증이나 유니패스에서 확인해 주세요.'
+      : late ? `기한 안에 싣지 못한 물품은 수출신고 수리가 취소될 수 있습니다. 연장승인을 신청한 사유가 정당하다고 인정되거나, 취소하기 전에 적재한 것이 확인되면 취소하지 않습니다. 기한이 지난 뒤에도 신청할 수 있는지${part ? ', 남은 물량을 어떻게 처리할지' : ''}는 관세사나 세관에 바로 확인하세요.<span class="xtd-l">${LAW('관세법', '제251조')} ${LAW('관세법시행령', '제255조')}</span>`
+      : `수리된 날부터 30일 안에 배나 비행기에 모두 실어야 합니다. 늦어질 것 같으면 세관에 적재기간 연장승인을 신청할 수 있습니다(1년 범위). 신청서에는 수출신고번호, 품명과 수량, 사유를 적습니다. 기한을 넘기면 수출신고 수리가 취소될 수 있습니다.<span class="xtd-l">${LAW('관세법', '제251조')} ${LAW('관세법시행규칙', '제79조')}</span>`;
+    return `<div class="xtd ${late ? 'bad' : u.k === 'warn' ? 'warn' : ''}"><b>${head}</b><p>${body}</p></div>`;
+  }
   const exNo = (s) => (s.kind === 'decl' ? String(s.key).replace(/^(.{5})(.{2})(.{6,})$/, '$1-$2-$3') : s.key);
   const exStateBdg = (s) => { const d = s.data; if (s.kind === 'cargo') return `<span class="bdg ${s.end ? 'x-ok' : 'b-now'}">${esc(s.state || '확인 중')}</span>`; const due = exDue(d); return `<span class="bdg ${d.done ? 'x-ok' : due.k === 'bad' ? 'b-due' : /일부/.test(s.state) ? 'b-now' : 'b-wait'}">${d.done ? '선적 완료' : /일부/.test(s.state) ? '일부 선적' : '선적 전'}</span>`; };
   const exSteps = (list, label) => `<ol class="xst" aria-label="${label}">${list.map((s) => `<li class="${s.st}"${s.st === 'now' ? ' aria-current="step"' : ''}><span class="xst-d" aria-hidden="true">${icon(s.ic)}${s.st === 'done' ? `<i>${icon('tick')}</i>` : ''}</span><span class="xst-t"><b>${s.l}</b><small>${s.sub || (s.st === 'wait' ? '예정' : '')}</small></span></li>`).join('')}</ol>`;
@@ -5012,7 +5048,7 @@
   const exShip = (d) => (d.vessel ? `<span translate="no">${esc(d.vessel)}</span>` : '<span class="muted">선적 전</span>');
   // 실시간 물류의 좁은 칸용
   function declFacts(d) {
-    return kvs([['building', '수출자', esc(d.shipper)], ['factory', '제조자', esc(d.maker)], ['ship', '배·항공편', exShip(d)], ['stamp', '통관', `${fmt(d.pkg)}${un(d.unit)} · ${wt(d.wt)}`], ['box', '선적', d.sPkg || d.sWt ? `${fmt(d.sPkg)}${un(d.unit)} · ${wt(d.sWt)}` : '아직 없음'], ['cal', '적재의무기한', esc(d.due)]]);
+    return kvs([['building', '수출자', esc(d.shipper)], ['factory', '제조자', esc(d.maker)], ['ship', '배·항공편', exShip(d)], ['stamp', '통관', `${fmt(d.pkg)}${un(d.unit)} · ${wt(d.wt)}`], ['box', '선적', d.sPkg || d.sWt ? `${fmt(d.sPkg)}${un(d.unit)} · ${wt(d.sWt)}${exLeft(d) ? ` · ${exLeft(d)}` : ''}` : '아직 없음'], ['cal', '적재의무기한', d.due ? `${esc(d.due)}${exDue(d).n == null ? '' : `<span class="xd ${exDue(d).k}">${exDue(d).l}</span>`}` : '']]);
   }
   // 수출 통관의 상세: 네 가지 사실 · 선적 현황 · B/L 목록
   function declOverview(d) {
@@ -5022,6 +5058,9 @@
       <div class="xov-b"><section><h4>${icon('box')}선적 현황<b class="xov-p">${r}%</b></h4><span class="xb" aria-hidden="true"><i class="${d.done ? 'ok' : ''}" style="width:${Math.min(100, r)}%"></i></span><ul class="xov-m">${line('cont', '포장', d.sPkg, d.pkg, un(d.unit))}${line('scale', '중량', d.sWt, d.wt, 'kg')}</ul></section>
       <section><h4>${icon('file')}B/L${bls.length ? `<span class="pill">${fmt(bls.length)}건</span>` : ''}</h4>${bls.length ? `<ul class="xov-l">${bls.map((b) => `<li><span class="xov-n"><span class="mono" translate="no">${esc(b.bl)}</span><button type="button" class="xh-cp" data-act="ex-copy" data-text="${esc(b.bl)}" aria-label="B/L ${esc(b.bl)} 복사" title="복사">${icon('copy')}</button></span><span class="xov-d">${b.dep ? `${icon('ship')}${esc(b.dep)} 출항` : '출항 전'}</span><span class="xov-w">${[b.pkg ? fmt(b.pkg) + un(b.unit) : '', wt(b.wt)].filter(Boolean).join(' · ')}</span></li>`).join('')}</ul>` : '<p class="xov-e">배나 비행기에 실리면 B/L 번호와 출항일이 여기에 나옵니다.</p>'}</section></div></div>`;
   }
+
+  // 목록 위의 한 줄 요약. 카드보다 낮아 목록이 첫 화면에 들어오고, 기한이 가장 급한 건은 바로 열 수 있습니다
+  const exSum = (label, list, first) => `<div class="xsm"><ul role="list" aria-label="${label}">${list.filter(Boolean).map(([l, v, f, k]) => `<li class="${k || ''}"><span>${l}</span><b>${v}</b>${f ? `<small>${f}</small>` : ''}</li>`).join('')}</ul>${first ? `<button type="button" class="btn btn-sm" data-act="ex-go" data-id="${esc(first.id)}">가장 급한 건 보기<span class="sr">, ${esc(exNo(first))}, ${exDueTx(first.data)}</span></button>` : ''}</div>`;
 
   /* 2. 수출 통관 */
   function exShipsState(html, rows) {
@@ -5033,9 +5072,9 @@
   function exFoundHtml(w) {
     const x = exState(), f = x.found[w];
     if (!f) return '';
-    if (f.many) return `<div class="xfd"><p class="sub"><b>${fmt(f.many.length)}건</b>이 같은 번호로 나왔습니다. 볼 화물을 고르세요.</p><ul class="pnl xl">${f.many.map((m) => `<li><span class="xl-t"><b translate="no">${esc(m.goods || m.mt)}</b><small class="mono">${esc([m.mt, m.bl, m.eta].filter(Boolean).join(' · '))}</small></span><button type="button" class="btn btn-sm" data-act="ex-pick" data-mt="${esc(m.mt)}">이 화물 보기</button></li>`).join('')}</ul></div>`;
+    if (f.many) return `<div class="xfd" id="ex-fdr" tabindex="-1"><p class="sub"><b>${fmt(f.many.length)}건</b>이 같은 번호로 나왔습니다. 볼 화물을 고르세요.</p><ul class="pnl xl">${f.many.map((m) => `<li><span class="xl-t"><b translate="no">${esc(m.goods || m.mt)}</b><small class="mono">${esc([m.mt, m.bl, m.eta].filter(Boolean).join(' · '))}</small></span><button type="button" class="btn btn-sm" data-act="ex-pick" data-mt="${esc(m.mt)}">이 화물 보기</button></li>`).join('')}</ul></div>`;
     const saved = (x.ships || []).find((s) => s.kind === f.kind && s.key === f.key);
-    return `<div class="xfd pnl pad" role="region" aria-label="조회 결과"><div class="xfd-h"><span class="xkv-i" aria-hidden="true">${icon(f.kind === 'decl' ? 'stamp' : 'cont')}</span><b class="mono" translate="no">${esc(exNo(f))}</b><button type="button" class="xh-cp" data-act="ex-copy" data-text="${esc(exNo(f))}" aria-label="${esc(exNo(f))} 복사" title="복사">${icon('copy')}</button>${exStateBdg(f)}${saved ? '<span class="pill ok">목록에 있음</span>' : ''}</div>${f.kind === 'decl' ? declSteps(f.data) + declOverview(f.data) : cargoSteps(f.data) + cargoFacts(f.data)}${exMemoHtml({buyer: saved ? saved.buyer : '', memo: saved ? saved.memo : ''}, true)}</div>`;
+    return `<div class="xfd pnl pad" id="ex-fdr" tabindex="-1" role="region" aria-label="조회 결과"><div class="xfd-h"><span class="xkv-i" aria-hidden="true">${icon(f.kind === 'decl' ? 'stamp' : 'cont')}</span><b class="mono" translate="no">${esc(exNo(f))}</b><button type="button" class="xh-cp" data-act="ex-copy" data-text="${esc(exNo(f))}" aria-label="${esc(exNo(f))} 복사" title="복사">${icon('copy')}</button>${exStateBdg(f)}${saved ? '<span class="pill ok">목록에 있음</span>' : ''}</div>${f.kind === 'decl' ? exTodo(f.data) + declSteps(f.data) + declOverview(f.data) : cargoSteps(f.data) + cargoFacts(f.data)}${exMemoHtml({buyer: saved ? saved.buyer : '', memo: saved ? saved.memo : ''}, true)}</div>`;
   }
   const EX_NO_HINT = '수출신고필증 맨 위에 있는 번호입니다. 여러 건은 띄어 써서 한 번에 넣을 수 있습니다.';
   function exCustomsHtml() {
@@ -5047,14 +5086,13 @@
       const all = x.ships.filter((s) => s.kind === 'decl'), soon = all.filter((s) => !s.data.done && exDue(s.data).n != null && exDue(s.data).n <= 7), wait = all.filter((s) => !s.data.done), done = all.filter((s) => s.data.done);
       if (!all.length) return on ? `<div class="empty"><span class="ask-mark" aria-hidden="true">${icon('stamp')}</span><b>저장한 수출 건이 없습니다</b><span>위에서 수출신고번호를 조회해 저장하면, 적재 기한과 선적·출항을 여기서 이어서 챙깁니다.</span></div>` : '';
       const next = soon.filter((s) => exDue(s.data).n >= 0).sort((a, b) => (a.data.due < b.data.due ? -1 : 1))[0], late = soon.filter((s) => exDue(s.data).n < 0).length, kg = done.reduce((a, s) => a + s.data.sWt, 0);
-      const cards = scHtml('수출 통관 현황', [
-        {ic: 'clock', l: '기한 임박', v: fmt(soon.length), small: '건', badge: late ? `<span class="tb late">${fmt(late)}건 지남</span>` : '', f: next ? `다음 기한 ${mdT(next.data.due)} · ${exDue(next.data).l}` : '7일 안에 기한이 오는 건'},
-        {ic: 'box', l: '선적 남음', v: fmt(wait.length), small: '건', mtr: pct(wait.length, all.length), f: `저장한 ${fmt(all.length)}건 중`},
-        {ic: 'ship', l: '선적 완료', v: fmt(done.length), small: '건', mtr: pct(done.length, all.length), f: `선적 중량 ${exTon(kg)}톤`},
-        {ic: 'building', l: '거래 바이어', v: fmt(new Set(all.map((s) => s.buyer).filter(Boolean)).size), small: '곳', f: `바이어 미지정 ${fmt(all.filter((s) => !s.buyer).length)}건`}]);
+      const first = soon.slice().sort((a, b) => (a.data.due < b.data.due ? -1 : 1))[0];
+      const cards = exSum('수출 통관 현황', [
+        late ? ['기한 지남', `${fmt(late)}건`, '', 'bad'] : null, ['기한 임박', `${fmt(soon.length - late)}건`, next ? `다음 ${mdT(next.data.due)} · ${exDue(next.data).l}` : '7일 안', next ? 'warn' : ''],
+        ['선적 남음', `${fmt(wait.length)}건`, `전체 ${fmt(all.length)}건`], ['선적 완료', `${fmt(done.length)}건`, `${exTon(kg)}톤`]], first);
       const tabs = [['all', '전체', all], ['soon', '기한 임박', soon], ['wait', '선적 남음', wait], ['done', '선적 완료', done]], cur = tabs.find(([k]) => k === x.tab.customs) || tabs[0];
       const list = cur[2].slice().sort((a, b) => a.data.done - b.data.done || (a.data.done ? (a.data.acc < b.data.acc ? 1 : -1) : a.data.due < b.data.due ? -1 : 1));
-      return `${cards}<section aria-labelledby="ex-cl"><div class="sh"><h2 id="ex-cl">저장한 수출 건</h2>${exRefBtn(all, true)}</div><div class="pnl"><div class="ht-bar">${exTabs('customs', tabs)}</div><div class="ht-w"><table class="ht xtb xcl"><thead><tr><th scope="col">수출 건</th><th scope="col" class="x-s">상태</th><th scope="col" class="x-k">수리일</th><th scope="col"><span class="xtip" data-tip="수리된 날부터 30일 안에 배나 비행기에 실어야 하는 날. 지나면 수출신고 수리가 취소될 수 있습니다.">적재의무기한</span></th><th scope="col" class="x-p">선적 중량</th><th scope="col" class="x-b">출항</th><th scope="col"><span class="sr">펼치기</span></th></tr></thead><tbody>
+      return `${cards}<section aria-labelledby="ex-cl"><div class="sh"><h2 id="ex-cl" tabindex="-1">저장한 수출 건</h2>${exRefBtn(all, true)}</div>${exWarnHtml(all)}<div class="pnl"><div class="ht-bar">${exTabs('customs', tabs)}</div><div class="ht-w"><table class="ht xtb xcl"><thead><tr><th scope="col">수출 건</th><th scope="col" class="x-s">상태</th><th scope="col" class="x-k">수리일</th><th scope="col"><span class="xdu">적재의무기한<button class="hq" type="button" id="ex-due-q" data-act="help" data-k="due" aria-haspopup="dialog" aria-label="적재의무기한 설명">?</button></span></th><th scope="col" class="x-p">선적 중량</th><th scope="col" class="x-b">출항</th><th scope="col"><span class="sr">펼치기</span></th></tr></thead><tbody>
         ${list.length ? list.map(declRow).join('') : `<tr><td colspan="7" class="ht-nil">${cur[0] === 'soon' ? '7일 안에 기한이 오는 건이 없습니다.' : '해당하는 건이 없습니다.'}</td></tr>`}</tbody></table></div></div></section>`;
     }, 5);
     return `${look}${body}${exFoodHtml()}${exCosList()}${src}`;
@@ -5065,7 +5103,7 @@
     return `<tr class="${open ? 'on' : ''}" data-exopen="${esc(s.id)}"><th scope="row" class="c-who"><button type="button" class="xo" id="ex-o-${esc(s.id)}" data-act="ex-open" data-id="${esc(s.id)}" aria-expanded="${open}"><b class="mono" translate="no">${esc(exNo(s))}</b><span class="xo-b">${buyerLine(s)}</span><span class="xo-s">${exStateBdg(s)}</span></button></th>
       <td class="x-s">${exStateBdg(s)}${x.fresh.has(s.id) ? '<span class="pill new">새 소식</span>' : ''}</td><td class="x-k">${mdT(d.acc).split(' ')[0] || '—'}</td><td>${d.done ? '<span class="muted">—</span>' : `<span class="xd ${due.k}">${due.l}</span><small class="sub">${mdT(d.due)}</small>`}</td>
       <td class="x-p"><span class="xw"><span class="fn-bar" aria-hidden="true"><i style="width:${r}%"></i></span><small>${wt(d.sWt) || '0kg'} / ${wt(d.wt)}</small></span></td><td class="x-b">${dep ? `${mdT(dep)}<small class="sub xcl-v" translate="no">${icon('ship')}${esc(d.vessel)}</small>` : '<span class="muted">—</span>'}</td><td class="x-c">${icon(open ? 'up' : 'down')}</td></tr>
-      ${open ? `<tr class="xdt"><td colspan="7">${declSteps(d)}${declOverview(d)}${exMemoHtml(s)}<p class="xnote">${dep ? `<a class="link" href="#/export/cargo/${esc(s.id)}">실시간 물류에서 보기</a>` : '수리된 날부터 30일 안에 배나 비행기에 실어야 합니다(관세법 제251조). 늦어질 것 같으면 세관에 기간 연장을 신청하세요.'}</p></td></tr>` : ''}`;
+      ${open ? `<tr class="xdt"><td colspan="7">${exTodo(d)}${declSteps(d)}${declOverview(d)}${exMemoHtml(s)}<p class="xnote">이 건은 ${mdT(s.at)}에 조회했습니다(${exAgo(s.at)}).${dep ? ` <a class="link" href="#/export/cargo/${esc(s.id)}">실시간 물류에서 보기</a>` : ''}</p></td></tr>` : ''}`;
   }
   function exFoodHtml() {
     const x = exState(), f = x.food, on = exMeta().food;
@@ -5099,23 +5137,26 @@
   // 좁은 화면에서는 고른 화물 바로 아래에, 넓은 화면에서는 오른쪽에 자세히 보여 줍니다
   const exNarrow = matchMedia('(max-width:860px)');
   exNarrow.addEventListener('change', () => { if (S.page === 'export' && exState().sub === 'cargo') exDraw(); });
-  // 자리: pre 선적 전 · sea 이동 중 · port 통관·반입 중 · done 끝
+  // 자리: pre 선적 전 · part 일부만 실림(남은 것이 있으면 출항한 지 오래돼도 끝이 아님) · sea 이동 중 · port 통관·반입 중 · done 끝
   function exWhere(s) {
     const d = s.data;
-    if (s.kind === 'decl') { const dep = d.bls.map((b) => b.dep).filter(Boolean).sort().pop(); return !d.done && !dep ? 'pre' : dep && P.dayDiff(dep, S.data.today) > 60 ? 'done' : 'sea'; }
+    if (s.kind === 'decl') { const dep = d.bls.map((b) => b.dep).filter(Boolean).sort().pop(); if (!d.done) return dep || exPart(d) ? 'part' : 'pre'; return dep && P.dayDiff(dep, S.data.today) > 60 ? 'done' : 'sea'; }
     if (s.end) return 'done';
     return d.ev.some((e) => /입항|하선|반입|수입/.test(e.t)) ? 'port' : 'sea';
   }
-  const WH = {pre: ['선적 전', 'b-wait'], sea: ['이동 중', 'b-now'], port: ['통관·반입 중', 'b-now'], done: ['끝', 'x-ok']};
+  const WH = {pre: ['선적 전', 'b-wait'], part: ['일부 선적', 'b-now'], sea: ['이동 중', 'b-now'], port: ['통관·반입 중', 'b-now'], done: ['끝', 'x-ok']};
+  const whBdg = (s) => { const w = exWhere(s), d = s.data; return `<span class="bdg ${s.kind === 'decl' && !d.done && exDue(d).k === 'bad' ? 'b-due' : WH[w][1]}">${WH[w][0]}</span>`; };
+  // 기한이 지났거나 7일 안인 건은 맨 위로, 급한 순서대로
+  const exUrg = (s) => { const n = s.kind === 'decl' ? exDue(s.data).n : null; return n != null && n <= 7 ? n : 999; };
   const exLatest = (s) => { const d = s.data; if (s.kind === 'cargo') return {t: (d.ev[0] || {}).t || d.prog || d.clear, at: (d.ev[0] || {}).at || d.at}; const dep = d.bls.map((b) => b.dep).filter(Boolean).sort().pop(); return dep ? {t: '출항', at: dep} : d.done ? {t: '선적 완료', at: d.acc} : {t: '수출신고 수리', at: d.acc}; };
   function exRoute(s) {
     const d = s.data, w = exWhere(s), c = s.kind === 'decl' ? exCos().get(s.buyer) : '', from = s.kind === 'decl' ? '한국' : d.from || koCountry(d.fromC) || '출발지', to = s.kind === 'decl' ? (c && /^[A-Z]{2}$/.test(c) ? koCountry(c) : '도착지 미지정') : d.to || '한국';
-    const p = w === 'pre' ? 6 : w === 'sea' ? 50 : 94;
+    const p = w === 'pre' ? 6 : w === 'sea' || w === 'part' ? 50 : 94;
     return {from, to, p, fc: s.kind === 'decl' ? 'KR' : d.fromC, tc: s.kind === 'decl' ? c : 'KR', w};
   }
   function exRouteHtml(s, big) {
     const r = exRoute(s), f = (c) => (c && /^[A-Z]{2}$/.test(c) ? ccFlag(c) : '');
-    return `<span class="xrt${big ? ' big' : ''} w-${r.w}"><span class="xrt-p">${f(r.fc)}${esc(r.from)}</span><span class="xrt-l" aria-hidden="true"><i style="width:${r.w === 'done' ? 100 : r.w === 'pre' ? 0 : r.p}%"></i><em style="left:${r.p}%">${icon(r.w === 'pre' ? 'box' : 'ship')}</em></span><span class="xrt-p">${f(r.tc)}${esc(r.to)}</span></span>`;
+    return `<span class="xrt${big ? ' big' : ''} w-${r.w}"><span class="xrt-p">${f(r.fc)}${esc(r.from)}</span><span class="xrt-l" aria-hidden="true"><i style="width:${r.w === 'done' ? 100 : r.w === 'pre' ? 0 : r.p}%"></i><s style="left:6%"></s><s style="left:50%"></s><s style="left:94%"></s><em style="left:${r.p}%">${icon(r.w === 'pre' ? 'box' : 'ship')}</em></span><span class="xrt-p">${f(r.tc)}${esc(r.to)}</span></span>`;
   }
   function cargoFacts(d) {
     return kvs([['tag', '품명', `<span translate="no">${esc(d.goods)}</span>`], ['ship', '배·항차', d.vessel ? `<span translate="no">${esc([d.vessel, d.voy].filter(Boolean).join(' · '))}</span>` : ''], ['anchor', '선사', esc(d.line)], ['truck', '포워더', esc(d.fwd)], ['cal', '입항 예정', esc(d.eta)], ['stamp', '세관', esc(d.customs)], ['scale', '화물', [d.pkg ? fmt(d.pkg) + un(d.unit) : '', wt(d.wt, d.wu)].filter(Boolean).join(' · ')], ['cont', '컨테이너', d.cntr ? `<span class="mono">${esc(d.cntr)}</span>${d.cntrN > 1 ? ` 외 ${d.cntrN - 1}` : ''}` : ''], ['file', 'M B/L', d.mbl ? `<span class="mono">${esc(d.mbl)}</span>` : ''], ['file', 'H B/L', d.hbl ? `<span class="mono">${esc(d.hbl)}</span>` : ''], ['hash', '화물관리번호', d.mt ? `<span class="mono">${esc(d.mt)}</span>` : '']]);
@@ -5124,44 +5165,43 @@
   function exCargoDetail(s) {
     const d = s.data, decl = s.kind === 'decl', w = exWhere(s);
     const ev = decl ? d.bls.filter((b) => b.dep).sort((a, b) => (a.dep < b.dep ? 1 : -1)).map((b) => ({t: '출항', at: b.dep, place: `B/L ${b.bl}`, note: `${fmt(b.pkg)}${un(b.unit)} · ${wt(b.wt)}`})).concat([{t: '수출신고 수리', at: d.acc, place: exNo(s), note: ''}]) : d.ev;
-    return `<div class="xcd pnl"><div class="xcd-h"><div><h3 class="mono" translate="no">${esc(decl ? (d.bls[0] || {}).bl || exNo(s) : d.hbl || d.mbl || s.key)}</h3><p class="xo-b">${buyerLine(s)}${s.memo ? `<span class="muted">· ${esc(s.memo)}</span>` : ''}</p></div><span class="bdg ${WH[w][1]}">${decl || w === 'sea' ? WH[w][0] : esc(s.state)}</span></div>
-      <div class="xcd-r">${exRouteHtml(s, true)}</div>
+    return `<div class="xcd pnl"><div class="xcd-h"><div><h3 class="mono" translate="no">${esc(decl ? (d.bls[0] || {}).bl || exNo(s) : d.hbl || d.mbl || s.key)}</h3><p class="xo-b">${buyerLine(s)}${s.memo ? `<span class="muted">· ${esc(s.memo)}</span>` : ''}</p></div>${decl || w === 'sea' ? whBdg(s) : `<span class="bdg ${WH[w][1]}">${esc(s.state)}</span>`}</div>${decl && !d.done ? `<div class="xcd-t">${exTodo(d)}</div>` : ''}
+      <div class="xcd-r">${exRouteHtml(s, true)}<p class="sub">출발 전, 이동 중, 도착 가운데 어디인지만 보여 줍니다. 배의 실제 위치가 아닙니다.</p></div>
       ${decl ? '' : `<div class="xcd-s">${cargoSteps(d)}</div>`}
       <div class="xcd-b"><section><h4>진행 기록</h4>${ev.length ? exTl(ev) : '<p class="nil">아직 기록이 없습니다.</p>'}</section><section><h4>화물 정보</h4>${decl ? declFacts(d) : cargoFacts(d)}</section></div>
-      ${decl && w === 'sea' ? `<p class="xnote">출항한 뒤 해외 구간은 공공데이터에 나오지 않습니다. ${d.vessel ? `<a class="link" href="https://www.vesselfinder.com/vessels?name=${encodeURIComponent(d.vessel)}" target="_blank" rel="noopener noreferrer">VesselFinder에서 배 위치 보기 ↗</a>` : ''}</p>` : decl && w === 'pre' ? `<p class="xnote">아직 배에 실리지 않았습니다. <a class="link" href="#/export/customs">수출 통관에서 기한 보기</a></p>` : ''}
+      ${decl && (w === 'sea' || (w === 'part' && d.vessel)) ? `<p class="xnote">출항한 뒤 해외 구간은 공공데이터에 나오지 않습니다. ${d.vessel ? `<a class="link" href="https://www.vesselfinder.com/vessels?name=${encodeURIComponent(d.vessel)}" target="_blank" rel="noopener noreferrer">VesselFinder에서 배 위치 보기 ↗</a>` : ''}</p>` : ''}${decl && !d.done ? `<p class="xnote"><a class="link" href="#/export/customs/${esc(s.id)}">수출 통관에서 이 건 보기</a></p>` : ''}
       ${exMemoHtml(s)}<p class="xcd-f sub">마지막 조회 ${exAgo(s.at)}</p></div>`;
   }
   function exCargoHtml() {
     const x = exState(), M = exMeta(), on = M.cargo, f = x.form, y = Number(String(S.data.today).slice(0, 4));
-    const look = on ? `<section class="pnl pad xlook" aria-labelledby="ex-ck"><form id="ex-cargo" autocomplete="off"><div class="xlook-h"><label id="ex-ck" for="${f.mode === 'bl' ? 'ex-bl' : 'ex-mt'}">화물 추가</label><div class="seg2" role="group" aria-label="번호 종류"><button type="button" data-act="ex-mode" data-m="bl" aria-pressed="${f.mode === 'bl'}">B/L 번호</button><button type="button" data-act="ex-mode" data-m="mt" aria-pressed="${f.mode === 'mt'}">화물관리번호</button></div></div>
+    const look = on ? `<section class="pnl pad xlook" aria-labelledby="ex-ck"><form id="ex-cargo" autocomplete="off"><div class="xlook-h"><label id="ex-ck" for="${f.mode === 'bl' ? 'ex-bl' : 'ex-mt'}">화물 추가</label><div class="seg2" role="group" aria-label="번호 종류"><button type="button" id="ex-md-bl" data-act="ex-mode" data-m="bl" aria-pressed="${f.mode === 'bl'}">B/L 번호</button><button type="button" id="ex-md-mt" data-act="ex-mode" data-m="mt" aria-pressed="${f.mode === 'mt'}">화물관리번호</button></div></div>
       <div class="ch-keyrow">${f.mode === 'bl' ? `<input id="ex-bl" type="text" class="hm-in mono" spellcheck="false" placeholder="마스터 또는 하우스 B/L" value="${esc(f.bl)}" aria-describedby="ex-c-h"><label class="sr" for="ex-yy">B/L 연도</label><select id="ex-yy" class="hm-in xyy">${[y + 1, y, y - 1, y - 2].map((v) => `<option${String(v) === String(f.yy || y) ? ' selected' : ''}>${v}</option>`).join('')}</select>` : `<input id="ex-mt" type="text" class="hm-in mono" spellcheck="false" placeholder="15~19자리" value="${esc(f.mt)}" aria-describedby="ex-c-h">`}<button class="btn btn-primary" type="submit"${x.busy.cargo ? ' disabled' : ''}>${x.busy.cargo ? '<span class="spin"></span> 조회 중' : `${icon('search')}조회`}</button></div>
       <p class="xh-t${x.cargoErr ? ' bad' : ''}" id="ex-c-h"${x.cargoErr ? ' role="alert"' : ''}>${x.cargoErr ? esc(x.cargoErr) : '한국에 들어오는 화물을 추적합니다. 수출 건은 ‘수출 통관’에서 저장하면 여기에 함께 나옵니다.'}</p></form>${exFoundHtml('cargo')}</section>`
       : `<section class="pnl"><details class="xfo-k"${x.keyOpen === 'cargo' || !(x.ships || []).length ? ' open' : ''}><summary>${icon('key')}유니패스 인증키를 넣으면 들어오는 화물도 추적합니다</summary>${exKeyHtml('cargo', true)}</details></section>`;
     const src = exSrc([['cargo', '유니패스 화물통관진행정보', '조회할 때마다 관세청에서 바로 받습니다'], ['decl', '유니패스 수출이행내역', '수출 건의 선적·출항']]);
     const body = exShipsState(() => {
       const all = x.ships;
-      if (!all.length) return `<div class="empty"><span class="ask-mark" aria-hidden="true">${icon('ship')}</span><b>추적 중인 화물이 없습니다</b><span>B/L 번호로 화물을 추가하거나, 수출 통관에서 수출 건을 저장해 보세요.</span><div class="chips"><a class="btn btn-sm" href="#/export/customs">${icon('stamp')}수출 통관으로</a></div></div>`;
-      const by = (k) => all.filter((s) => exWhere(s) === k), sea = by('sea'), port = by('port'), pre = by('pre'), done = by('done'), news = all.filter((s) => x.fresh.has(s.id)).length;
+      if (!all.length) return `<div class="empty"><span class="ask-mark" aria-hidden="true">${icon('ship')}</span><b>추적 중인 화물이 없습니다</b><span>${on ? 'B/L 번호로 화물을 추가하거나, 수출 통관에서 수출 건을 저장해 보세요.' : '먼저 위에 유니패스 인증키를 넣어 주세요. 그다음 B/L 번호로 화물을 추가할 수 있습니다. 수출 통관에서 저장한 수출 건도 여기에 나옵니다.'}</span><div class="chips"><a class="btn btn-sm" href="#/export/customs">${icon('stamp')}수출 통관으로</a></div></div>`;
+      const by = (k) => all.filter((s) => exWhere(s) === k), sea = by('sea'), port = by('port'), pre = by('pre'), part = by('part'), late = pre.concat(part).filter((s) => s.kind === 'decl' && exDue(s.data).k === 'bad').length, done = by('done'), news = all.filter((s) => x.fresh.has(s.id)).length;
       const kg = sea.reduce((a, s) => a + (s.data.sWt || s.data.wt || 0), 0), eta = sea.filter((s) => s.kind === 'cargo' && s.data.eta >= S.data.today).sort((a, b) => (a.data.eta < b.data.eta ? -1 : 1))[0];
-      const cards = scHtml('물류 현황', [
-        {ic: 'box', l: '선적 전', v: fmt(pre.length), small: '건', mtr: pct(pre.length, all.length), f: '수출신고 수리 후 대기'},
-        {ic: 'ship', l: '이동 중', v: fmt(sea.length), small: '건', mtr: pct(sea.length, all.length), f: eta ? `다음 입항 ${mdT(eta.data.eta)}` : kg ? `중량 ${exTon(kg)}톤` : '이동 중인 화물 없음'},
-        {ic: 'stamp', l: '통관·반입 중', v: fmt(port.length), small: '건', mtr: pct(port.length, all.length), f: '국내에 도착한 화물'},
-        {ic: 'tick', l: '끝난 건', v: fmt(done.length), small: '건', mtr: pct(done.length, all.length), f: '반출 완료 · 출항 60일 지남'}]);
-      const tabs = [['live', '진행 중', pre.concat(sea, port)], ['exp', '수출', all.filter((s) => s.kind === 'decl')], ['imp', '수입', all.filter((s) => s.kind === 'cargo')], ['done', '끝난 건', done]], cur = tabs.find(([k]) => k === x.tab.cargo) || tabs[0];
-      const list = cur[2].slice().sort((a, b) => Number(x.fresh.has(b.id)) - Number(x.fresh.has(a.id)) || (exLatest(a).at < exLatest(b).at ? 1 : -1)), sel = all.find((s) => s.id === x.open) || (exNarrow.matches ? null : list[0]);
-      return `${cards}<section aria-labelledby="ex-sl"><div class="sh"><h2 id="ex-sl">화물 위치${news ? ` <span class="pill new">새 소식 ${fmt(news)}</span>` : ''}</h2>${exRefBtn(all)}</div>
-        <div class="xmd"><div class="pnl xml"><div class="ht-bar">${exTabs('cargo', tabs)}</div>${list.length ? `<ul>${list.map((s) => { const l = exLatest(s), w = exWhere(s), on = sel && s.id === sel.id; return `<li class="${on ? 'on' : ''}"><button type="button" class="xmi" id="ex-o-${esc(s.id)}" data-act="ex-open" data-id="${esc(s.id)}" aria-pressed="${on}"><span class="xmi-h"><span class="bdg ${WH[w][1]}">${WH[w][0]}</span><span class="xmi-k">${s.kind === 'decl' ? '수출' : '수입'}</span>${x.fresh.has(s.id) ? '<span class="pill new">새 소식</span>' : ''}</span><b class="xo-b">${s.buyer ? buyerLine(s) : `<span class="mono" translate="no">${esc(s.kind === 'decl' ? (s.data.bls[0] || {}).bl || exNo(s) : s.data.hbl || s.data.mbl || s.key)}</span>`}</b>${exRouteHtml(s)}<span class="xmi-f"><span>${esc(l.t)}</span><time>${mdT(l.at)}</time></span></button>${on && exNarrow.matches ? `<div class="xmi-d">${exCargoDetail(s)}</div>` : ''}</li>`; }).join('')}</ul>` : '<p class="nil">해당하는 화물이 없습니다.</p>'}</div>
+      const first = pre.concat(part).filter((s) => s.kind === 'decl' && exDue(s.data).n != null && exDue(s.data).n <= 7).sort((a, b) => (a.data.due < b.data.due ? -1 : 1))[0];
+      const cards = exSum('물류 현황', [
+        ['실을 것 남음', `${fmt(pre.length + part.length)}건`, late ? `${fmt(late)}건 기한 지남` : part.length ? `일부 선적 ${fmt(part.length)}건` : '', late ? 'bad' : ''], ['이동 중', `${fmt(sea.length)}건`, eta ? `다음 입항 ${mdT(eta.data.eta)}` : kg ? `${exTon(kg)}톤` : ''],
+        ['통관·반입 중', `${fmt(port.length)}건`, ''], ['끝난 건', `${fmt(done.length)}건`, '']], first);
+      const tabs = [['live', '진행 중', pre.concat(part, sea, port)], ['exp', '수출', all.filter((s) => s.kind === 'decl')], ['imp', '수입', all.filter((s) => s.kind === 'cargo')], ['done', '끝난 건', done]], cur = tabs.find(([k]) => k === x.tab.cargo) || tabs[0];
+      const list = cur[2].slice().sort((a, b) => exUrg(a) - exUrg(b) || Number(x.fresh.has(b.id)) - Number(x.fresh.has(a.id)) || (exLatest(a).at < exLatest(b).at ? 1 : -1)), sel = all.find((s) => s.id === x.open) || (exNarrow.matches ? null : list[0]);
+      return `${cards}<section aria-labelledby="ex-sl"><div class="sh"><h2 id="ex-sl" tabindex="-1">화물 위치${news ? ` <span class="pill new">새 소식 ${fmt(news)}</span>` : ''}</h2>${exRefBtn(all)}</div>${exWarnHtml(all)}
+        <div class="xmd"><div class="pnl xml"><div class="ht-bar">${exTabs('cargo', tabs)}</div>${list.length ? `<ul>${list.map((s) => { const l = exLatest(s), on = sel && s.id === sel.id; return `<li class="${on ? 'on' : ''}"><button type="button" class="xmi" id="ex-o-${esc(s.id)}" data-act="ex-open" data-id="${esc(s.id)}" aria-pressed="${on}"><span class="xmi-h">${whBdg(s)}<span class="xmi-k">${s.kind === 'decl' ? '수출' : '수입'}</span>${x.fresh.has(s.id) ? '<span class="pill new">새 소식</span>' : ''}</span><b class="xo-b">${s.buyer ? buyerLine(s) : `<span class="mono" translate="no">${esc(s.kind === 'decl' ? (s.data.bls[0] || {}).bl || exNo(s) : s.data.hbl || s.data.mbl || s.key)}</span>`}</b>${exRouteHtml(s)}<span class="xmi-f"><span>${esc(l.t)}</span><time>${mdT(l.at)}</time></span>${s.kind === 'decl' && !s.data.done && (exLeft(s.data) || exDueTx(s.data)) ? `<span class="xmi-d2 ${exDue(s.data).k}">${[exPart(s.data) ? exLeft(s.data) : '', exDueTx(s.data)].filter(Boolean).join(' · ')}</span>` : ''}</button>${on && exNarrow.matches ? `<div class="xmi-d">${exCargoDetail(s)}</div>` : ''}</li>`; }).join('')}</ul>` : '<p class="nil">해당하는 화물이 없습니다.</p>'}${list.length && exNarrow.matches ? '<p class="ht-f">그림은 단계만 보여 줍니다. 배의 실제 위치가 아닙니다.</p>' : ''}</div>
         ${exNarrow.matches ? '' : `<div class="xmr">${sel ? exCargoDetail(sel) : ''}</div>`}</div></section>`;
     }, 5);
     return `${look}${body}${exCosList()}${src}`;
   }
 
-  /* ---------- 적재 계산 (#/export/cargo/calc): CBM 과 컨테이너별 카톤 수. 서버 없이 브라우저에서 셈(pipeline.js loadPlan) ---------- */
-  const cbNav = () => `<nav class="xv xv2" aria-label="실시간 물류 화면">${[['', '화물 추적', 'ship'], ['/calc', '적재 계산', 'box']].map(([h, l, ic]) => `<a href="#/export/cargo${h}"${!!h === exState().calc ? ' aria-current="page"' : ''}>${icon(ic)}${l}</a>`).join('')}</nav>`;
-  const CB_F = [['l', '가로', 'cm'], ['w', '세로', 'cm'], ['h', '높이', 'cm'], ['kg', '개당 무게', 'kg'], ['q', '카톤 수', '개']];
-  const cbNum = (v) => { const n = Number(String(v || '').replace(/,/g, '').trim()); return n > 0 && isFinite(n) ? n : 0; };
-  const cbBad = (v) => !!String(v || '').trim() && !cbNum(v);
+  /* ---------- 적재 계산 (#/export/quote/calc, 예전 주소 #/export/cargo/calc): CBM 과 컨테이너별 카톤 수. 서버 없이 브라우저에서 셈(pipeline.js loadPlan) ---------- */
+  const CB_F = [['l', '가로', 'cm'], ['w', '세로', 'cm'], ['h', '높이', 'cm'], ['kg', '카톤 총중량', 'kg'], ['q', '카톤 수', '개']];
+  // 단가 화면과 같은 방식으로 읽습니다. 2,5 를 25로 읽지 않고 칸 아래에서 묻습니다
+  const cbNum = (v) => P.moneyIn(v).n;
+  const cbBad = (v) => !P.moneyIn(v).blank && !(cbNum(v) > 0);
   const cbNew = (id, o) => { const r = {id, n: ''}; CB_F.forEach(([k]) => { r[k] = ''; }); Object.keys(r).forEach((k) => { if (k !== 'id' && o && o[k] != null) r[k] = String(o[k]).slice(0, 40); }); return r; };
   function cbState() {
     const x = exState(); if (x.cb) return x.cb;
@@ -5177,7 +5217,7 @@
   const cbPl = () => { const v = cbState().pl, o = {two: v.two}; if (!v.k) return null; PL_F.forEach(([k]) => { o[k] = cbNum(v[k]); }); return o.l && o.w && o.h ? o : null; };
   const plWait = () => !!cbState().pl.k && !cbPl();
   const plHtml = () => { const v = cbState().pl; return `<div class="pl-w"><div class="pl-h"><span id="pl-t">팔레트</span><div class="seg2" role="group" aria-labelledby="pl-t">${PL_K.map(([k, l]) => `<button type="button" id="cb-pl-${k}" data-act="cb-pl" data-k="${k}" aria-pressed="${k === v.k}">${l}</button>`).join('')}</div>${v.k ? `<label class="chk"><input type="checkbox" id="cb-two"${v.two ? ' checked' : ''}> 2단으로 쌓기</label>` : ''}</div>
-    ${v.k ? `<div class="pl-f">${PL_F.map(([k, l, u]) => `<label class="pq-o"><span>${l} <small>${u}</small></span><input type="text" inputmode="decimal" id="pl-${k}" data-pl="${k}" class="hm-in num" maxlength="7" autocomplete="off"${k === 'max' ? ' placeholder="문 높이"' : ''} value="${esc(v[k])}"${cbBad(v[k]) ? ' aria-invalid="true"' : ''}></label>`).join('')}</div>` : ''}</div>`; };
+    ${v.k ? `<div class="pl-f">${PL_F.map(([k, l, u]) => `<label class="pq-o"><span>${l} <small>${u}</small></span><input type="text" inputmode="decimal" id="pl-${k}" data-pl="${k}" class="hm-in num" maxlength="7" autocomplete="off" aria-describedby="er-pl-${k}"${k === 'max' ? ' placeholder="문 높이"' : ''} value="${esc(v[k])}"${cbBad(v[k]) ? ' aria-invalid="true"' : ''}></label>`).join('')}</div><div class="pq-es">${PL_F.map(([k, l]) => prEr(`pl-${k}`, v[k], l)).join('')}</div>` : ''}</div>`; };
   const cbName = (r) => { const c = cbState(); return r.n.trim() || `박스 ${c.rows.indexOf(r) + 1}`; };
   // 소수 넷째 자리까지, 그 아래는 올림. 올림 전 값은 cbRaw
   const cbCbm = (n) => P.ceil4(n).toLocaleString('ko-KR', {minimumFractionDigits: 4, maximumFractionDigits: 4});
@@ -5185,15 +5225,56 @@
   const cbPct = (v) => (v <= 0 ? '0%' : v < 0.01 ? '1% 미만' : v < 0.9999 ? Math.min(99, Math.round(100 * v)) + '%' : '100%');
   const cbPlan = () => { const c = cbState(); return P.loadPlan(c.rows.map((r) => ({id: r.id, l: cbNum(r.l), w: cbNum(r.w), h: cbNum(r.h), kg: cbNum(r.kg), q: Math.floor(cbNum(r.q))})).filter(() => !plWait()), c.tip, cbPl()); };
   const cbPick = (p) => { const c = cbState(), ok = c.rows.filter((r) => p.cts[0].each[r.id] !== undefined); return ok.find((r) => r.id === c.pick) || ok[0] || null; };
+  // 크기와 카톤 수는 있는데 무게가 없는 박스. 하나라도 있으면 컨테이너 수와 남는 양은 부피만 본 값입니다
+  const cbNoKg = () => cbState().rows.filter((r) => cbNum(r.l) && cbNum(r.w) && cbNum(r.h) && Math.floor(cbNum(r.q)) && !cbNum(r.kg));
+  const cbNames = (l) => l.slice(0, 2).map((r) => esc(cbName(r).replace(/ · /g, '·'))).join(', ') + (l.length > 2 ? ` 외 ${l.length - 2}개` : '');
+  // 잘못 넣은 칸: [칸 id, 박스와 칸 이름, 까닭]
+  const cbBads = () => cbState().rows.flatMap((r) => CB_F.map(([k, l]) => [`cb-${r.id}-${k}`, `${cbName(r)} ${l}`, prWhy(`cb-${r.id}-${k}`, r[k])])).concat(cbState().pl.k ? PL_F.map(([k, l]) => [`pl-${k}`, `팔레트 ${l}`, prWhy(`pl-${k}`, cbState().pl[k])]) : []).filter((x) => x[2]);
+  // 카톤 수는 있는데 크기가 다 없는 박스. 컨테이너 수는 이 박스를 빼고 셉니다
+  const cbMiss = () => cbState().rows.filter((v) => cbNum(v.q) && !(cbNum(v.l) && cbNum(v.w) && cbNum(v.h)));
+  // 한 상자가 1.5m³ 이상이고 세 변이 모두 30 이상이면 mm 를 cm 칸에 넣었는지 묻습니다
+  const cbMm = (r) => { const v = ['l', 'w', 'h'].map((k) => cbNum(r[k])); return Math.min(...v) >= 30 && v[0] * v[1] * v[2] >= 1.5e6 ? v.map((n) => String(Math.round(n * 10) / 100)) : null; };
+  const cbMmHtml = (r) => { const v = cbMm(r); return `<span class="pq-ew cb-mm" id="mm-${r.id}">${v ? `<span class="pq-er">${esc(cbName(r))}: 가로가 ${fmt(cbNum(r.l))}cm입니다. 혹시 mm인가요?</span><button type="button" class="btn btn-sm" data-act="cb-mm" data-id="${r.id}">${v.join(' × ')}cm로 바꾸기</button>` : ''}</span>`; };
+  // 여러 대가 필요할 때, 마지막 한 대를 20ft 로 줄여도 다 들어가는지(박스가 한 종류일 때만 셉니다)
+  function cbMix(p) {
+    const b = p.best, has = cbState().rows.filter((r) => Math.floor(cbNum(r.q)) && p.cts[0].each[r.id] !== undefined); if (!b || b.count < 2 || b.k === '20' || has.length !== 1) return '';
+    const id = has[0].id, last = p.qty - (b.count - 1) * b.each[id].n, e = p.cts.find((c) => c.k === '20').each[id];
+    return e && last > 0 && last <= e.n ? `${b.n} ${b.count - 1}대 + 20ft 1대` : '';
+  }
+  // 견적 메일이나 메신저에 붙일 글. 빠진 값이 있으면 그것도 적습니다
+  function cbText(p) {
+    const c = cbState(), g = (n) => n.toLocaleString('ko-KR', {maximumFractionDigits: 2}), a = p.pal, no = cbNoKg(), miss = cbMiss(), pl = cbPl(), mix = cbMix(p), nm = (l) => l.map(cbName).join(', ');
+    const rows = c.rows.filter((r) => Math.floor(cbNum(r.q)) && p.cts[0].each[r.id] !== undefined);
+    return ['[화물 규격]'].concat(rows.map((r) => `- ${cbName(r)}: ${g(cbNum(r.l))} × ${g(cbNum(r.w))} × ${g(cbNum(r.h))}cm, ${cbNum(r.kg) ? `카톤당 총중량 ${g(cbNum(r.kg))}kg, ` : ''}${fmt(Math.floor(cbNum(r.q)))}카톤, ${cbCbm(cbNum(r.l) * cbNum(r.w) * cbNum(r.h) * Math.floor(cbNum(r.q)) / 1e6)} CBM`),
+      [`합계: ${fmt(p.qty)}카톤, ${cbCbm(p.cbm)} CBM${p.kg ? `, 총중량 ${g(p.kg)}kg${no.length ? ' (일부)' : ''}` : ''}`],
+      a && pl ? [`팔레트: ${g(pl.l)} × ${g(pl.w)} × ${g(pl.h)}cm ${fmt(a.n)}장, 팔레트 포함 ${cbCbm(a.cbm)} CBM${p.kg ? `, ${g(a.kg)}kg` : ''}`] : [],
+      p.rt ? [`혼적(LCL): ${cbCbm(p.rt)} R/T${no.length ? ' (부피만)' : ''}`] : [],
+      p.best ? [`컨테이너: ${p.best.n} ${p.best.count}대 (${cbPct(p.best.need / p.best.count)} 참)${mix ? `, 섞으면 ${mix}` : ''}. 빈틈없이 쌓았을 때의 계산값`] : ['컨테이너: 들어가는 것 없음'],
+      no.length ? [`확인 필요: ${nm(no)} 무게 없음`] : [], miss.length ? [`확인 필요: ${nm(miss)} 크기가 없어 뺌`] : []).join('\n');
+  }
+  function cbCsv() {
+    const c = cbState(), p = cbPlan(), rows = c.rows.filter((r) => Math.floor(cbNum(r.q)) && p.cts[0].each[r.id] !== undefined), num = (v) => cbNum(v) || '';
+    exDown([['박스', '가로(cm)', '세로(cm)', '높이(cm)', '카톤당 총중량(kg)', '카톤 수', 'CBM', '총중량(kg)']].concat(rows.map((r) => { const q = Math.floor(cbNum(r.q)); return [cbName(r), num(r.l), num(r.w), num(r.h), num(r.kg), q, P.ceil4(cbNum(r.l) * cbNum(r.w) * cbNum(r.h) * q / 1e6), cbNum(r.kg) ? Math.round(cbNum(r.kg) * q * 100) / 100 : '']; }),
+      [['합계', '', '', '', '', p.qty, P.ceil4(p.cbm), p.kg ? Math.round(p.kg * 100) / 100 : ''], [], ['컨테이너', '필요한 대수', '참(%)']], p.cts.map((t) => [t.n, t.count || '', t.count ? Math.round(1000 * t.need / t.count) / 10 : '']),
+      p.pal ? [[], ['팔레트 장수', p.pal.n], ['팔레트 포함 CBM', P.ceil4(p.pal.cbm)], ['팔레트 포함 중량(kg)', p.kg ? Math.round(p.pal.kg * 100) / 100 : '']] : [], cbNoKg().length ? [[], ['확인 필요', `${cbNoKg().map(cbName).join(', ')} 무게 없음`]] : [], cbMiss().length ? [['확인 필요', `${cbMiss().map(cbName).join(', ')} 크기가 없어 뺌`]] : []), `load-${S.data.today}.csv`);
+    toast('적재 계산을 CSV로 내보냈습니다');
+  }
+  function cbNote(p) {
+    const bad = cbBads(), no = p.qty ? cbNoKg() : [];
+    const l = [bad.length ? `<li class="bad"><b>고칠 칸 ${bad.length}개</b><span>${bad.slice(0, 4).map(([id, n, w]) => `<button type="button" class="link" data-act="cb-go" data-id="${id}">${esc(n)}</button> ${w}`).join('<br>')}${bad.length > 4 ? `<br>외 ${bad.length - 4}개` : ''}${p.qty ? '<br>고칠 때까지 이 칸은 빼고 계산합니다.' : ''}</span></li>` : '',
+      no.length ? `<li><b>부피만 계산함</b><span>${cbNames(no)}의 무게가 없습니다. 무게를 넣으면 실을 수 있는 양이 줄거나 컨테이너가 더 필요할 수 있습니다.</span></li>` : ''].filter(Boolean).join('');
+    return l ? `<ul class="pq-nt">${l}</ul>` : '';
+  }
   function cbCards(p) {
+    const no = p.qty ? cbNoKg() : [];
     const nm = (v) => esc(cbName(v).replace(/ · /g, '·')); // 카드 아래 글은 ' · ' 에서 나뉨
-    const b = p.best, r = cbPick(p), dash = '<span class="muted">—</span>', left = b && r ? b.left(r.id) : 0, miss = cbState().rows.filter((v) => cbNum(v.q) && !(cbNum(v.l) && cbNum(v.w) && cbNum(v.h))), pc = b ? b.need / b.count : 0;
-    const a = p.pal, nil = plWait() ? '팔레트 크기를 넣어 주세요' : '크기와 카톤 수를 넣어 주세요', lcl = `혼적(LCL) ${p.rt ? cbCbm(p.rt) + ' R/T' : '—'}`;
+    const b = p.best, r = cbPick(p), dash = '<span class="muted">—</span>', left = b && r ? b.left(r.id) : 0, miss = cbMiss(), pc = b ? b.need / b.count : 0, mix = cbMix(p), cut = miss.length ? ` · <span class="cb-miss">${cbNames(miss)} 빼고 계산</span>` : '';
+    const a = p.pal, nil = plWait() ? '팔레트 크기를 넣어 주세요' : '크기와 카톤 수를 넣어 주세요', lcl = `혼적(LCL) ${p.rt ? cbCbm(p.rt) + ' R/T' + (no.length ? ' (부피만)' : '') : '—'}`;
     return scHtml('적재 요약', [
       {ic: 'box', l: a ? '부피 (팔레트 포함)' : '총 부피', v: p.qty ? cbCbm(a ? a.cbm : p.cbm) : dash, small: p.qty ? 'CBM' : '', f: p.qty && miss.length ? `<span class="cb-miss">${nm(miss[0])}${miss.length > 1 ? ` 외 ${miss.length - 1}개` : ''} 제외 (크기 확인)</span>` : !p.qty ? nil : a ? `박스만 ${cbCbm(p.cbm)} · ${lcl}` : `${cbRaw(p.cbm) === cbRaw(P.ceil4(p.cbm)) ? '' : `올림 전 ${cbRaw(p.cbm)} · `}${lcl}`},
-      {ic: 'scale', l: a ? '중량 (팔레트 포함)' : '총중량', v: p.kg ? fmt(Math.round((a ? a.kg : p.kg) * 10) / 10) : dash, small: p.kg ? 'kg' : '', f: !p.qty ? '포장 포함 무게' : p.noKg ? '무게 빈 칸 있음' : `${fmt(p.qty)}카톤${a ? ` · 팔레트 ${fmt(a.n)}장` : ''}`},
-      {ic: 'cont', l: '맞는 컨테이너', v: b ? b.n : dash, small: b ? `${fmt(b.count)}대` : '', mtr: b ? 100 * pc : 0, f: b ? `${cbPct(pc)} 참` : p.qty ? '들어가는 컨테이너 없음' : '20ft · 40ft · 40ft HC'},
-      {ic: 'plus', l: '더 실을 수 있는 양', v: b && r ? fmt(left) : dash, small: b && r ? '카톤' : '', f: b && r ? nm(r) : '남는 자리'}]);
+      {ic: 'scale', l: (a ? '중량 (팔레트 포함)' : '총중량') + (no.length && p.kg ? ' 일부' : ''), v: p.kg ? fmt(Math.round((a ? a.kg : p.kg) * 10) / 10) : dash, small: p.kg ? 'kg' : '', f: !p.qty ? '포장 포함 무게' : no.length ? `<span class="cb-miss">${cbNames(no)} 무게 ${p.kg ? '빠짐' : '없음'}</span>` : `${fmt(p.qty)}카톤${a ? ` · 팔레트 ${fmt(a.n)}장` : ''}`},
+      {ic: 'cont', l: '맞는 컨테이너', v: b ? b.n : dash, small: b ? `${fmt(b.count)}대` : '', mtr: b ? 100 * pc : 0, f: b ? `${cbPct(pc)} 참${no.length ? ' · <span class="cb-miss">부피만 계산함</span>' : ''}${cut}${mix ? ` · 섞으면 ${mix}` : ''}` : p.qty ? '들어가는 컨테이너 없음' : '20ft · 40ft · 40ft HC'},
+      {ic: 'plus', l: '더 실을 수 있는 양', v: b && r ? fmt(left) : dash, small: b && r ? '카톤' : '', f: b && r ? nm(r) + (no.length ? ' · <span class="cb-miss">부피만 계산함</span>' : '') + cut : '남는 자리'}]) + cbNote(p);
   }
   // 컨테이너를 비스듬히 본 그림. 짐은 상자를 하나하나 그리지 않고 한 덩어리로: 길이 = 지금 수량이 차지하는 비율, 높이 = 쌓은 높이
   function cbSvg(c, e, part) {
@@ -5212,27 +5293,29 @@
   const dec1 = (n) => (Math.round(n * 10) / 10).toLocaleString('ko-KR');
   function cbTable(p) {
     const r = cbPick(p), c = cbState(), ok = c.rows.filter((v) => p.cts[0].each[v.id] !== undefined);
-    const pick = ok.length > 1 ? `<div class="seg2" role="group" aria-label="최대 적재량을 볼 박스">${ok.map((v) => `<button type="button" data-act="cb-pick" data-id="${v.id}" aria-pressed="${v === r}">${esc(cbName(v))}</button>`).join('')}</div>` : `<span class="sub">${cbPl() ? '팔레트에 실었을 때' : '빈틈없이 쌓았을 때'}</span>`;
-    const no = plWait() ? '팔레트 크기를 넣어 주세요' : '박스 크기를 넣어 주세요', off = cbPl() ? '팔레트에 올릴 수 없습니다' : '문이나 천장보다 큽니다';
-    return `<section aria-labelledby="cb-t">${secT('cb-t', '컨테이너별 최대 적재량', 'load', pick)}<ul class="pnl cg">${p.cts.map((t) => {
+    const pick = ok.length > 1 ? `<div class="seg2" role="group" aria-label="최대 적재량을 볼 박스">${ok.map((v) => `<button type="button" data-act="cb-pick" data-id="${v.id}" aria-pressed="${v === r}">${esc(cbName(v))}</button>`).join('')}</div>` : '', miss = cbMiss(), warn = miss.length ? `${cbNames(miss)} 빼고 계산` : p.noKg ? '부피로는 맞음' : '';
+    const no = plWait() ? '팔레트 크기를 넣어 주세요' : cbBads().some(([id]) => /-[lwh]$/.test(id)) ? '박스 크기 칸을 고쳐 주세요' : '박스 크기를 넣어 주세요', off = cbPl() ? '팔레트에 올릴 수 없습니다' : '문이나 천장보다 큽니다';
+    return `<section aria-labelledby="cb-t">${secT('cb-t', '컨테이너별 최대 적재량', 'load', pick)}<p class="sub cb-pre">${cbPl() ? '팔레트에 빈틈없이 실었을 때' : '빈틈없이 쌓았을 때'}의 최댓값이라 실제로는 더 적게 실릴 수 있습니다. 여러 대는 한 종류로만 셉니다.</p><ul class="pnl cg">${p.cts.map((t) => {
       const e = r ? t.each[r.id] : null, on = p.best && p.best.k === t.k, part = t.count ? {v: Math.min(1, t.room / t.count)} : e && !p.qty ? {v: e.n / e.space, max: 1} : null;
-      return `<li class="${on ? 'on' : ''}"><div class="cg-h"><h3>${t.n}</h3>${on ? '<span class="pill">이 수량에 맞음</span>' : ''}<small>${(t.l / 100).toFixed(2)} × ${(t.w / 100).toFixed(2)} × ${(t.h / 100).toFixed(2)} m · ${(t.kg / 1000).toFixed(1)}톤</small></div>${cbSvg(t, e || (t.count ? {top: t.h * 0.9} : null), part)}
-        <p class="cg-n">${e ? `최대 <b>${fmt(e.n)}</b> 카톤${e.heavy ? `<span class="tb xhv" title="자리는 ${fmt(e.space)}카톤까지 있지만 무게가 먼저 찹니다">무게 한도</span>` : e.pal && e.pal.capd ? '<span class="tb xhv" title="팔레트 최대 적재 무게 때문에 단을 줄였습니다">팔레트 한도</span>' : ''}` : r ? '<b class="no">안 들어감</b>' : '<b class="no">—</b>'}</p>
+      return `<li class="${on ? 'on' : ''}"><div class="cg-h"><h3>${t.n}</h3>${on ? `<span class="pill${warn ? ' warn' : ''}">${warn || '이 수량에 맞음'}</span>` : ''}<small>${(t.l / 100).toFixed(2)} × ${(t.w / 100).toFixed(2)} × ${(t.h / 100).toFixed(2)} m · ${(t.kg / 1000).toFixed(1)}톤</small></div>${cbSvg(t, e || (t.count ? {top: t.h * 0.9} : null), part)}
+        <p class="cg-n">${e ? `최대 <b>${fmt(e.n)}</b> 카톤${!cbNum(r.kg) ? '<span class="tb xhv" title="무게를 넣지 않아 부피만 계산했습니다">부피만</span>' : ''}${e.heavy ? `<span class="tb xhv" title="자리는 ${fmt(e.space)}카톤까지 있지만 무게가 먼저 찹니다">무게 한도</span>` : e.pal && e.pal.capd ? '<span class="tb xhv" title="팔레트 최대 적재 무게 때문에 단을 줄였습니다">팔레트 한도</span>' : ''}` : r ? '<b class="no">안 들어감</b>' : '<b class="no">—</b>'}</p>
         <p class="cg-l">${!e ? (r ? off : no) : e.pal ? `팔레트 ${fmt(e.pal.f)}장 × ${fmt(e.pal.n)}카톤 · 부피 ${cbPct(e.fill)}<br>한 층 ${fmt(e.per)}개 × ${fmt(e.lay)}단 · 총높이 ${dec1(e.pal.h)}cm${e.pal.tiers > 1 ? ' × 2단' : ''}` : `한 층 ${fmt(e.per)}개 × ${fmt(e.lay)}단 · 부피 ${cbPct(e.fill)}`}</p>
         <div class="cg-q">${t.count ? `<span class="mtr" aria-hidden="true"><i style="width:${Math.max(2, 100 * t.need / t.count).toFixed(1)}%"></i></span><span>${fmt(p.qty)}카톤이면 <b>${fmt(t.count)}대</b></span><span class="sub">${cbPct(t.need / t.count)}</span>` : ''}</div></li>`;
     }).join('')}</ul></section>`;
   }
-  const cbRowHtml = (r, i, p) => { const v = cbNum(r.l) * cbNum(r.w) * cbNum(r.h) * Math.floor(cbNum(r.q)) / 1e6; return `<li class="cb-r" data-cb="${r.id}"><label class="cb-n"><span>품명</span><input type="text" id="cb-${r.id}-n" data-k="n" class="hm-in" maxlength="40" autocomplete="off" placeholder="박스 ${i + 1}" value="${esc(r.n)}"></label>${CB_F.map(([k, l, u]) => `<label><span>${l} <small>${u}</small></span><input type="text" inputmode="decimal" id="cb-${r.id}-${k}" data-k="${k}" class="hm-in num" maxlength="9" autocomplete="off" value="${esc(r[k])}"${cbBad(r[k]) ? ' aria-invalid="true"' : ''}></label>`).join('')}<span class="cb-v"><span>CBM</span><b id="cb-${r.id}-v"${v ? ` title="올림 전 ${cbRaw(v)}"` : ''}>${v ? cbCbm(v) : '—'}</b></span><button type="button" class="cb-x" data-act="cb-del" data-id="${r.id}" aria-label="${esc(cbName(r))} 지우기"${p > 1 ? '' : ' disabled'}>${icon('trash')}</button></li>`; };
+  const cbRowHtml = (r, i, p) => { const v = cbNum(r.l) * cbNum(r.w) * cbNum(r.h) * Math.floor(cbNum(r.q)) / 1e6; return `<li class="cb-r" data-cb="${r.id}"><label class="cb-n"><span>품명</span><input type="text" id="cb-${r.id}-n" data-k="n" class="hm-in" maxlength="40" autocomplete="off" placeholder="박스 ${i + 1}" value="${esc(r.n)}"></label>${CB_F.map(([k, l, u]) => `<label><span>${l} <small>${u}</small></span><input type="text" inputmode="decimal" id="cb-${r.id}-${k}" data-k="${k}" class="hm-in num" maxlength="9" autocomplete="off" aria-describedby="er-cb-${r.id}-${k}" value="${esc(r[k])}"${cbBad(r[k]) ? ' aria-invalid="true"' : ''}></label>`).join('')}<span class="cb-v"><span>CBM</span><b id="cb-${r.id}-v"${v ? ` title="올림 전 ${cbRaw(v)}"` : ''}>${v ? cbCbm(v) : '—'}</b></span><button type="button" class="cb-x" data-act="cb-del" data-id="${r.id}" aria-label="${esc(cbName(r))} 지우기"${p > 1 ? '' : ' disabled'}>${icon('trash')}</button><div class="pq-es">${CB_F.map(([k, l]) => prEr(`cb-${r.id}-${k}`, r[k], l)).join('')}${cbMmHtml(r)}</div></li>`; };
   function cbHtml() {
     const c = cbState(), p = cbPlan();
     return `<div id="cb-sum">${cbCards(p)}</div>
-      <section aria-labelledby="cb-h">${secH('cb-h', '박스', `<label class="chk"><input type="checkbox" id="cb-tip"${c.tip ? ' checked' : ''}> 눕혀 실어도 됨</label>`)}<form class="pnl pad" id="ex-cb" autocomplete="off"><ul class="cb">${c.rows.map((r, i) => cbRowHtml(r, i, c.rows.length)).join('')}</ul><div class="cb-f"><button type="button" class="btn btn-sm" id="cb-add" data-act="cb-add"${c.rows.length >= 20 ? ' disabled' : ''}>${icon('plus')}박스 추가</button><button type="button" class="link" data-act="cb-clear">모두 지우기</button></div>${plHtml()}</form></section>
+      <section aria-labelledby="cb-h">${secH('cb-h', '박스', `<label class="chk"><input type="checkbox" id="cb-tip"${c.tip ? ' checked' : ''}> 눕혀 실어도 됨</label>`)}<form class="pnl pad" id="ex-cb" autocomplete="off"><ul class="cb">${c.rows.map((r, i) => cbRowHtml(r, i, c.rows.length)).join('')}</ul><div class="cb-f"><button type="button" class="btn btn-sm" id="cb-add" data-act="cb-add"${c.rows.length >= 20 ? ' disabled' : ''}>${icon('plus')}박스 추가</button><button type="button" class="link" data-act="cb-clear">박스 모두 지우기</button><span class="cb-ex"><button type="button" class="btn btn-sm" id="cb-copy" data-act="cb-copy"${p.qty ? '' : ' disabled'}>${icon('copy')}견적 문의용 복사</button><button type="button" class="btn btn-sm" id="cb-csv" data-act="cb-csv"${p.qty ? '' : ' disabled'}>${icon('download')}CSV</button></span></div>${plHtml()}</form></section>
       <div id="cb-ct">${cbTable(p)}</div><p class="sr" role="status" id="cb-st"></p>${exSrc([['file', '컨테이너 규격(DSV)', '선사·제조사마다 조금씩 다릅니다'], ['file', '팔레트 규격(EPAL·일본 NPC)', '제품마다 조금씩 다릅니다']])}`;
   }
   // 글자를 치는 동안에는 칸을 다시 그리지 않고 결과만 바꿉니다
   function cbOut() {
     const c = cbState(), p = cbPlan(); if (!$('#cb-sum')) return;
-    $('#cb-sum').innerHTML = cbCards(p); $('#cb-ct').innerHTML = cbTable(p);
+    $('#cb-sum').innerHTML = cbCards(p); $('#cb-ct').innerHTML = cbTable(p); ['#cb-copy', '#cb-csv'].forEach((q) => { $(q).disabled = !p.qty; });
+    c.rows.forEach((r) => { const w = document.getElementById('mm-' + r.id), h = cbMmHtml(r); if (w && w.outerHTML !== h) w.outerHTML = h; });
+    c.rows.flatMap((r) => CB_F.map(([k, l]) => [`cb-${r.id}-${k}`, r[k], l])).concat(PL_F.map(([k, l]) => [`pl-${k}`, c.pl[k], l])).forEach(([id, v, l]) => { const w = document.getElementById('ew-' + id), h = prEr(id, v, l); if (w && w.outerHTML !== h) w.outerHTML = h; });
     c.rows.forEach((r) => { const v = cbNum(r.l) * cbNum(r.w) * cbNum(r.h) * Math.floor(cbNum(r.q)) / 1e6, el = document.getElementById(`cb-${r.id}-v`); if (el) { el.textContent = v ? cbCbm(v) : '—'; el.title = v ? `올림 전 ${cbRaw(v)}` : ''; } });
   }
   document.addEventListener('input', (e) => {
@@ -5251,20 +5334,26 @@
     if (e.target.id === 'cb-tip') { cbState().tip = e.target.checked; cbSave(); cbOut(); }
     else if (e.target.id === 'cb-two') { cbState().pl.two = e.target.checked; cbSave(); cbOut(); }
     else if (!(e.target.closest && e.target.closest('.cb-r[data-cb], .pl-f'))) return;
-    const p = cbPlan(), s = $('#cb-st'); if (s) s.textContent = p.best ? `총 ${cbCbm(p.pal ? p.pal.cbm : p.cbm)} CBM, ${p.best.n} ${p.best.count}대` : '';
+    const p = cbPlan(), s = $('#cb-st'); if (s) s.textContent = p.best ? `총 ${cbCbm(p.pal ? p.pal.cbm : p.cbm)} CBM, ${p.best.n} ${p.best.count}대${p.noKg ? '. 무게가 없어 부피만 계산했습니다' : ''}` : '';
   });
   function cbAct(k, d) {
     const c = cbState(); let to = '';
+    if (k === 'cb-go') { const el = document.getElementById(d.id); if (el) { el.scrollIntoView({block: 'center'}); el.focus({preventScroll: true}); el.select(); } return; }
     if (k === 'cb-pick') { c.pick = Number(d.id); cbOut(); const b = $(`#cb-ct [data-id="${d.id}"]`); if (b) b.focus(); return; }
     if (k === 'cb-pl') { const s = P.PALLETS.find((v) => v.k === d.k); c.pl.k = d.k; if (s) ['l', 'w', 'h', 'kg', 'cap'].forEach((f) => { c.pl[f] = String(s[f]); }); to = d.k === 'etc' && !cbNum(c.pl.l) ? 'pl-l' : `cb-pl-${d.k}`; }
+    if (k === 'cb-copy') { copy(cbText(cbPlan()), '박스 규격과 컨테이너 수를 복사했습니다'); return; }
+    if (k === 'cb-csv') { cbCsv(); return; }
+    if (k === 'cb-mm') { const r = c.rows.find((v) => v.id === Number(d.id)), v = r && cbMm(r); if (!v) return; [r.l, r.w, r.h] = v; to = `cb-${r.id}-l`; }
+    // 지운 뒤 되돌리기. 앞서 띄운 알림은 치웁니다(되돌릴 것이 하나만 보이게)
+    const undo = (msg, fn) => { const x = exState(); if (x.cbT) x.cbT.remove(); x.cbT = toast(msg, false, {label: '되돌리기', fn: () => { const id = fn(); cbSave(); if (S.page === 'export' && x.calc) { exDraw(); const el = document.getElementById(id); if (el) el.focus(); } }}); };
     if (k === 'cb-add') { const r = cbNew(c.seq++); c.rows.push(r); to = `cb-${r.id}-n`; }
-    if (k === 'cb-del') { const i = c.rows.findIndex((r) => r.id === Number(d.id)); if (i < 0 || c.rows.length < 2) return; c.rows.splice(i, 1); to = `cb-${c.rows[Math.min(i, c.rows.length - 1)].id}-n`; }
-    if (k === 'cb-clear') { c.rows = [cbNew(c.seq++)]; to = `cb-${c.rows[0].id}-l`; }
+    if (k === 'cb-del') { const i = c.rows.findIndex((r) => r.id === Number(d.id)); if (i < 0 || c.rows.length < 2) return; const nm = cbName(c.rows[i]), [r] = c.rows.splice(i, 1); to = `cb-${c.rows[Math.min(i, c.rows.length - 1)].id}-n`; undo(`${nm} 줄을 지웠습니다`, () => { c.rows.splice(i, 0, r); return `cb-${r.id}-n`; }); }
+    if (k === 'cb-clear') { const old = c.rows, had = old.some((r) => r.n || CB_F.some(([f]) => r[f])); c.rows = [cbNew(c.seq++)]; if (had) undo('박스를 모두 지웠습니다', () => { c.rows = old; return `cb-${old[0].id}-n`; }); to = `cb-${c.rows[0].id}-l`; }
     cbSave(); exDraw(); const el = document.getElementById(to); if (el) el.focus();
   }
 
   /* ---------- 수출 단가 설정 (#/export/quote/price): 원가분석표처럼 LCL·20ft·40ft 를 나란히 놓고 EXW·FOB·CFR·CIF 를 셈(pipeline.js priceQuote). 넣은 값은 이 브라우저(lkp-price)에만 저장 ---------- */
-  const qNav = () => `<nav class="xv xv2 xv3" aria-label="운임·환율 화면">${[['', '운임·환율', 'coins'], ['/price', '수출 단가 설정', 'tag'], ['/retail', '소매가 역산', 'repeat']].map(([h, l, ic]) => `<a href="#/export/quote${h}"${h === (exState().price ? '/price' : exState().retail ? '/retail' : '') ? ' aria-current="page"' : ''}>${icon(ic)}${l}</a>`).join('')}</nav>`;
+  const qNav = () => `<nav class="xv xv2 xv3 xv4" aria-label="운임·환율 화면">${[['', '운임·환율', 'coins'], ['/calc', '적재 계산', 'box'], ['/price', '수출 단가 설정', 'tag'], ['/retail', '소매가 역산', 'repeat']].map(([h, l, ic]) => `<a href="#/export/quote${h}"${h === (exState().calc ? '/calc' : exState().price ? '/price' : exState().retail ? '/retail' : '') ? ' aria-current="page"' : ''}>${icon(ic)}${l}</a>`).join('')}</nav>`;
   const PR_T = [['exw', 'EXW', '공장 인도'], ['fob', 'FOB', '본선 인도'], ['cfr', 'CFR', 'CNF'], ['cif', 'CIF', '운임·보험 포함']];
   const PR_M = [['lcl', 'LCL'], ['c20', '20ft'], ['c40', '40ft']];
   const PR_F = [['usd', '공급가격', 'US$/팩'], ['per', '입수', '팩/카톤'], ['lcl', 'LCL', '카톤'], ['c20', '20ft', '카톤'], ['c40', '40ft', '카톤']];
@@ -5292,7 +5381,7 @@
   const prSelf = (v) => (P.moneyIn(v).blank ? null : prN(v));
   // 잘못 넣은 칸의 까닭. 빈 칸은 잘못이 아닙니다
   const PR_BAD = {comma: '소수점은 마침표로 적어 주세요', minus: '마이너스는 넣을 수 없습니다', mark: '쉼표와 마침표 자리를 확인해 주세요', text: '숫자만 넣어 주세요'};
-  const prWhy = (id, v) => { const p = P.moneyIn(v); return p.bad ? PR_BAD[p.bad] : id === 'po-fx' && !p.blank && !p.n ? '0보다 큰 환율을 넣어 주세요' : /-m3$/.test(id) && !p.blank && !p.n ? '0보다 큰 부피를 넣어 주세요' : ''; };
+  const prWhy = (id, v) => { const p = P.moneyIn(v); return p.bad ? PR_BAD[p.bad] : id === 'po-fx' && !p.blank && !p.n ? '0보다 큰 환율을 넣어 주세요' : /-m3$/.test(id) && !p.blank && !p.n ? '0보다 큰 부피를 넣어 주세요' : /^(cb|pl)-/.test(id) && !p.blank && !p.n ? '0보다 큰 숫자를 넣어 주세요' : ''; };
   // 여러 제품을 한 선적에 함께 싣는지, 그 방식에 실제로 싣는 제품(카톤 수를 넣은 것)
   const prMix = () => { const s = prState(); return !!s.mix && s.rows.length > 1; };
   const prOnb = (m) => prState().rows.filter((r) => { const p = P.moneyIn(r[m]); return p.bad || Math.floor(p.n) > 0; });
@@ -5589,6 +5678,7 @@
   const hpOl = (list) => `<ol class="hp-o">${list.map(([h, f, ex]) => `<li><b>${h}</b><span>${f}</span>${ex ? `<em>${ex}</em>` : ''}</li>`).join('')}</ol>`;
   const DSV_U = 'https://www.dsv.com/en/our-solutions/modes-of-transport/sea-freight/shipping-container-dimensions/';
   const HELP_T = {
+    due: () => ['적재의무기한', `<section><h3>뜻</h3><p>수출신고가 수리된 날부터 30일 안에 물건을 배나 비행기에 모두 실어야 합니다. 그 마지막 날입니다.</p></section><section><h3>지나면</h3><p>수출신고 수리가 취소될 수 있습니다. 연장승인을 신청한 사유가 정당하다고 인정되거나, 취소하기 전에 적재한 것이 확인되면 취소하지 않습니다.</p></section><section><h3>늦어질 것 같으면</h3><p>기한 안에 세관에 적재기간 연장승인을 신청합니다(1년 범위). 자세한 절차는 관세사나 세관에 확인하세요.</p></section><section><h3>근거</h3><p>${LAW('관세법', '제251조')} ${LAW('관세법시행령', '제255조')} ${LAW('관세법시행규칙', '제79조')}</p></section>`],
     retail: () => { const q = rtCalc(), r = q.r; return ['소매가 역산', `<section><h3>셈하는 순서</h3><ol class="hp-u"><li>소비자가 ÷ (1 + 세율) = 세금 뺀 값</li><li>× (1 − 소매점 마진) = 수입사 판매가</li><li>× (1 − 수입사 마진) − 통관비 − 현지 운송비 = 관세까지 낸 원가</li><li>영국·EU는 ÷ (1 + 관세율) = CIF. 호주는 운임·보험을 먼저 빼고 ÷ (1 + 관세율) = FOB</li><li>CIF − 운임·보험 = FOB</li></ol>${r && !r.minus ? `<p class="hp-e">지금 값: ${q.m.cur} ${usd2(q.o.p)} → CIF ${usd2(r.cif)} → FOB ${usd2(r.fob)} (US$${usd2(r.usd.fob)})</p>` : ''}</section>
         <section><h3>마진과 마크업</h3><p>마진은 파는 값에 대한 비율, 마크업은 사 온 값에 붙이는 비율입니다. 여기에는 마진을 넣습니다. 마크업 50%는 마진 33.3%입니다.</p></section>
         <section><h3>Austrade 엑셀에서 고친 곳</h3>${hpTb('Austrade 엑셀에서 고친 곳', ['칸', '원본', '고친 값'], [['D33', '비용 합계에 CIF까지 더함', '운임과 보험만 더함'], ['D34', '이름이 CIP', 'FOB'], ['D41', '이름이 FOB', 'EXW'], ['D15', '소매점 마진만', '수입사 마진도 더함'], ['D21', '관세를 손으로 넣음', '세율로 셈해 넣음']])}<p>D33 때문에 원본은 어떤 값을 넣어도 FOB가 0보다 작게 나옵니다.</p></section>
@@ -5675,9 +5765,9 @@
     },
   };
 
-  /* ---------- 서류 작성 (#/export/customs/docs): 상업송장·포장명세서 예시와 칸별 설명. 예시 회사·번호·금액은 모두 지어낸 것 ----------
+  /* ---------- 서류 예시 (#/export/customs/docs): 상업송장·포장명세서 예시와 칸별 설명. 예시 회사·번호·금액은 모두 지어낸 것 ----------
      설명은 KITA 서식 안내, 미국 상무부(trade.gov), 19 CFR 141.86 을 읽고 새로 쓴 글 (2026-12-22 확인) */
-  const cuNav = () => { const x = exState(), now = x.docs ? '/docs' : x.label ? '/label' : '', nw = laNew().length; return `<nav class="xv xv2 xv3" aria-label="수출 통관 화면">${[['', '통관 조회', 'stamp'], ['/docs', '서류 작성', 'file'], ['/label', '라벨링 규정', 'tag']].map(([h, l, ic]) => `<a href="#/export/customs${h}"${h === now ? ' aria-current="page"' : ''}>${icon(ic)}${l}${h === '/label' && nw ? `<i class="la-dot" aria-hidden="true"></i><span class="sr">, ${nw}개 나라 새로 개정됨</span>` : ''}</a>`).join('')}</nav>`; };
+  const cuNav = () => { const x = exState(), now = x.docs ? '/docs' : x.label ? '/label' : '', nw = laNew().length; return `<nav class="xv xv2 xv3" aria-label="수출 통관 화면">${[['', '통관 조회', 'stamp'], ['/docs', '서류 예시', 'file'], ['/label', '라벨링 규정', 'tag']].map(([h, l, ic]) => `<a href="#/export/customs${h}"${h === now ? ' aria-current="page"' : ''}>${icon(ic)}${l}${h === '/label' && nw ? `<i class="la-dot" aria-hidden="true"></i><span class="sr">, ${nw}개 나라 새로 개정됨</span>` : ''}</a>`).join('')}</nav>`; };
   const DC_MAKER = ['Shipper / Exporter', 'SAMPLE FOODS CO., LTD.\n00, Example-ro, Sample-gu\nBusan, Republic of Korea'], DC_CNEE = ['Consignee', 'EXAMPLE TRADING LLC\nP.O. Box 0000\nDubai, U.A.E.'];
   const DC_NO = 'SF-2701-001\nJan. 11, 2027', DC_SHIP = 'Busan, Korea → Jebel Ali, U.A.E.\nSAMPLE VESSEL V.001W\nOn or about Jan. 15, 2027', DC_MARK = 'EXAMPLE TRADING\nJEBEL ALI\nC/NO. 1–500\nMADE IN KOREA';
   const DC = {
@@ -5693,9 +5783,11 @@
   const dcOut = (u, t) => `<a class="link" href="${u}" target="_blank" rel="noopener noreferrer">${t} ↗<span class="sr">, 새 탭에서 열림</span></a>`;
   function dcHtml() {
     const x = exState(), k = x.dc === 'pl' ? 'pl' : 'ci', d = DC[k], br = (s) => esc(s).replace(/\n/g, '<br>'), no = (n) => `<i class="dq-n">${n}</i>`;
-    const cell = ([n, l, v]) => `<div data-n="${n}"><dt>${no(n)}${l}</dt><dd>${br(v)}</dd></div>`;
-    const paper = `<div class="pnl dq-p" lang="en"><p class="dq-t"><b>${d.en}</b><span lang="ko">가상 예시</span></p><dl class="dq-g">${d.head.map(cell).join('')}</dl><table class="dq-l"><thead><tr>${d.cols.map(([n, l]) => `<th scope="col" data-n="${n}">${no(n)}${l}</th>`).join('')}</tr></thead><tbody><tr>${d.row.map((v, i) => `<td data-n="${d.cols[i][0]}">${br(v)}</td>`).join('')}</tr></tbody><tfoot><tr>${d.total.map((v) => `<td>${v}</td>`).join('')}</tr></tfoot></table><dl class="dq-g dq-e">${d.foot.map(cell).join('')}</dl></div>`;
-    const tips = `<ol class="pnl dq-o">${d.tip.map(([t, s], i) => `<li data-n="${i + 1}">${no(i + 1)}<div><b>${t}</b><p>${s}${k === 'pl' && t === '부피' ? ' <a class="link" href="#/export/cargo/calc">적재 계산에서 구하기</a>' : ''}</p></div></li>`).join('')}</ol>`;
+    // 예시의 번호를 누르면 그 자리에 설명이 열립니다(휴대폰에서는 칸별 작성법이 한참 아래에 있음)
+    const on = (n) => String(x.dn || '') === String(n), nb = (n, l) => `<button type="button" class="dq-n" id="ex-dn-${n}" data-act="ex-dn" data-n="${n}" aria-expanded="${on(n)}" aria-label="${n}번 ${l} 설명">${n}</button>`, tip = (n) => `<span class="dq-in" lang="ko"><b>${d.tip[n - 1][0]}</b> ${d.tip[n - 1][1]}</span>`;
+    const cell = ([n, l, v]) => `<div data-n="${n}"><dt>${nb(n, l)}${l}</dt><dd>${br(v)}${on(n) ? tip(n) : ''}</dd></div>`;
+    const paper = `<div class="pnl dq-p" lang="en"><p class="dq-t"><b>${d.en}</b><span lang="ko">가상 예시 · 번호를 누르면 설명</span></p><dl class="dq-g">${d.head.map(cell).join('')}</dl><table class="dq-l"><thead><tr>${d.cols.map(([n, l]) => `<th scope="col" data-n="${n}">${nb(n, l)}${l}</th>`).join('')}</tr>${d.cols.filter(([n]) => on(n)).map(([n]) => `<tr class="dq-tr"><td colspan="${d.cols.length}">${tip(n)}</td></tr>`).join('')}</thead><tbody><tr>${d.row.map((v, i) => `<td data-n="${d.cols[i][0]}">${br(v)}</td>`).join('')}</tr></tbody><tfoot><tr>${d.total.map((v) => `<td>${v}</td>`).join('')}</tr></tfoot></table><dl class="dq-g dq-e">${d.foot.map(cell).join('')}</dl></div>`;
+    const tips = `<ol class="pnl dq-o">${d.tip.map(([t, s], i) => `<li data-n="${i + 1}">${no(i + 1)}<div><b>${t}</b><p>${s}${k === 'pl' && t === '부피' ? ' <a class="link" href="#/export/quote/calc">적재 계산에서 구하기</a>' : ''}</p></div></li>`).join('')}</ol>`;
     return `<div class="dq-w"><div class="hg-side"><section aria-labelledby="dq-h">${secH('dq-h', d.l, `<div class="seg2" role="group" aria-label="서류 고르기">${['ci', 'pl'].map((v) => `<button type="button" id="ex-dc-${v}" data-act="ex-dc" data-k="${v}" aria-pressed="${v === k}">${DC[v].l}</button>`).join('')}</div>`)}${paper}</section><section aria-labelledby="dq-c">${secH('dq-c', '보내기 전 확인')}<div class="pnl pad"><ul class="dq-k"><li><b>두 서류가 같은 칸</b>송장 번호, 수출자·수하인, 배와 항구, 화인, 품명, 수량</li><li><b>미국으로 보낼 때</b>원산지는 꼭 적고, CIF면 운임과 보험료를 금액으로 나눠 적습니다</li><li><b>신용장 거래</b>품명·금액·날짜를 신용장 글자와 똑같이 맞춥니다</li></ul></div></section><section aria-labelledby="dq-x">${secH('dq-x', '같이 준비하는 서류')}<div class="pnl pad"><table class="dtb dq-d"><caption class="sr">그 밖의 수출 서류</caption><thead><tr><th scope="col">서류</th><th scope="col">필요할 때</th><th scope="col">받는 곳</th></tr></thead><tbody>${DC_OTHER.map(([a, b, c, u]) => `<tr><th scope="row">${a}</th><td>${b}</td><td>${u ? dcOut(u, c) : c}</td></tr>`).join('')}</tbody></table></div></section></div>
       <div class="hg-side"><section aria-labelledby="dq-i">${secH('dq-i', '칸별 작성법')}${tips}</section>
       <section aria-labelledby="dq-s">${secH('dq-s', '공식 서식과 근거')}<div class="pnl"><ul class="dq-u">${DC_SRC.map(([a, b, u]) => `<li>${dcOut(u, a)}<small>${b}</small></li>`).join('')}</ul></div></section></div></div>`;
@@ -6779,46 +6871,49 @@
   function exDirty(form) { const b = form.querySelector('button[type=submit]'); if (b && form.dataset.exsave !== 'new' && !exState().busy.save) { const on = [...form.querySelectorAll('input')].some((i) => i.value !== i.defaultValue); b.disabled = !on; b.classList.toggle('btn-primary', on); } }
   /* 동작 */
   // 번호 여러 개를 한 번에: 하나씩 조회해 바로 목록에 저장
-  async function exBulk(list) {
-    const x = exState(), bad = []; let ok = 0;
+  async function exBulk(list, out) {
+    const x = exState(), bad = out.map((t) => [t, `‘${t}’: 수출신고번호는 14~15자리입니다.`]); let ok = 0, n = 0;
     x.busy.decl = true; x.declErr = ''; x.found.decl = null;
     for (const no of list) {
-      x.bulk = `${fmt(list.length)}건 중 ${fmt(ok + bad.length + 1)}번째 조회 중`; exDraw();
-      try { const r = await apiPost({action: 'shipSave', kind: 'decl', q: {no}, buyer: '', memo: ''}, '목록을 새로고침해 확인해 주세요.'); x.ships = (x.ships || []).filter((s) => s.id !== r.item.id).concat([r.item]); ok++; } catch (e) { bad.push([no, e.message || String(e)]); if (/_key_/.test(e.code || '')) break; }
+      x.bulk = `${fmt(list.length)}건 중 ${fmt(++n)}번째 조회 중`; exDraw();
+      try { const r = await apiPost({action: 'shipSave', kind: 'decl', q: {no}, buyer: '', memo: ''}, '목록을 새로고침해 확인해 주세요.'); x.ships = (x.ships || []).filter((s) => s.id !== r.item.id).concat([r.item]); ok++; } catch (e) { bad.unshift([no, e.message || String(e)]); if (/_key_/.test(e.code || '')) { list.slice(n).forEach((v) => bad.push([v, ''])); break; } }
     }
     x.busy.decl = false; x.bulk = ''; x.form.no = bad.map((b) => b[0]).join(' '); const i = $('#ex-no'); if (i) { i.value = x.form.no; i.defaultValue = x.form.no; }
     if (bad.length) x.declErr = `${fmt(ok)}건 저장, ${fmt(bad.length)}건 실패. 실패한 번호만 칸에 남겨 두었습니다. ${bad[0][1]}`;
     if (ok) toast(`수출 건 ${fmt(ok)}건을 목록에 저장했습니다`);
-    exDraw();
+    exDraw(); exFocus('ex-no');
   }
-  const exNos = (v) => String(v).split(/[\s,;]+/).map((t) => t.replace(/[^0-9A-Za-z]/g, '').toUpperCase()).filter((t) => t.length >= 14 && t.length <= 16);
+  // 띄어 쓴 조각을 번호와 번호가 아닌 것으로 나눕니다. 번호가 아닌 것도 말없이 버리지 않습니다
+  const exNoSplit = (v) => { const ok = new Set(), no = []; String(v).split(/[\s,;]+/).filter(Boolean).forEach((w) => { const t = w.replace(/[^0-9A-Za-z]/g, '').toUpperCase(); if (t.length >= 14 && t.length <= 16) ok.add(t); else no.push(w); }); return {ok: [...ok], no}; };
+  const exNos = (v) => exNoSplit(v).ok;
   async function exLookup(w, p) {
     const x = exState(), ek = w + 'Err';
     x[ek] = ''; x.found[w] = null; x.busy[w] = true; if (x.draft) x.draft.new = null; exDraw();
-    try { x.found[w] = await apiGet(Object.assign({action: w}, p)); } catch (e) { x[ek] = e.message || String(e); if (/_key_(invalid|missing)$/.test(e.code || '')) x.keyOpen = w; }
-    x.busy[w] = false; exDraw();
-    const el = x[ek] ? $(w === 'decl' ? '#ex-no' : x.form.mode === 'bl' ? '#ex-bl' : '#ex-mt') : $('.xfd'); if (el) { if (x[ek]) el.focus(); else el.scrollIntoView({block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); }
+    try { x.found[w] = await apiGet(Object.assign({action: w}, p)); } catch (e) { x[ek] = p.mt && e.code === 'not_found' ? '이 번호로 나온 화물이 없습니다. 화물관리번호 15~19자리를 다시 확인해 주세요. B/L 번호를 알면 ‘B/L 번호’로 바꿔 찾을 수 있습니다.' : e.message || String(e); if (/_key_(invalid|missing)$/.test(e.code || '')) x.keyOpen = w; }
+    x.busy[w] = false; exDraw(); const f = x.found[w];
+    if (f) say(f.many ? `${fmt(f.many.length)}건이 같은 번호로 나왔습니다. 볼 화물을 고르세요.` : `조회했습니다. ${exNo(f)}, ${f.kind === 'decl' ? [f.data.done ? '선적 완료' : exPart(f.data) ? '일부 선적' : '선적 전', exLeft(f.data), exDueTx(f.data)].filter(Boolean).join(', ') : f.state || '확인 중'}`);
+    const el = x[ek] ? $(w === 'decl' ? '#ex-no' : x.form.mode === 'bl' ? '#ex-bl' : '#ex-mt') : $('.xfd'); if (el) { if (x[ek]) el.focus(); else { exFocus('ex-fdr'); el.scrollIntoView({block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); } }
   }
   function exSubmit(form) {
     const x = exState();
     if (form.dataset.exkey) return exSaveKey(form);
     if (form.dataset.exsave) return exSave(form);
     if (form.id === 'ex-decl') {
-      const v = $('#ex-no').value.trim(), n = v.replace(/[^0-9A-Za-z]/g, ''), many = [...new Set(exNos(v))]; x.form.no = v;
-      if (many.length > 1) return exBulk(many.slice(0, 20));
-      if (n.length < 14 || n.length > 16) { x.found.decl = null; x.declErr = n ? `수출신고번호는 14~15자리입니다. 지금 ${n.length}자리입니다.` : '수출신고번호를 넣어 주세요.'; exDraw(); $('#ex-no').focus(); return; }
+      const v = $('#ex-no').value.trim(), n = v.replace(/[^0-9A-Za-z]/g, ''), sp = exNoSplit(v), many = sp.ok; x.form.no = v;
+      if (many.length > 1 && many.length <= 20) return exBulk(many, sp.no);
+      if (n.length < 14 || n.length > 16) { x.found.decl = null; x.declErr = many.length > 20 ? `한 번에 20건까지 조회합니다. 지금 ${many.length}건입니다. 나누어 넣어 주세요.` : many.length && sp.no.length ? `번호가 아닌 것이 섞여 있습니다: ${sp.no.slice(0, 3).join(', ')}. 지우거나 14~15자리로 고쳐 주세요.` : n ? `수출신고번호는 14~15자리입니다. 지금 ${n.length}자리입니다.` : '수출신고번호를 넣어 주세요.'; exDraw(); $('#ex-no').focus(); return; }
       return exLookup('decl', {no: n});
     }
     if (form.id === 'ex-cargo') {
-      if (x.form.mode === 'bl') { const bl = $('#ex-bl').value.trim(), yy = $('#ex-yy').value; Object.assign(x.form, {bl, yy}); if (bl.replace(/[^0-9A-Za-z]/g, '').length < 5) { x.cargoErr = bl ? 'B/L 번호가 너무 짧습니다. 빈칸 없이 모두 넣어 주세요.' : 'B/L 번호를 넣어 주세요.'; exDraw(); $('#ex-bl').focus(); return; } return exLookup('cargo', {bl, yy}); }
+      if (x.form.mode === 'bl') { const bl = $('#ex-bl').value.trim(), yy = $('#ex-yy').value; Object.assign(x.form, {bl, yy}); if (bl.replace(/[^0-9A-Za-z]/g, '').length < 5) { x.found.cargo = null; x.cargoErr = bl ? 'B/L 번호가 너무 짧습니다. 빈칸 없이 모두 넣어 주세요.' : 'B/L 번호를 넣어 주세요.'; exDraw(); $('#ex-bl').focus(); return; } return exLookup('cargo', {bl, yy}); }
       const mt = $('#ex-mt').value.trim(), n = mt.replace(/[^0-9A-Za-z]/g, ''); x.form.mt = mt;
-      if (n.length < 15 || n.length > 19) { x.cargoErr = `화물관리번호는 15~19자리입니다. 지금 ${n.length}자리입니다.`; exDraw(); $('#ex-mt').focus(); return; }
+      if (n.length < 15 || n.length > 19) { x.found.cargo = null; x.cargoErr = `화물관리번호는 15~19자리입니다. 지금 ${n.length}자리입니다.`; exDraw(); $('#ex-mt').focus(); return; }
       return exLookup('cargo', {mt: n});
     }
     if (form.id === 'ex-food') {
       const q = $('#ex-fq').value.trim(), f = x.food; f.q = q; f.err = ''; if (!q) { f.res = null; exDraw(); $('#ex-fq').focus(); return; }
       x.busy.food = true; exDraw();
-      apiGet({action: 'foodRaw', q}).then((r) => { f.res = r; }, (e) => { f.res = null; f.err = e.message || String(e); }).then(() => { x.busy.food = false; exDraw(); });
+      apiGet({action: 'foodRaw', q}).then((r) => { f.res = r; say(r.list.length ? `원재료 ${fmt(r.total || r.list.length)}개를 찾았습니다` : `‘${q}’로 나온 원재료가 없습니다`); }, (e) => { f.res = null; f.err = e.message || String(e); }).then(() => { x.busy.food = false; exDraw(); });
     }
   }
   async function exSave(form) {
@@ -6831,19 +6926,20 @@
       x.ships = (x.ships || []).filter((s) => s.id !== r.item.id).concat([r.item]);
       if (id === 'new') { x.found[w] = null; x.open = r.item.id; x.tab[x.sub] = x.sub === 'customs' ? 'all' : r.item.end ? 'done' : 'live'; if (w === 'decl') x.form.no = ''; else { x.form.bl = ''; x.form.mt = ''; } ['#ex-no', '#ex-bl', '#ex-mt'].forEach((q) => { const i = $(q); if (i) i.value = ''; }); }
       toast(id === 'new' ? (r.dup ? '이미 있던 건을 새로 고쳤습니다' : '목록에 저장했습니다') : '고쳤습니다');
+      x.busy.save = false; if (id === 'new') return exJump(r.item.id);
     } catch (e) { toast(e.message || String(e), true); }
-    x.busy.save = false; exDraw();
+    x.busy.save = false; exDraw(); exFocus('ex-m-' + id, 'ex-b-' + id);
   }
   async function exDel(id) {
     const x = exState(), s = (x.ships || []).find((o) => o.id === id);
     if (!s || x.busy.del) return;
-    x.busy.del = true;
+    x.busy.del = true; const btns = [...document.querySelectorAll('#main [id^="ex-o-"]')].map((b) => b.id), at = btns.indexOf('ex-o-' + id);
     try {
       await apiPost({action: 'shipDel', id}, '목록을 새로고침해 확인해 주세요.');
       x.ships = x.ships.filter((o) => o.id !== id); if (x.open === id) x.open = '';
-      toast(`${exNo(s)} 건을 목록에서 지웠습니다`, false, {label: '되돌리기', fn: async () => { try { const r = await apiPost({action: 'shipSave', kind: s.kind, q: s.q, buyer: s.buyer, memo: s.memo}, '목록을 새로고침해 확인해 주세요.'); x.ships = x.ships.concat([r.item]); x.open = r.item.id; toast('되돌렸습니다'); exDraw(); } catch (e) { toast(e.message || String(e), true); } }});
+      toast(`${exNo(s)} 건을 목록에서 지웠습니다`, false, {label: '되돌리기', fn: async () => { try { const r = await apiPost({action: 'shipSave', kind: s.kind, q: s.q, buyer: s.buyer, memo: s.memo}, '목록을 새로고침해 확인해 주세요.'); x.ships = x.ships.concat([r.item]); toast('되돌렸습니다'); if (S.page === 'export' && exShipPage(x.sub)) exJump(r.item.id); } catch (e) { toast(e.message || String(e), true); } }});
     } catch (e) { toast(e.message || String(e), true); }
-    x.busy.del = false; exDraw();
+    x.busy.del = false; exAddr(); exDraw(); exFocus(btns[at + 1] || '', btns[at - 1] || '', x.sub === 'customs' ? 'ex-cl' : 'ex-sl', 'ex-no', 'ex-bl', 'ex-mt');
   }
   function exAct(act, el) {
     const x = exState(), d = el.dataset;
@@ -6871,14 +6967,16 @@
       case 'ex-la-all': x.laAll = !x.laAll; exDraw(); break;
       case 'ex-la-ph': laPhoto(d.q); break;
       case 'ex-la-tl': { x.tl = d.k; history.replaceState(null, '', '#/export/customs/label/tools/' + d.k); exDraw(); const b = document.getElementById('ex-la-tl-' + d.k); if (b) b.focus({preventScroll: true}); break; }
-      case 'ex-dc': x.dc = d.k; exDraw(); { const b = $('#ex-dc-' + d.k); if (b) b.focus({preventScroll: true}); } break;
-      case 'cb-add': case 'cb-del': case 'cb-clear': case 'cb-pick': case 'cb-pl': cbAct(d.act, d); break;
+      case 'ex-dc': x.dc = d.k; x.dn = ''; exDraw(); { const b = $('#ex-dc-' + d.k); if (b) b.focus({preventScroll: true}); } break;
+      case 'cb-add': case 'cb-del': case 'cb-clear': case 'cb-pick': case 'cb-pl': case 'cb-go': case 'cb-copy': case 'cb-csv': case 'cb-mm': cbAct(d.act, d); break;
       case 'ex-fxall': x.fxAll = !x.fxAll; exDraw(); break;
       case 'ex-fxx': { x.fxq = ''; const i = $('#ex-fxq'), b = $('#ex-fxl'); if (b) b.innerHTML = fxListHtml(); if (i) { i.value = ''; i.focus(); } break; }
       case 'ex-key': x.keyOpen = x.keyOpen === d.w ? '' : d.w; exDraw(); { const i = $(`#ex-key-${d.w}`); if (x.keyOpen && i) { i.focus(); i.scrollIntoView({block: 'center'}); } } break;
       case 'ex-refresh': exRefresh(false); break;
-      case 'ex-tab': x.tab[d.w] = d.k; if (d.w === 'cargo') x.open = ''; if (d.w === 'info') x.all = false; exDraw(); break;
-      case 'ex-open': x.fresh.delete(d.id); x.open = x.open === d.id && (x.sub === 'customs' || exNarrow.matches) ? '' : d.id; exDraw(); break;
+      case 'ex-tab': x.tab[d.w] = d.k; if (d.w === 'cargo') { x.open = ''; exAddr(); } if (d.w === 'info') x.all = false; exDraw(); break;
+      case 'ex-open': x.fresh.delete(d.id); x.open = x.open === d.id && (x.sub === 'customs' || exNarrow.matches) ? '' : d.id; exAddr(); exDraw(); break;
+      case 'ex-go': exJump(d.id); break;
+      case 'ex-dn': x.dn = x.dn === d.n ? '' : d.n; exDraw(); break;
       case 'ex-mode': x.form.mode = d.m; x.cargoErr = ''; exDraw(); break;
       case 'ex-pick': exLookup('cargo', {mt: d.mt}); break;
       case 'ex-x': x.found[x.sub === 'customs' ? 'decl' : 'cargo'] = null; exDraw(); { const i = $('#ex-no') || $('#ex-bl') || $('#ex-mt'); if (i) i.focus(); } break;
@@ -6890,7 +6988,7 @@
     if (S.page !== 'export') return;
     const x = exState(), t = e.target;
     if (t.id === 'ex-hq') { x.hq = t.value; exLoadHs(); exHsDraw(); }
-    if (t.id === 'ex-no') { x.form.no = t.value; const n = t.value.replace(/[^0-9A-Za-z]/g, '').length, h = $('#ex-no-h'), many = new Set(exNos(t.value)).size; if (h) { x.declErr = ''; h.className = 'xh-t' + (many ? ' ok' : ''); h.textContent = !n ? EX_NO_HINT : many > 1 ? `번호 ${Math.min(20, many)}개 · Enter로 모두 조회해 목록에 저장` : n < 14 ? `${n}자리 · ${14 - n}자리 더 넣어 주세요` : n > 16 ? `${n}자리 · 번호가 너무 깁니다` : `${n}자리 · Enter로 조회`; } }
+    if (t.id === 'ex-no') { x.form.no = t.value; const n = t.value.replace(/[^0-9A-Za-z]/g, '').length, h = $('#ex-no-h'), sp = exNoSplit(t.value), many = sp.ok.length; if (h) { x.declErr = ''; h.className = 'xh-t' + (many ? ' ok' : ''); h.textContent = !n ? EX_NO_HINT : many > 20 ? `번호 ${many}개 · 한 번에 20건까지 조회합니다` : many > 1 ? `번호 ${many}개 · Enter로 모두 조회해 목록에 저장${sp.no.length ? ` · 번호가 아닌 것 ${sp.no.length}개` : ''}` : n < 14 ? `${n}자리 · ${14 - n}자리 더 넣어 주세요` : n > 16 ? `${n}자리 · 번호가 너무 깁니다` : `${n}자리 · Enter로 조회`; } }
     const fm = t.closest('.xm');
     if (fm) {
       const k = fm.dataset.exsave; x.draft = x.draft || {}; x.draft[k] = Object.assign({}, x.draft[k], {[t.name]: t.value});
@@ -7796,7 +7894,7 @@
 
   async function copy(text, msg) {
     try { await navigator.clipboard.writeText(text); }
-    catch (e) { const t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (x) { /* 무시 */ } t.remove(); }
+    catch (e) { const was = document.activeElement, t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (x) { /* 무시 */ } t.remove(); if (was && was.focus) was.focus({preventScroll: true}); }
     toast(msg || '복사했습니다');
   }
   /* ---------- 적합성 평가 (v38) ----------
@@ -8174,7 +8272,7 @@
       case 'csv': exportCsv(); break;
       case 'memo-more': S.memoOpen[el.dataset.i] = !S.memoOpen[el.dataset.i]; $('#checkbody').innerHTML = logHtml(); break;
       case 'theme': { const k = el.dataset.k; store.set('lkp-theme', k === 'auto' ? '' : k); applyTheme(); renderFoot(); focusTo($(`#foot [data-act="theme"][data-k="${k}"]`)); break; }
-      case 'logout': if (!confirm('이 브라우저에 저장한 접속 코드를 지웁니다.\n다시 들어오려면 접속 코드를 넣어야 합니다. 나갈까요?')) break; S.cmKept = {}; store.set('lkp-cm', ''); store.set('lkp-ad', ''); holds.forEach((x) => clearTimeout(x.t)); holds.clear(); S.ad = S.hm = null; store.set('lkp-sheet', ''); store.set('lkp-code', ''); S.data = null; S.creds = null; showLogin(''); break;
+      case 'logout': { const kept = !!store.get('lkp-code'), n = Object.keys(S.cmKept).length; if (!confirm(`${kept ? '이 브라우저에 저장한 접속 코드를 지우고 나갑니다.' : '접속 화면으로 나갑니다.'}${n ? `\n쓰던 메일 ${fmt(n)}개도 지워집니다.` : ''}${holds.size ? `\n아직 시트에 적지 않은 변경 ${fmt(holds.size)}건은 취소됩니다.` : ''}\n다시 들어오려면 접속 코드를 넣어야 합니다. 나갈까요?`)) break; S.outMsg = kept ? '접속 코드를 지우고 나왔습니다.' : '나왔습니다.'; } S.cmKept = {}; store.set('lkp-cm', ''); store.set('lkp-ad', ''); holds.forEach((x) => clearTimeout(x.t)); holds.clear(); S.ad = S.hm = null; store.set('lkp-sheet', ''); store.set('lkp-code', ''); S.data = null; S.creds = null; $('#main').innerHTML = ''; showLogin('', S.outMsg); break; // 바이어 자료가 화면 뒤에 남지 않게
       case 'compose-bulk': openCompose('bulk'); break;
       case 'compose-one': openCompose('one', el.dataset.id); break;
       case 'hm-search': hmSearch(); break;
@@ -8449,15 +8547,16 @@
   /* ---------- 불러오기·로그인 ---------- */
   // 화면에는 할 일을, 원인 번호는 ‘자세히’에. auth 는 접속 코드가 틀렸을 때만
   const loadError = (msg, detail, auth) => Object.assign(new Error(msg), {detail: detail || '', auth: !!auth});
-  async function fetchData(ep, code, fresh) {
+  async function fetchData(ep, code, fresh, signal) {
     const url = ep + (ep.includes('?') ? '&' : '?') + 'code=' + encodeURIComponent(code) + (fresh ? '&fresh=1' : '');
     let res;
-    try { res = await fetch(url, {redirect: 'follow', cache: 'no-store'}); }
+    try { res = await fetch(url, {redirect: 'follow', cache: 'no-store', signal}); }
     catch (e) { throw loadError('인터넷 연결을 확인한 뒤 다시 시도해 주세요.', '데이터 주소에 연결하지 못함'); }
     if (!res.ok) throw loadError('자료를 주는 서버가 응답하지 않습니다. 잠시 뒤 다시 시도해 주세요.', 'HTTP ' + res.status);
     let j;
     try { j = await res.json(); } catch (e) { throw loadError('서버가 자료 대신 다른 답을 보냈습니다. 계속되면 ‘자세히’의 내용을 복사해 접속 코드를 알려 준 사람에게 보내 주세요.', 'JSON이 아닌 응답 · 웹 앱 주소(/exec)와 배포 권한(모든 사용자) 확인'); }
     if (!j.ok) throw loadError(j.message || '자료를 받지 못했습니다. 잠시 뒤 다시 시도해 주세요.', j.error || '', j.error === 'unauthorized');
+    if (signal && signal.aborted) throw loadError('불러오기를 멈췄습니다.');
     if (!j.sheets) throw loadError('구글 시트에서 읽은 내용이 없습니다. 시트가 열리는지 확인해 주세요.', '시트 데이터 없음');
     S.raw = j; S.sentN = 0; S.dup.clear(); // 새로 읽은 자료에는 보낸 기록이 들어 있으니, 화면에서만 반영해 둔 것은 비웁니다
     return P.build(j);
@@ -8501,49 +8600,81 @@
   }
   function showUi(on) { $('#login').hidden = on; $('.topbar').inert = !on; $('.skip').hidden = !on; $('#main').hidden = !on; $('#foot').hidden = !on; $('#hdr-actions').hidden = !on; $('#pnav').hidden = !on; if (!on) $('#banner').hidden = true; }
   // 첫 화면은 셋 중 하나: form 접속 코드 넣기 · wait 불러오는 중 · fail 코드는 맞는데 자료를 못 읽음
-  let lastTry = null, lastFail = null, failN = 0;
+  let lastTry = null, lastFail = null, failN = 0, trying = null, slowT = 0;
+  let lgOwn = false; // 넣는 동안 띄운 말만 지웁니다(‘나왔습니다’ 같은 말은 글자를 넣기 시작할 때 사라짐)
+  // 칸에 남은 코드가 앞서 쓴 코드와 같으면 ‘입장’과 하는 일이 같으므로 숨깁니다
+  let wrongN = 0; // 잇달아 틀린 횟수. 두 번째부터 코드를 얻는 방법을 펼쳐 둡니다
+  const lgBack = () => { $('#lg-back').textContent = lastTry && lastTry[3] ? '저장해 둔 코드로 들어가기' : '방금 쓴 코드로 다시 시도'; $('#lg-back').hidden = !lastTry || $('#lg-code').value.trim() === lastTry[1]; };
   function loginView(v) { ['form', 'wait', 'fail'].forEach((k) => { $('#lg-' + k).hidden = k !== v; }); }
-  function showLogin(msg) {
+  function lgShow(on) { $('#lg-code').type = on ? 'text' : 'password'; $('#lg-eye').textContent = on ? '숨기기' : '보기'; $('#lg-eye').setAttribute('aria-label', on ? '접속 코드 숨기기' : '접속 코드 보기'); }
+  // hint: 틀린 것은 아니지만 알려 줄 말
+  function showLogin(msg, hint) {
     showUi(false);
-    loginView('form');
+    loginView('form'); if (!msg) lgShow(false); // 틀린 코드를 고칠 때는 보던 대로 둠
+    document.title = '접속 · 락토코리아 바이어 파이프라인';
+    $('#lg-remember').checked = !store.get('lkp-norem'); lgBack();
+    ['#lg-sheet', '#lg-sheet2'].forEach((q) => { const u = store.get('lkp-sheet'); $(q).hidden = !u; if (u) $(q).href = u; }); $('#lg-sheet-no').hidden = !!store.get('lkp-sheet');
+    if (!msg) wrongN = 0; $('#lg-help').open = wrongN > 1;
     const code = $('#lg-code');
+    $('#lg-hint').textContent = hint || ''; $('#lg-hint').className = 'lg-hint plain'; lgOwn = false;
     $('#lg-err').textContent = msg || '';
     if (msg) code.setAttribute('aria-invalid', 'true'); else code.removeAttribute('aria-invalid');
     const ep = store.get('lkp-endpoint') || CFG.endpoint || '';
     $('#lg-ep').value = ep;
     $('#lg-ep-wrap').hidden = !!CFG.endpoint && !store.get('lkp-endpoint');
-    setTimeout(() => (($('#lg-ep-wrap').hidden || ep) ? code : $('#lg-ep')).focus(), 0);
+    setTimeout(() => { const el = ($('#lg-ep-wrap').hidden || ep) ? code : $('#lg-ep'); el.focus(); if (msg) el.select(); }, 0);
   }
-  async function enter(ep, code, remember) {
-    if (!lastTry || lastTry[0] !== ep || lastTry[1] !== code) lastTry = [ep, code, remember];
-    showUi(false); loginView('wait'); focusTo($('#lg-wait'));
+  // saved: 이 브라우저에 저장해 둔 코드로 저절로 들어갈 때
+  async function enter(ep, code, remember, saved) {
+    if (!lastTry || lastTry[0] !== ep || lastTry[1] !== code || lastTry[2] !== remember) lastTry = [ep, code, remember, saved];
+    if (trying) trying.abort(); const me = trying = new AbortController();
+    const again = lastTry === lastFail, t0 = Date.now(); let next = 12;
+    showUi(false); loginView('wait'); focusTo($('#lg-wait')); $('#lg-slow').textContent = ''; $('#lg-stop').hidden = !again; document.title = '접속 · 락토코리아 바이어 파이프라인';
+    clearInterval(slowT); slowT = setInterval(() => { // 2초 뒤 멈추기, 12초부터는 지난 시간을 15초마다
+      const s = Math.round((Date.now() - t0) / 1000); if (s >= 2) $('#lg-stop').hidden = false;
+      if (s >= next) { next = s + 15; $('#lg-slow').textContent = `${s}초째 기다리고 있습니다. 평소보다 오래 걸립니다. ${s < 57 ? '1분이 넘으면' : '이제'} 멈추고 다시 시도해 주세요.`; }
+    }, 1000);
     try {
-      S.data = await fetchData(ep, code); S.loadedAt = Date.now(); S.loadErr = null; S.creds = {ep, code};
-      if (remember) { store.set('lkp-code', code); if (ep !== CFG.endpoint) store.set('lkp-endpoint', ep); }
+      const got = await fetchData(ep, code, false, me.signal); if (me !== trying) return;
+      S.data = got; S.loadedAt = Date.now(); S.loadErr = null; S.creds = {ep, code};
+      if (remember) { store.set('lkp-code', code); if (ep !== CFG.endpoint) store.set('lkp-endpoint', ep); } else if (!saved) store.set('lkp-code', '');
       cmLoad();
       showUi(true);
       renderAll();
+      $('#lg-code').value = ''; lgShow(false); $('#lg-back').hidden = true; lastTry = lastFail = null; focusTo($('#main h1')); // 나간 뒤에 넣은 코드가 칸에 남지 않게
     } catch (e) {
-      if (e.auth) { showLogin(e.message); return; }
+      if (me !== trying) return;
+      if (e.auth) { // 다른 코드를 넣어 보다 틀렸으면 저장해 둔 코드로 돌아갈 수 있게
+        if (saved) store.set('lkp-code', ''); const old = store.get('lkp-code'); lastTry = old ? [store.get('lkp-endpoint') || CFG.endpoint || '', old, false, true] : null;
+        wrongN = saved ? 2 : wrongN + 1;
+        showLogin(saved ? '저장한 접속 코드가 더는 맞지 않습니다. 새 접속 코드를 넣어 주세요.' : e.message + (/[ㄱ-ㅎㅏ-ㅣ가-힣]/.test(code) ? ' 한글이 들어 있습니다. 한/영 키를 확인해 주세요.' : ' 대문자와 소문자, 빠진 글자를 확인해 주세요. 맞게 넣었다면 코드가 바뀌었을 수 있습니다.')); return;
+      }
       failN = lastTry === lastFail ? failN + 1 : 1; lastFail = lastTry;
       $('#lg-fail-t').textContent = (failN > 1 ? `${new Date().toTimeString().slice(0, 5)}에 ${failN}번째로 시도했지만 안 됩니다. ` : '') + (e.message || String(e));
-      $('#lg-sheet').hidden = !store.get('lkp-sheet'); if (store.get('lkp-sheet')) $('#lg-sheet').href = store.get('lkp-sheet');
-      $('#lg-fail-d').textContent = e.detail || ''; $('#lg-fail-x').hidden = !e.detail; $('#lg-copy').dataset.text = `${e.message} ${e.detail || ''}`;
+      { const u = store.get('lkp-sheet'); $('#lg-sheet').hidden = !u; if (u) $('#lg-sheet').href = u; }
+      $('#lg-fail-d').textContent = e.detail || ''; $('#lg-fail-x').hidden = !e.detail; $('#lg-copy').dataset.text = `${e.message}\n서버가 보낸 오류: ${e.detail || '없음'}\n시각: ${new Date().toLocaleString('ko-KR')} (${failN}번째 시도)\n화면: ${location.origin}${location.pathname}`; // 접속 코드는 넣지 않음
       loginView('fail'); $('#lg-retry').focus();
-    }
+    } finally { if (me === trying) { trying = null; clearInterval(slowT); } }
   }
   $('#lg-retry').addEventListener('click', () => { if (lastTry) enter(...lastTry); });
-  $('#lg-other').addEventListener('click', () => { showLogin(''); $('#lg-back').hidden = false; });
+  $('#lg-other').addEventListener('click', () => { $('#lg-code').value = ''; showLogin(''); });
+  $('#lg-stop').addEventListener('click', () => { const t = trying; trying = null; clearInterval(slowT); if (t) t.abort(); showLogin('', '불러오기를 멈췄습니다.'); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#login').hidden && !$('#lg-stop').hidden && !$('#lg-wait').hidden) $('#lg-stop').click(); });
+  $('#lg-remember').addEventListener('change', (e) => store.set('lkp-norem', e.target.checked ? '' : '1')); // 끈 것만 기억합니다. 코드는 저장하지 않음
+  $('#lg-eye').addEventListener('click', () => { lgShow($('#lg-code').type === 'password'); $('#lg-code').focus(); });
+  const lgKey = (e) => { const c = $('#lg-code'), t = /[ㄱ-ㅎㅏ-ㅣ가-힣]/.test(c.value) ? '한글이 들어 있습니다. 한/영 키를 확인해 주세요.' : e.getModifierState && e.getModifierState('CapsLock') ? 'Caps Lock이 켜져 있습니다.' : ''; if (!t && !lgOwn && e.type !== 'input') return; lgOwn = !!t; $('#lg-hint').className = 'lg-hint'; if ($('#lg-hint').textContent !== t) $('#lg-hint').textContent = t; };
+  $('#lg-code').addEventListener('keyup', lgKey);
+  $('#lg-form').addEventListener('input', (e) => { if (e.target.id === 'lg-remember') return; $('#lg-err').textContent = ''; e.target.removeAttribute('aria-invalid'); if (e.target.id === 'lg-code') { lgKey(e); lgBack(); } });
   $('#lg-back').addEventListener('click', () => { $('#lg-back').hidden = true; if (lastTry) enter(...lastTry); });
   $('#login-form').addEventListener('submit', (e) => {
     e.preventDefault();
-    const ep = ($('#lg-ep').value.trim() || CFG.endpoint || '').trim(), code = $('#lg-code').value;
-    if (!ep) { $('#lg-err').textContent = '데이터 주소를 넣어 주세요.'; return; }
+    const ep = ($('#lg-ep').value.trim() || CFG.endpoint || '').trim(), code = $('#lg-code').value.trim(); // 복사하면서 딸려 온 앞뒤 빈칸은 뺍니다
+    if (!ep) { $('#lg-err').textContent = '데이터 주소를 넣어 주세요.'; $('#lg-ep').setAttribute('aria-invalid', 'true'); $('#lg-ep').focus(); return; }
     if (!code) { $('#lg-err').textContent = '접속 코드를 넣어 주세요.'; $('#lg-code').setAttribute('aria-invalid', 'true'); $('#lg-code').focus(); return; }
     enter(ep, code, $('#lg-remember').checked);
   });
 
   applyTheme();
   const savedCode = store.get('lkp-code'), savedEp = store.get('lkp-endpoint') || CFG.endpoint || '';
-  if (savedCode && savedEp) enter(savedEp, savedCode, false); else showLogin('');
+  if (savedCode && savedEp) enter(savedEp, savedCode, false, true); else showLogin('');
 })();
