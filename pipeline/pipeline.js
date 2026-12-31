@@ -1508,6 +1508,17 @@
     return xlSave(b, {[path]: xml, 'xl/workbook.xml': /<calcPr\b/.test(wb) ? wb.replace(/<calcPr\b/, '<calcPr fullCalcOnLoad="1"') : wb.replace('</workbook>', '<calcPr fullCalcOnLoad="1"/></workbook>')});
   }
 
+  // Eurostat Comext(JSON-stat) → 품목마다 마지막 달까지 12개월: {cn, val 유로, prev 그 전 12개월, ton, kg 유로/kg, last 'YYYY-MM'}. 아직 안 나온 달은 빈 값이라 건너뜀
+  function comextPick(j) {
+    const id = j.id || [], size = j.size || [], v = j.value || {}, at = (d, k) => ((((j.dimension || {})[d] || {}).category || {}).index || {})[k], keys = (d) => { const x = (((j.dimension || {})[d] || {}).category || {}).index || {}; return Object.keys(x).sort((a, b) => x[a] - x[b]); };
+    const get = (o) => { let n = 0; id.forEach((d, i) => { n = n * size[i] + (o[d] == null ? 0 : at(d, o[d])); }); return v[n]; }, ts = keys('time');
+    return keys('product').map((cn) => {
+      const m = ts.map((t) => ({t, e: get({product: cn, indicators: 'VALUE_IN_EUROS', time: t}), q: get({product: cn, indicators: 'QUANTITY_IN_100KG', time: t})})); let k = -1; m.forEach((x, i) => { if (x.e > 0) k = i; }); if (k < 11) return null;
+      const sum = (a, f) => a.reduce((n, x) => n + (Number(x[f]) || 0), 0), now = m.slice(k - 11, k + 1), old = k >= 23 ? m.slice(k - 23, k - 11) : [], val = sum(now, 'e'), kg = sum(now, 'q') * 100;
+      return {cn, val, prev: sum(old, 'e'), ton: kg / 1000, kg: kg > 0 ? val / kg : 0, last: m[k].t};
+    }).filter(Boolean);
+  }
+
   /* ---------- 라벨링 규정 변동: 기관마다 다른 응답에서 '지금 판의 날짜'와 '앞으로 시행될 판'만 꺼냅니다 ----------
      반환 {d: 지금 판, next: 다음 시행일 또는 '', note} · 읽지 못하면 null(화면은 마지막으로 받은 값을 그대로 둡니다) */
   const isYmd = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
@@ -2391,7 +2402,7 @@
   const api = {
     CUS, CUS_MAX, cusCols, cusCountry, cusClean, cusReader, cusTag, cusYm,
     NIP, nipCalc, nipOwn, nipFmt, npcBackup, nipLabel, labelSvg, labelPdf, GOV, GOV_F, govNums, govSteps, govText, govLabel, ORIGIN, originForms, originPct, originBar, originText, originLabel, originGov, ORIGIN_GOV, IF_G, IF_STD, IF_CAT, ifParse, ifCat, ifKo, ifYm, ifRows, ifMerge, ifPick, AU_FOOD, AU_RISK, AU_HSR, AU_CHAR, AU_AL, auKey, auIndex, auAdd, auParse, auFind, auRun, auText, auClaims, auReduce, auNpsc, auHsr, auHsrUp, auHand, auSig0, xlOpen, xlSave, xlParse, xlSheet, xlCalc, hsrBook, hsrRun, hsrFill, auChar, labelRev, labelState, labelAllergens, labelFda, labelFsa,
-    BOXES, PALLETS, PL_GAP, PL_TOP, PL_LCL, packFloor, loadOne, palStack, palMost, palOne, loadPlan, ceil4, PRICE_HOME, priceQuote, RT_HS, RT_MK, retailBack, retailUp, dutyRead, dutyKo, rateUse, tariffPick, rooPick, demandFill, moneyIn, priceMiss, fxGap,
+    BOXES, PALLETS, PL_GAP, PL_TOP, PL_LCL, packFloor, loadOne, palStack, palMost, palOne, loadPlan, ceil4, PRICE_HOME, priceQuote, comextPick, RT_HS, RT_MK, retailBack, retailUp, dutyRead, dutyKo, rateUse, tariffPick, rooPick, demandFill, moneyIn, priceMiss, fxGap,
     SALES, SALES_BY, PHASES, ACTIONS, ACTION_BY, PRODUCTS, PRODUCT_BY, PERSON, MAIL, LI, MANAGED, MANUAL_CHECKS, COLD_MAIL, REPLY_SALES,
     PRIORITY, PRIORITY_BY, STAGES, isValid, isUnv, priorityOf, stagesOf, addrKey, applyGmail, fuPick,
     build, classify, followup, mapHeader, shortLabel, normalizeResponse, readMemo, productKeys, companyKey, linkedinKey,
