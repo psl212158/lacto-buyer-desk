@@ -83,6 +83,11 @@
     {k: 'chicken', ko: '치킨튀김가루', en: 'Chicken Batter Mix', fit: '치킨 프랜차이즈, 식자재 유통', spec: '1kg · 10입/박스(500g·10kg·20kg 가능) · 상온 12개월', claim: '프라이드치킨용 바삭한 황금색 코팅'}
   ];
   const PRODUCT_BY = Object.fromEntries(PRODUCTS.map((p) => [p.k, p]));
+  // 콜드메일 템플릿 (v41). k 와 ko 는 Code.gs TPL_KIND 와 같아야 합니다
+  const TPLS = [{k: 'kimchi', ko: '김치전믹스', of: '김치전믹스'}, {k: 'batter', ko: '튀김가루', of: '튀김가루·치킨튀김가루'}];
+  const TPL_BY = Object.fromEntries(TPLS.map((x) => [x.k, x]));
+  // 추천 품목에서 먼저 적힌 것으로. 김치전믹스·튀김가루·치킨튀김가루가 없으면(부침가루, 미정) 지금까지처럼 김치전믹스
+  const tplOf = (prod) => { const k = (prod || []).find((x) => /^(kimchi|tempura|chicken)$/.test(x)); return k && k !== 'kimchi' ? 'batter' : 'kimchi'; };
 
   const PERSON = {
     verified: {ko: 'Verified', tone: 'ok'}, pending: {ko: 'Pending', tone: 'warn'}, pending_more: {ko: 'Pending(추가확인)', tone: 'warn'},
@@ -739,7 +744,7 @@
       const col = s ? mapHeader((s.values[0] || []).map(str)).history : null;
       if (col == null || !s.values[i] || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
       const was = str(s.values[i][col]), win = (a, b) => [a, b].map((n) => addBiz(day, n).slice(5).replace('-', '/')).join('~');
-      const note = step ? `${step}차 팔로우업 발송 ${at} KST(대시보드 발송)` + (step === 1 ? ' / 2차 팔로우업 ' + win(7, 10) : '') : `Email Sent ${at} KST(대시보드 발송) / 1차 팔로우업 ${win(5, 7)}`;
+      const note = step ? `${step}차 팔로우업 발송 ${at} KST(대시보드 발송)` + (step === 1 ? ' / 2차 팔로우업 ' + win(7, 10) : '') : `Email Sent ${at} KST(대시보드 발송${TPL_BY[x.tpl] ? `, ${TPL_BY[x.tpl].ko} 템플릿` : ''}) / 1차 팔로우업 ${win(5, 7)}`;
       s.values = s.values.slice(); s.values[i] = s.values[i].slice(); s.values[i][col] = was && was !== '없음' ? note + ' / ' + was : note;
       if (!gm) return;
       const k = addrKey(x.email), c = gm.contacts[k] || {}, first = (c.sent || [])[0];
@@ -2403,7 +2408,7 @@
     CUS, CUS_MAX, cusCols, cusCountry, cusClean, cusReader, cusTag, cusYm,
     NIP, nipCalc, nipOwn, nipFmt, npcBackup, nipLabel, labelSvg, labelPdf, GOV, GOV_F, govNums, govSteps, govText, govLabel, ORIGIN, originForms, originPct, originBar, originText, originLabel, originGov, ORIGIN_GOV, IF_G, IF_STD, IF_CAT, ifParse, ifCat, ifKo, ifYm, ifRows, ifMerge, ifPick, AU_FOOD, AU_RISK, AU_HSR, AU_CHAR, AU_AL, auKey, auIndex, auAdd, auParse, auFind, auRun, auText, auClaims, auReduce, auNpsc, auHsr, auHsrUp, auHand, auSig0, xlOpen, xlSave, xlParse, xlSheet, xlCalc, hsrBook, hsrRun, hsrFill, auChar, labelRev, labelState, labelAllergens, labelFda, labelFsa,
     BOXES, PALLETS, PL_GAP, PL_TOP, PL_LCL, packFloor, loadOne, palStack, palMost, palOne, loadPlan, ceil4, PRICE_HOME, priceQuote, comextPick, RT_HS, RT_MK, retailBack, retailUp, dutyRead, dutyKo, rateUse, tariffPick, rooPick, demandFill, moneyIn, priceMiss, fxGap,
-    SALES, SALES_BY, PHASES, ACTIONS, ACTION_BY, PRODUCTS, PRODUCT_BY, PERSON, MAIL, LI, MANAGED, MANUAL_CHECKS, COLD_MAIL, REPLY_SALES,
+    SALES, SALES_BY, PHASES, ACTIONS, ACTION_BY, PRODUCTS, PRODUCT_BY, TPLS, TPL_BY, tplOf, PERSON, MAIL, LI, MANAGED, MANUAL_CHECKS, COLD_MAIL, REPLY_SALES,
     PRIORITY, PRIORITY_BY, STAGES, isValid, isUnv, priorityOf, stagesOf, addrKey, applyGmail, fuPick,
     build, classify, followup, mapHeader, shortLabel, normalizeResponse, readMemo, productKeys, companyKey, linkedinKey,
     personKey, mailKey, FIT, fitEval, fitTotal, fitBand, fitWhyNot, needFit, checklist, leftTokens, wordsOf, prodsIn, markSent, sentDates, alreadySent, linkedinNote, category, domainMatches, lawHint,
